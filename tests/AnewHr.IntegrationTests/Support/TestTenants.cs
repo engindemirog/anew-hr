@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AnewHr.IntegrationTests.Support;
 
 /// <summary>
-/// Seeds data no API creates yet (a second tenant, staff of other roles; user management is spec 0004)
+/// Seeds data no API creates yet (a second tenant, staff of other roles; user management is spec 0005)
 /// straight through the real DbContext and password hasher.
 /// </summary>
 public static class TestTenants

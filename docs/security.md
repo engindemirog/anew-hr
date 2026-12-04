@@ -48,7 +48,7 @@
     Secure; SameSite=Strict` cookie scoped to `/api/v1/auth`. Single-use: continuing the session
     replaces it; presenting a replaced token ends the whole session (theft signal). A session
     unused for 7 days has ended. Signing out ends this device's session only.
-  - OTP (2FA) is **mandatory for `Admin` and `HrManager`** (spec 0003), optional for other roles.
+  - OTP (2FA) is **mandatory for `Admin` and `HrManager`** (spec 0004), optional for other roles.
     Until it ships, the product is not deployed to production.
 - **Candidates:** a separate flow from staff authentication; its shape is decided in the ATS spec
   (backlog B-1, recommended: form + one-time magic link, no password).
