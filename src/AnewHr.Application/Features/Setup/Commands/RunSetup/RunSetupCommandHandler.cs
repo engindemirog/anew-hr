@@ -2,6 +2,7 @@ using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Security;
 using AnewHr.Domain.Identity;
+using AnewHr.Domain.Localization;
 using AnewHr.Domain.Tenancy;
 using NArchitecture.Core.Mediator;
 
@@ -10,6 +11,7 @@ namespace AnewHr.Application.Features.Setup.Commands.RunSetup;
 public sealed class RunSetupCommandHandler(
     ITenantRepository tenants,
     IUserRepository users,
+    ILanguageRepository languages,
     IPasswordHasher passwordHasher,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -35,6 +37,13 @@ public sealed class RunSetupCommandHandler(
 
         tenants.AddFirstTenant(tenant);
         users.Add(administrator);
+
+        // Spec 0006, AC-1: the organization starts with English, its default, and Turkish.
+        foreach (Language language in Language.BuiltIns(tenant.Id, now))
+        {
+            languages.Add(language);
+        }
+
         try
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);

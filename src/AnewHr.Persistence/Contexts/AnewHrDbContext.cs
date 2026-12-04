@@ -3,6 +3,7 @@ using AnewHr.Application.Common.Security;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Common;
 using AnewHr.Domain.Identity;
+using AnewHr.Domain.Localization;
 using AnewHr.Domain.Tenancy;
 using AnewHr.Persistence.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,10 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     public DbSet<SetupLink> SetupLinks => Set<SetupLink>();
 
     public DbSet<UserChangeRecord> UserChangeRecords => Set<UserChangeRecord>();
+
+    public DbSet<Language> Languages => Set<Language>();
+
+    public DbSet<Translation> Translations => Set<Translation>();
 
     internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();
 
