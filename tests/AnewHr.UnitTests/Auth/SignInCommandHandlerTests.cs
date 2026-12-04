@@ -8,7 +8,11 @@ using Shouldly;
 
 namespace AnewHr.UnitTests.Auth;
 
-/// <summary>Spec 0002, AC-4 and AC-5 (lock after 5 failures for 15 minutes, per e-mail).</summary>
+/// <summary>
+/// Spec 0002, AC-4 and AC-5 (lock after 5 failures for 15 minutes, per e-mail); spec 0004, AC-1 and
+/// AC-3 (a second step after the password). The lock rules do not depend on the role, so the main
+/// login is an Employee without a second factor, whose correct password still starts a session.
+/// </summary>
 public sealed class SignInCommandHandlerTests
 {
     private const string Password = "correct horse battery";
@@ -19,7 +23,7 @@ public sealed class SignInCommandHandlerTests
 
     public SignInCommandHandlerTests()
     {
-        _user = new User(Guid.NewGuid(), Guid.NewGuid(), "Ada Admin", "ada@acme.test", _hasher.Hash(Password), Role.Admin, _time.GetUtcNow());
+        _user = new User(Guid.NewGuid(), Guid.NewGuid(), "Ada Lovelace", "ada@acme.test", _hasher.Hash(Password), Role.Employee, _time.GetUtcNow());
         _store.Users.Add(_user);
     }
 
@@ -106,5 +110,72 @@ public sealed class SignInCommandHandlerTests
         await FailTimes(" ada@ACME.test ", 2);
 
         (await FailureCode("ada@acme.test", Password)).ShouldBe(AuthenticationFailedException.Locked);
+    }
+
+    private User AddUser(Role role, string email)
+    {
+        var user = new User(Guid.NewGuid(), _user.TenantId, "Grace Hopper", email, _hasher.Hash(Password), role, _time.GetUtcNow());
+        _store.Users.Add(user);
+        return user;
+    }
+
+    private void SwitchSecondFactorOn(User user)
+    {
+        var factor = new SecondFactor(user.Id, user.TenantId, "k1.protected", _time.GetUtcNow());
+        factor.TryEnable(1, _time.GetUtcNow());
+        _store.SecondFactors.Add(factor);
+    }
+
+    [Theory]
+    [InlineData(Role.Admin)]
+    [InlineData(Role.HrManager)]
+    public async Task Mandatory_role_without_second_factor_gets_only_a_pending_enrolment(Role role)
+    {
+        User user = AddUser(role, "grace@acme.test");
+
+        SessionStartedResponse started = await SignIn("grace@acme.test", Password);
+
+        started.Stage.ShouldBe(SessionStage.PendingEnrolment);
+        started.SessionToken.ShouldBeNull(); // no cookie: a password alone never yields a continuable session
+        Session session = _store.Sessions.ShouldHaveSingleItem();
+        session.UserId.ShouldBe(user.Id);
+        session.Stage.ShouldBe(SessionStage.PendingEnrolment);
+        session.PendingUntil.ShouldBe(_time.GetUtcNow() + SecondFactorPolicy.PendingLimit);
+    }
+
+    [Theory]
+    [InlineData(Role.Admin)]
+    [InlineData(Role.Employee)]
+    public async Task Second_factor_on_gives_a_pending_session_waiting_for_the_code(Role role)
+    {
+        SwitchSecondFactorOn(AddUser(role, "grace@acme.test"));
+
+        SessionStartedResponse started = await SignIn("grace@acme.test", Password);
+
+        started.Stage.ShouldBe(SessionStage.PendingSecondFactor);
+        started.SessionToken.ShouldBeNull();
+        _store.Sessions.ShouldHaveSingleItem().Stage.ShouldBe(SessionStage.PendingSecondFactor);
+    }
+
+    [Fact]
+    public async Task Other_role_without_second_factor_is_signed_in_by_the_password()
+    {
+        SessionStartedResponse started = await SignIn("ada@acme.test", Password);
+
+        started.Stage.ShouldBe(SessionStage.Complete);
+        _store.Sessions.ShouldHaveSingleItem().IsComplete.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Correct_password_with_a_code_due_neither_fails_nor_ends_the_failure_series()
+    {
+        // AC-6: signing in again must not wipe out wrong codes; the series ends only when the code is proven.
+        SwitchSecondFactorOn(AddUser(Role.Employee, "grace@acme.test"));
+        await FailTimes("grace@acme.test", 4);
+
+        (await SignIn("grace@acme.test", Password)).Stage.ShouldBe(SessionStage.PendingSecondFactor);
+        (await SignIn("grace@acme.test", Password)).Stage.ShouldBe(SessionStage.PendingSecondFactor);
+
+        _store.Throttles.ShouldHaveSingleItem().ConsecutiveFailures.ShouldBe(4);
     }
 }

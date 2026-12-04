@@ -23,8 +23,8 @@ public sealed class UsersEndpointTests(PostgresFixture postgres) : IClassFixture
         await TestTenants.AddUserAsync(factory, globex.Id, "Gus Globex", "gus@globex.test", Role.Admin);
         await TestTenants.AddUserAsync(factory, globex.Id, "Gina Globex", "gina@globex.test", Role.Employee);
 
-        ApiResult acmeList = await api.UsersAsync((await api.SignInAsync("ada@acme.test")).AccessToken);
-        ApiResult globexList = await api.UsersAsync((await api.SignInAsync("gus@globex.test")).AccessToken);
+        ApiResult acmeList = await api.UsersAsync((await api.SignInFullyAsync("ada@acme.test")).AccessToken);
+        ApiResult globexList = await api.UsersAsync((await api.SignInFullyAsync("gus@globex.test")).AccessToken);
 
         acmeList.Status.ShouldBe(HttpStatusCode.OK);
         Emails(acmeList).ShouldBe(["ada@acme.test", "hana@acme.test"], ignoreOrder: true);
@@ -44,7 +44,7 @@ public sealed class UsersEndpointTests(PostgresFixture postgres) : IClassFixture
         await api.SetupAsync();
         await TestTenants.AddUserAsync(factory, await TestTenants.SetupTenantIdAsync(factory), "Sam Staff", "sam@acme.test", role);
 
-        ApiResult refused = await api.UsersAsync((await api.SignInAsync("sam@acme.test")).AccessToken);
+        ApiResult refused = await api.UsersAsync((await api.SignInFullyAsync("sam@acme.test")).AccessToken); // an HR Manager enrols first (spec 0004)
 
         refused.Status.ShouldBe(HttpStatusCode.Forbidden);
         refused.Code.ShouldBe("auth.forbidden");

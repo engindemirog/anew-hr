@@ -4,7 +4,7 @@ import { NavLink } from 'react-router';
 import type { CurrentUser } from '../auth/useAuth';
 import { useSystemStatus } from '../system/useSystemStatus';
 import { BrandMark } from './BrandMark';
-import { DashboardIcon, UsersIcon } from './icons';
+import { DashboardIcon, ShieldIcon, UsersIcon } from './icons';
 
 interface SidebarProps {
   id: string;
@@ -42,6 +42,13 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar
               </NavLink>
             </li>
           )}
+          {/* Every role: the second factor (spec 0004, Requirement 4). */}
+          <li>
+            <NavLink to="/security" onClick={onNavigate}>
+              <ShieldIcon />
+              {t('nav.security')}
+            </NavLink>
+          </li>
         </ul>
       </nav>
       {/* One text with a line break: product and version, then the organization. */}

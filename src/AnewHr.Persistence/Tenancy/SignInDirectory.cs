@@ -20,6 +20,10 @@ internal sealed class SignInDirectory(AnewHrDbContext context) : ISignInDirector
         // Rationale (A7): the session's own user, found through a session that was itself found by its token.
         context.Users.IgnoreQueryFilters().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
+    public Task<bool> HasEnabledSecondFactorAsync(Guid userId, CancellationToken cancellationToken) =>
+        // Rationale (A7): the user the e-mail and password just identified; the tenant is not known yet.
+        context.SecondFactors.IgnoreQueryFilters().AnyAsync(f => f.UserId == userId && f.EnabledAt != null, cancellationToken);
+
     public Task<Session?> FindSessionByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
         // Rationale (A7): the session token identifies the tenant; both token hashes are unique.
         context.Sessions.IgnoreQueryFilters().SingleOrDefaultAsync(

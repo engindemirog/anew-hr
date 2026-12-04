@@ -4,6 +4,9 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="QRCoder" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\AnewHr.Application\AnewHr.Application.csproj" />
   </ItemGroup>
 </Project>

@@ -14,6 +14,8 @@ internal sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
         builder.Property(s => s.PreviousTokenHash).HasMaxLength(64);
         builder.HasIndex(s => s.CurrentTokenHash).IsUnique();
         builder.HasIndex(s => s.PreviousTokenHash).IsUnique();
+        builder.Property(s => s.Stage).HasConversion<string>().HasMaxLength(32);
+        builder.Ignore(s => s.IsComplete);
         builder.HasIndex(s => s.TenantId);
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
     }

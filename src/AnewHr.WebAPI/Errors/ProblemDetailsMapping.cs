@@ -17,6 +17,8 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
         (int status, string code, Dictionary<string, string[]>? errors) = exception switch
         {
             AuthenticationFailedException { Code: AuthenticationFailedException.Locked } e => (StatusCodes.Status423Locked, e.Code, (Dictionary<string, string[]>?)null),
+            // Signed in with the password, but the second step is still due (spec 0004): known, not allowed yet.
+            AuthenticationFailedException { Code: AuthenticationFailedException.SecondFactorRequired } e => (StatusCodes.Status403Forbidden, e.Code, null),
             AuthenticationFailedException e => (StatusCodes.Status401Unauthorized, e.Code, null),
             AccessDeniedException => (StatusCodes.Status403Forbidden, AccessDeniedException.Code, null),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, null),

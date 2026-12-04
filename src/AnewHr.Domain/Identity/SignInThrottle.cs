@@ -55,6 +55,15 @@ public sealed class SignInThrottle
         }
     }
 
+    /// <summary>Takes back the attempt of a correct password whose second step is still due (spec 0004).</summary>
+    public void Forgive()
+    {
+        if (LockedUntil is null && ConsecutiveFailures > 0)
+        {
+            ConsecutiveFailures--;
+        }
+    }
+
     public void Reset()
     {
         ConsecutiveFailures = 0;

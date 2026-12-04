@@ -12,6 +12,9 @@ public interface ISignInDirectory
 
     Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>Whether the user has switched the second factor on (spec 0004): sign-in decides its next step by it.</summary>
+    Task<bool> HasEnabledSecondFactorAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>The session whose current or previous token has this hash.</summary>
     Task<Session?> FindSessionByTokenHashAsync(string tokenHash, CancellationToken cancellationToken);
 

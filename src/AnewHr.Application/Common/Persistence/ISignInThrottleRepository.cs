@@ -15,6 +15,13 @@ public interface ISignInThrottleRepository
     /// <summary>Locks the login for the lock duration from <paramref name="now"/>, unless it already is.</summary>
     Task LockAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Takes back the attempt a correct password reserved when a second step is still due: the
+    /// password was no failure, but the series goes on until the code is proven, so signing in again
+    /// never wipes out wrong codes (spec 0004, AC-6).
+    /// </summary>
+    Task ForgiveAttemptAsync(string normalizedEmail, CancellationToken cancellationToken);
+
     /// <summary>Ends the series after a successful sign-in.</summary>
     Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken);
 }
