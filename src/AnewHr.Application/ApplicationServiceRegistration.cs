@@ -15,6 +15,7 @@ public static class ApplicationServiceRegistration
         Assembly assembly = Assembly.GetExecutingAssembly();
         services.TryAddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
+        services.AddScoped<Features.Users.UserAdministration>();
         services.AddValidatorsFromAssembly(assembly);
         services.AddMediator(configuration =>
         {
