@@ -20,6 +20,9 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();
 
+    /// <summary>The name of the tenant query filter every <see cref="ITenantOwned"/> entity carries (A7).</summary>
+    public const string TenantFilterName = "Tenant";
+
     /// <summary>The tenant every <see cref="ITenantOwned"/> query is limited to; none when nobody is signed in (BR-09).</summary>
     public Guid? CurrentTenantId => currentUser.TenantId;
 
@@ -30,7 +33,8 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
         // A7: every tenant-owned entity passes the global tenant filter.
         foreach (Type clrType in modelBuilder.Model.GetEntityTypes().Select(e => e.ClrType).Where(typeof(ITenantOwned).IsAssignableFrom))
         {
-            modelBuilder.Entity(clrType).HasQueryFilter(TenantFilter(clrType));
+            // Named, so a later filter on the same entity adds to it instead of replacing it (review round 1, I-3).
+            modelBuilder.Entity(clrType).HasQueryFilter(TenantFilterName, TenantFilter(clrType));
         }
     }
 
