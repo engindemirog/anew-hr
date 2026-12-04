@@ -16,6 +16,10 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     public DbSet<Session> Sessions => Set<Session>();
 
+    public DbSet<SecondFactor> SecondFactors => Set<SecondFactor>();
+
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
+
     public DbSet<SignInThrottle> SignInThrottles => Set<SignInThrottle>();
 
     internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();

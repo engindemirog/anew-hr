@@ -53,10 +53,24 @@ public sealed class SignInCommandHandler(
             throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCredentials);
         }
 
-        await throttles.ResetAsync(email, cancellationToken);
+        SessionStage stage = await directory.HasEnabledSecondFactorAsync(user.Id, cancellationToken)
+            ? SessionStage.PendingSecondFactor
+            : SecondFactorPolicy.IsMandatoryFor(user.Role) ? SessionStage.PendingEnrolment : SessionStage.Complete;
         SessionToken sessionToken = sessionTokens.Create();
-        var session = new Session(Guid.CreateVersion7(now), user.TenantId, user.Id, sessionToken.Hash, now);
+        var session = new Session(Guid.CreateVersion7(now), user.TenantId, user.Id, sessionToken.Hash, now, stage);
         sessions.Add(session);
+
+        if (stage != SessionStage.Complete)
+        {
+            // Spec 0004: the second step is still due. The password was no failure, but the series of
+            // failures goes on until that step succeeds, so signing in again never wipes out wrong codes
+            // (AC-6). The pending session's token is never handed out: no cookie before the second step.
+            await throttles.ForgiveAttemptAsync(email, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return new SessionStartedResponse(accessTokens.Issue(user, session.Id), null, stage);
+        }
+
+        await throttles.ResetAsync(email, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return new SessionStartedResponse(accessTokens.Issue(user, session.Id), sessionToken.Token);

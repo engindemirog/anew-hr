@@ -21,13 +21,13 @@ public sealed class SignOutCommandHandlerTests
 
     public SignOutCommandHandlerTests()
     {
-        _user = new User(Guid.NewGuid(), Guid.NewGuid(), "Ada", "ada@acme.test", _hasher.Hash(Password), Role.Admin, _time.GetUtcNow());
+        _user = new User(Guid.NewGuid(), Guid.NewGuid(), "Ada", "ada@acme.test", _hasher.Hash(Password), Role.Employee, _time.GetUtcNow()); // no second factor due (spec 0004)
         _store.Users.Add(_user);
     }
 
     private async Task<string> SignInAsync() =>
         (await new SignInCommandHandler(_store, _store, _store, _hasher, _tokens, new FakeAccessTokenIssuer(_time), _store, _time)
-            .Handle(new SignInCommand("ada@acme.test", Password), TestContext.Current.CancellationToken)).SessionToken;
+            .Handle(new SignInCommand("ada@acme.test", Password), TestContext.Current.CancellationToken)).SessionToken!;
 
     [Fact]
     public async Task Signing_out_ends_this_device_and_keeps_the_other()
@@ -36,7 +36,7 @@ public sealed class SignOutCommandHandlerTests
         string otherDevice = await SignInAsync();
         Session thisSession = _store.Sessions[0];
 
-        var currentUser = new FakeCurrentUser { UserId = _user.Id, TenantId = _user.TenantId, SessionId = thisSession.Id, Role = Role.Admin };
+        var currentUser = new FakeCurrentUser { UserId = _user.Id, TenantId = _user.TenantId, SessionId = thisSession.Id, Role = Role.Employee };
         await new SignOutCommandHandler(currentUser, _store, _store, _time).Handle(new SignOutCommand(), TestContext.Current.CancellationToken);
 
         var continueSession = new ContinueSessionCommandHandler(_store, _tokens, new FakeAccessTokenIssuer(_time), _store, _time);

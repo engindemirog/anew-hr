@@ -1,7 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/useAuth';
+import { CodePage } from './pages/CodePage';
+import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
+import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
+import { SecurityPage } from './pages/SecurityPage';
 import { SetupPage } from './pages/SetupPage';
 import { SignInPage } from './pages/SignInPage';
 import { UsersPage } from './pages/UsersPage';
@@ -10,7 +14,8 @@ import { AppFrame } from './shell/AppFrame';
 import { SystemStatusProvider } from './system/SystemStatusProvider';
 
 /**
- * The shell (spec 0001) with the screens of spec 0002, in the visual frame of spec 0003: Setup and
+ * The shell (spec 0001) with the screens of specs 0002 and 0004 (the second-factor steps in the
+ * centred card, My security in the frame), in the visual frame of spec 0003: Setup and
  * Sign in in the centred card, every signed-in screen in the sidebar + top bar frame. One system
  * status request serves the status card and the sidebar's version.
  */
@@ -65,11 +70,33 @@ function Screens() {
           <Route path="*" element={<Navigate to="/sign-in" replace />} />
         </Routes>
       );
+    case 'second-factor':
+      return (
+        <Routes>
+          <Route path="/sign-in/code" element={<CodePage />} />
+          <Route path="*" element={<Navigate to="/sign-in/code" replace />} />
+        </Routes>
+      );
+    case 'enrolment':
+      return (
+        <Routes>
+          <Route path="/sign-in/enrol" element={<EnrolPage />} />
+          <Route path="*" element={<Navigate to="/sign-in/enrol" replace />} />
+        </Routes>
+      );
+    case 'recovery-codes':
+      return (
+        <Routes>
+          <Route path="/sign-in/recovery-codes" element={<RecoveryCodesPage codes={state.codes} />} />
+          <Route path="*" element={<Navigate to="/sign-in/recovery-codes" replace />} />
+        </Routes>
+      );
     case 'signed-in':
       return (
         <Routes>
           <Route path="/" element={<HomePage user={state.user} />} />
           <Route path="/users" element={<UsersPage organizationName={state.user.organizationName} />} />
+          <Route path="/security" element={<SecurityPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       );

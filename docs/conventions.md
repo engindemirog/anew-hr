@@ -123,6 +123,9 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - nArchitecture `AuthorizationBehavior` lets the role claim `"Admin"` pass every request (a hidden superuser) — register `SecuredRequestAuthorizationBehavior` instead and list Admin explicitly where it is allowed — from spec 0002, PLAN.
 - A single-use token exchanged twice at start-up (React StrictMode runs effects twice) ends the session as a replay — run the start-up exchange once and share one in-flight exchange between callers — from spec 0002, BUILD.
 - A feature folder named `System` shadows the `System` namespace — name it after the capability (`SystemStatus`) — from spec 0001.
+- The same holds for a domain type: a namespace segment named like an entity (`Features.SecondFactor`) hides the type `SecondFactor` inside it — use the plural (`SecondFactors`) — from spec 0004, BUILD.
+- A fast unsalted hash protects only high-entropy secrets (≥128 bits, like the session token); short random codes (a 50-bit recovery code) are enumerated from a dump — store them under a keyed hash (HMAC with a key outside the database) — from spec 0004, review round 1 (M-1).
+- A sign-in step after the password must not end the failure series early: reset the lock count only when the whole sign-in completes, or a guesser re-enters the password to wipe out wrong codes — from spec 0004, BUILD.
 - The secrets scan covers all fetched branches — an allowlist entry must reach every open branch (ADR-0002) — from 0003 A-5.
 
 ## Enforced by tooling

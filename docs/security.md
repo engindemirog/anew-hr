@@ -12,6 +12,11 @@
   No credential, not even a local placeholder, is committed. The access-token signing key likewise:
   `dotnet user-secrets set Auth:SigningKey "<at least 32 random bytes>" --project src/AnewHr.WebAPI`;
   in production an environment variable (`Auth__SigningKey`). The app refuses to start without one.
+  The second-factor secret key (spec 0004) the same way, as 32 random bytes in base64:
+  `dotnet user-secrets set Auth:SecretKey "$(openssl rand -base64 32)" --project src/AnewHr.WebAPI`;
+  in production `Auth__SecretKey`. The app refuses to start without it. Keep it apart from database
+  backups: with both, the authenticator secrets can be read. Losing it switches every second factor
+  off in effect (codes can no longer be checked), so back it up like the database itself.
 - **BYO-key LLM keys** are stored **encrypted** in the database (ASP.NET Data Protection; key ring
   on a volume for self-host, in a KMS for SaaS). A key never appears in a response, log or
   telemetry — only its last 4 characters are shown (S7).
@@ -48,8 +53,32 @@
     Secure; SameSite=Strict` cookie scoped to `/api/v1/auth`. Single-use: continuing the session
     replaces it; presenting a replaced token ends the whole session (theft signal). A session
     unused for 7 days has ended. Signing out ends this device's session only.
-  - OTP (2FA) is **mandatory for `Admin` and `HrManager`** (spec 0004), optional for other roles.
-    Until it ships, the product is not deployed to production.
+  - **Second factor (spec 0004):** time-based one-time codes (RFC 6238: HMAC-SHA-1, 6 digits,
+    30 s) from a standard authenticator app. **Mandatory for `Admin` and `HrManager`**, optional for
+    the other roles (My security).
+    - After the password, a person whose second step is due gets a **pending session**: no session
+      cookie, a 5-minute limit, and an access token that reaches only the requests marked
+      `ISecondFactorStepRequest` for its stage (the code step or enrolment, and sign-out); everything
+      else answers 403 `auth.second-factor-required`. The stage is read from the stored session.
+    - A code is accepted at its time step or one either side, and **once**: the newest accepted
+      step is stored and only a newer one passes (one conditional update).
+    - **Wrong codes count on the sign-in lock** (5 failures, 15 minutes, per e-mail). A correct
+      password whose code is due takes back its own attempt but does not end the series; only a
+      completed sign-in does.
+    - **Secret at rest:** AES-256-GCM with `Auth:SecretKey` (outside the database), the user id as
+      authenticated data, stored as `k1.` + nonce, ciphertext and tag. The secret is shown once,
+      during enrolment (`Cache-Control: no-store`), and never again.
+    - **Recovery codes:** 10 per enrolment, 50 random bits each (Crockford base32), shown once,
+      stored as HMAC-SHA-256 under a key derived from `Auth:SecretKey` (HKDF-SHA-256, info
+      "recovery-codes") over user id ‖ code — 50 bits are too few for a plain hash, so the database
+      alone must not reveal them — single-use (one conditional update). They are the only way back in after
+      losing the phone until an administrator reset exists (spec 0005).
+    - Switching off needs a current code, counts wrong codes toward the lock, deletes the recovery
+      codes, and is refused for the mandatory roles.
+    - **Enrolment is trust on first use:** whoever first signs in with an Admin or HR Manager password
+      enrols the second factor, so a password leaked before that first sign-in is enough to claim it.
+    - Known risk (backlog B-21): switching the second factor on needs only a live session, not the
+      password again, so a hijacked session of an optional role could enrol its own authenticator.
 - **Candidates:** a separate flow from staff authentication; its shape is decided in the ATS spec
   (backlog B-1, recommended: form + one-time magic link, no password).
 - **Default deny:** every command/query declares its roles/operation claims (`ISecuredRequest`);

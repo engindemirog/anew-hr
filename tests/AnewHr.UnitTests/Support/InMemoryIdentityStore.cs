@@ -8,7 +8,8 @@ namespace AnewHr.UnitTests.Support;
 
 /// <summary>An in-memory stand-in for the persistence ports; changes become visible on save, as with EF.</summary>
 public sealed class InMemoryIdentityStore :
-    ITenantRepository, IUserRepository, ISessionRepository, ISignInThrottleRepository, ISignInDirectory, IUnitOfWork
+    ITenantRepository, IUserRepository, ISessionRepository, ISignInThrottleRepository, ISignInDirectory, IUnitOfWork,
+    ISecondFactorRepository
 {
     private readonly List<object> _pending = [];
 
@@ -19,6 +20,10 @@ public sealed class InMemoryIdentityStore :
     public List<Session> Sessions { get; } = [];
 
     public List<SignInThrottle> Throttles { get; } = [];
+
+    public List<SecondFactor> SecondFactors { get; } = [];
+
+    public List<RecoveryCode> RecoveryCodes { get; } = [];
 
     public int Saves { get; private set; }
 
@@ -56,6 +61,12 @@ public sealed class InMemoryIdentityStore :
         return Task.CompletedTask;
     }
 
+    public Task ForgiveAttemptAsync(string normalizedEmail, CancellationToken cancellationToken)
+    {
+        Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.Forgive();
+        return Task.CompletedTask;
+    }
+
     public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken)
     {
         Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.Reset();
@@ -66,6 +77,9 @@ public sealed class InMemoryIdentityStore :
         Task.FromResult(Users.Find(u => u.NormalizedEmail == normalizedEmail));
 
     public Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Users.Find(u => u.Id == userId));
+
+    public Task<bool> HasEnabledSecondFactorAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(SecondFactors.Exists(f => f.UserId == userId && f.IsEnabled));
 
     public Task<Session?> FindSessionByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
         Task.FromResult(Sessions.Find(s => s.CurrentTokenHash == tokenHash || s.PreviousTokenHash == tokenHash));
@@ -81,6 +95,46 @@ public sealed class InMemoryIdentityStore :
     {
         Sessions.Find(s => s.Id == sessionId)?.End(now);
         return Task.CompletedTask;
+    }
+
+    Task<SecondFactor?> ISecondFactorRepository.FindAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(SecondFactors.Find(f => f.UserId == userId));
+
+    public void Add(SecondFactor secondFactor) => _pending.Add(secondFactor);
+
+    public Task<bool> TryReplacePendingSecretAsync(Guid userId, string protectedSecret, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        SecondFactor? pending = SecondFactors.Find(f => f.UserId == userId && !f.IsEnabled);
+        pending?.Replace(protectedSecret, now);
+        return Task.FromResult(pending is not null);
+    }
+
+    public void AddRecoveryCodes(IEnumerable<RecoveryCode> recoveryCodes) => _pending.AddRange(recoveryCodes);
+
+    public Task<int> CountUnusedRecoveryCodesAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(RecoveryCodes.Count(c => c.UserId == userId && c.UsedAt is null));
+
+    public Task<bool> TryAcceptStepAsync(Guid userId, long step, CancellationToken cancellationToken) =>
+        Task.FromResult(SecondFactors.Find(f => f.UserId == userId)?.TryAcceptStep(step) ?? false);
+
+    public Task<bool> TryEnableAsync(Guid userId, string verifiedProtectedSecret, long step, DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult(SecondFactors.Find(f => f.UserId == userId && f.ProtectedSecret == verifiedProtectedSecret)?.TryEnable(step, now) ?? false);
+
+    public Task<bool> TryUseRecoveryCodeAsync(Guid userId, string hash, DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult(RecoveryCodes.Find(c => c.UserId == userId && c.Hash == hash && c.UsedAt is null)?.TryUse(now) ?? false);
+
+    public Task RemoveAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        RecoveryCodes.RemoveAll(c => c.UserId == userId);
+        SecondFactors.RemoveAll(f => f.UserId == userId);
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> TryCompleteSessionAsync(Guid sessionId, string tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Session? session = Sessions.Find(s => s.Id == sessionId && !s.IsComplete && s.IsActiveAt(now));
+        session?.Complete(tokenHash, now);
+        return Task.FromResult(session is not null);
     }
 
     /// <summary>Set to make the next save collide, as a concurrent setup would.</summary>
@@ -102,6 +156,8 @@ public sealed class InMemoryIdentityStore :
                 case Tenant t: Tenants.Add(t); break;
                 case User u: Users.Add(u); break;
                 case Session s: Sessions.Add(s); break;
+                case SecondFactor f: SecondFactors.Add(f); break;
+                case RecoveryCode c: RecoveryCodes.Add(c); break;
             }
         }
 

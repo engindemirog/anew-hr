@@ -34,7 +34,8 @@
   "nav": {
     "label": "Main",
     "home": "Dashboard",
-    "users": "Users"
+    "users": "Users",
+    "security": "My security"
   },
   "session": {
     "signOut": "Sign out",
@@ -94,5 +95,62 @@
     "email": "Enter a valid e-mail address.",
     "password-length": "The password must be 12 to 128 characters long.",
     "invalid": "This value is not valid."
+  },
+  "secondFactor": {
+    "codeLabel": "Code from your authenticator app",
+    "verify": "Continue",
+    "verifying": "Checking…",
+    "cancel": "Cancel and sign out",
+    "retry": "Try again",
+    "invalidCode": "That code is not correct. Check the app and try again.",
+    "codeRequired": "Enter the code.",
+    "serverError": "Something went wrong. Please try again.",
+    "code": {
+      "heading": "Enter your code",
+      "intro": "Open your authenticator app and enter the 6-digit code shown for ANEW HR.",
+      "recoveryIntro": "Enter one of the recovery codes you saved. Each one works once.",
+      "recoveryLabel": "Recovery code",
+      "useRecovery": "Use a recovery code instead",
+      "useApp": "Use the authenticator app instead"
+    },
+    "enrol": {
+      "heading": "Set up your second factor",
+      "intro": "Your role requires a code from an authenticator app at every sign-in. Set it up now to continue.",
+      "loading": "Preparing your key…",
+      "scan": "Scan this image with your authenticator app.",
+      "qrAlt": "QR code for your authenticator app. If you cannot scan it, type the key shown below.",
+      "typeKey": "Or type this key into the app:",
+      "codeHint": "Enter the 6-digit code the app now shows.",
+      "submit": "Turn on"
+    },
+    "recovery": {
+      "heading": "Save your recovery codes",
+      "intro": "If you lose your phone, each of these codes signs you in once. They are shown only now: store them somewhere safe.",
+      "listLabel": "Recovery codes",
+      "copy": "Copy the codes",
+      "copied": "The codes are copied.",
+      "copyFailed": "Copying did not work. Select the codes and copy them yourself.",
+      "confirm": "I have saved these recovery codes",
+      "continue": "Continue"
+    },
+    "security": {
+      "heading": "My security",
+      "loading": "Loading your security settings…",
+      "error": "Your security settings could not be loaded.",
+      "factorHeading": "Second factor",
+      "on": "On: every sign-in asks for a code from your authenticator app.",
+      "off": "Off: signing in needs only your password.",
+      "codesLeft_one": "{{count}} recovery code left.",
+      "codesLeft_other": "{{count}} recovery codes left.",
+      "mandatory": "Your role requires the second factor, so it cannot be switched off.",
+      "switchOn": "Switch on",
+      "switchOff": "Switch off",
+      "switchOffHeading": "Switch the second factor off",
+      "confirmSwitchOff": "Switch off",
+      "back": "Back",
+      "enrolHeading": "Switch the second factor on",
+      "switchedOn": "The second factor is on.",
+      "switchedOff": "The second factor is off."
+    }
   }
 }

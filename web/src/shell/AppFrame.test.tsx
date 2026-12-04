@@ -52,7 +52,7 @@ describe('signed-in frame (spec 0003, AC-1, AC-2)', () => {
     await signedIn();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Dashboard', 'Users']);
+    expect(links.map((link) => link.textContent)).toEqual(['Dashboard', 'Users', 'My security']);
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Users' })).not.toHaveAttribute('aria-current');
 
@@ -61,17 +61,17 @@ describe('signed-in frame (spec 0003, AC-1, AC-2)', () => {
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
   });
 
-  it('gives any other role only Dashboard', async () => {
+  it('gives any other role Dashboard and My security, not Users', async () => {
     await signedIn(sam);
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Dashboard']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Dashboard', 'My security']);
   });
 
   it('shows the navigation in Turkish', async () => {
     const { i18n } = await signedIn();
     await i18n.changeLanguage('tr');
     const nav = await screen.findByRole('navigation', { name: 'Ana menü' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Pano', 'Kullanıcılar']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Pano', 'Kullanıcılar', 'Güvenliğim']);
   });
 });
 
@@ -120,10 +120,12 @@ describe('narrow navigation (spec 0003, AC-9)', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('link', { name: 'Users' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'My security' })).toHaveFocus();
     await user.tab(); // past the last destination: back to the first, never onto the covered page
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveFocus();
     await user.tab({ shift: true });
-    expect(screen.getByRole('link', { name: 'Users' })).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'My security' })).toHaveFocus();
 
     await user.keyboard('{Escape}');
     expect(covered).not.toHaveAttribute('inert');

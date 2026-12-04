@@ -22,6 +22,7 @@ public static class PersistenceServiceRegistration
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<ISecondFactorRepository, SecondFactorRepository>();
         services.AddScoped<ISignInThrottleRepository, SignInThrottleRepository>();
         services.AddScoped<ISignInDirectory, SignInDirectory>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

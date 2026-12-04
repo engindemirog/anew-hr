@@ -12,6 +12,9 @@ namespace AnewHr.Application.Common.Security;
 /// is a superuser, so a right such as unmask (BR-04) is granted only where a request lists it.
 /// A secured request also needs its session to be live: an access token outlives neither sign-out
 /// nor a session ended as stolen (spec 0002, AC-7; review round 1, M-3).
+/// A pending session — password proven, second step due — reaches only requests marked
+/// <see cref="ISecondFactorStepRequest"/> for its stage (spec 0004, AC-1, AC-3). The stage is read
+/// from the stored session, never from the access token.
 /// </summary>
 public sealed class SecuredRequestAuthorizationBehavior<TRequest, TResponse>(
     ICurrentUser currentUser,
@@ -38,6 +41,12 @@ public sealed class SecuredRequestAuthorizationBehavior<TRequest, TResponse>(
                     || !session.IsActiveAt(timeProvider.GetUtcNow()))
                 {
                     throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+                }
+
+                if (!session.IsComplete
+                    && !(request is ISecondFactorStepRequest step && step.PendingStages.Contains(session.Stage)))
+                {
+                    throw new AuthenticationFailedException(AuthenticationFailedException.SecondFactorRequired);
                 }
 
                 if (!secured.Roles.Contains(role.ToString(), StringComparer.Ordinal))

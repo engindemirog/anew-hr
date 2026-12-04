@@ -16,7 +16,7 @@ public sealed class SessionEndpointTests(PostgresFixture postgres) : IClassFixtu
         var factory = new AnewHrApiFactory(postgres.NewInstallation(), migrate: true, timeProvider: _time);
         var api = new AuthApi(factory.CreateApiClient());
         await api.SetupAsync();
-        return (factory, api, await api.SignInAsync("ada@acme.test"));
+        return (factory, api, await api.SignInFullyAsync("ada@acme.test", _time)); // an Admin enrols the second factor (spec 0004)
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class SessionEndpointTests(PostgresFixture postgres) : IClassFixtu
     {
         (AnewHrApiFactory factory, AuthApi api, ApiResult signedIn) = await SignedInAsync();
         await using AnewHrApiFactory _ = factory;
-        ApiResult otherDevice = await api.SignInAsync("ada@acme.test");
+        ApiResult otherDevice = await api.SignInFullyAsync("ada@acme.test", _time);
 
         (await api.SignOutAsync(signedIn.AccessToken)).Status.ShouldBe(HttpStatusCode.NoContent);
 

@@ -20,6 +20,18 @@ public sealed class SecuredRequestAuthorizationBehaviorTests
 
     public sealed record UndeclaredRequest : IRequest<string>;
 
+    public sealed record CodeStepRequest : IRequest<string>, ISecuredRequest, ISecondFactorStepRequest
+    {
+        public string[] Roles => Application.Common.Security.Roles.AnySignedIn;
+
+        public SessionStage[] PendingStages => [SessionStage.PendingSecondFactor];
+    }
+
+    public sealed record AdminRequest : IRequest<string>, ISecuredRequest
+    {
+        public string[] Roles => [Application.Common.Security.Roles.Admin];
+    }
+
     private static readonly TimeProvider Clock = TimeProvider.System;
 
     /// <summary>A store holding a live session for the signed-in user, as after a real sign-in.</summary>
@@ -123,6 +135,64 @@ public sealed class SecuredRequestAuthorizationBehaviorTests
         FakeCurrentUser user = FakeCurrentUser.As(Role.HrManager);
 
         (bool reached, Exception? error) = await SendAsync(new HrOnlyRequest(), user, new InMemoryIdentityStore());
+
+        error.ShouldBeOfType<AuthenticationFailedException>().Code.ShouldBe(AuthenticationFailedException.SessionEnded);
+        reached.ShouldBeFalse();
+    }
+
+    private static InMemoryIdentityStore StoreWithPendingSessionOf(ICurrentUser user, SessionStage stage)
+    {
+        var store = new InMemoryIdentityStore();
+        store.Sessions.Add(new Session(user.SessionId!.Value, user.TenantId!.Value, user.UserId!.Value, "hash", Clock.GetUtcNow(), stage));
+        return store;
+    }
+
+    [Theory]
+    [InlineData(SessionStage.PendingSecondFactor)]
+    [InlineData(SessionStage.PendingEnrolment)]
+    public async Task Pending_session_is_refused_an_unmarked_request_even_for_its_role(SessionStage stage)
+    {
+        // Spec 0004, AC-1 and AC-3: after the password, nothing but the second step is reachable.
+        FakeCurrentUser user = FakeCurrentUser.As(Role.Admin);
+
+        (bool reached, Exception? error) = await SendAsync(new AdminRequest(), user, StoreWithPendingSessionOf(user, stage));
+
+        error.ShouldBeOfType<AuthenticationFailedException>().Code.ShouldBe(AuthenticationFailedException.SecondFactorRequired);
+        reached.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Pending_session_reaches_a_request_marked_for_its_stage()
+    {
+        FakeCurrentUser user = FakeCurrentUser.As(Role.Employee);
+
+        (bool reached, Exception? error) = await SendAsync(new CodeStepRequest(), user, StoreWithPendingSessionOf(user, SessionStage.PendingSecondFactor));
+
+        error.ShouldBeNull();
+        reached.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Pending_session_is_refused_a_request_marked_for_another_stage()
+    {
+        // Enrolment must not be reachable with only a password when a second factor is on: it would replace it.
+        FakeCurrentUser user = FakeCurrentUser.As(Role.Employee);
+
+        (bool reached, Exception? error) = await SendAsync(new CodeStepRequest(), user, StoreWithPendingSessionOf(user, SessionStage.PendingEnrolment));
+
+        error.ShouldBeOfType<AuthenticationFailedException>().Code.ShouldBe(AuthenticationFailedException.SecondFactorRequired);
+        reached.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Pending_session_past_its_limit_has_ended()
+    {
+        FakeCurrentUser user = FakeCurrentUser.As(Role.Employee);
+        var store = new InMemoryIdentityStore();
+        store.Sessions.Add(new Session(user.SessionId!.Value, user.TenantId!.Value, user.UserId!.Value, "hash",
+            Clock.GetUtcNow() - SecondFactorPolicy.PendingLimit, SessionStage.PendingSecondFactor));
+
+        (bool reached, Exception? error) = await SendAsync(new CodeStepRequest(), user, store);
 
         error.ShouldBeOfType<AuthenticationFailedException>().Code.ShouldBe(AuthenticationFailedException.SessionEnded);
         reached.ShouldBeFalse();

@@ -19,11 +19,11 @@ public sealed class ContinueSessionCommandHandlerTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero));
 
     public ContinueSessionCommandHandlerTests() =>
-        _store.Users.Add(new User(Guid.NewGuid(), Guid.NewGuid(), "Ada", "ada@acme.test", _hasher.Hash(Password), Role.Admin, _time.GetUtcNow()));
+        _store.Users.Add(new User(Guid.NewGuid(), Guid.NewGuid(), "Ada", "ada@acme.test", _hasher.Hash(Password), Role.Employee, _time.GetUtcNow())); // no second factor due (spec 0004)
 
     private async Task<string> SignInAsync() =>
         (await new SignInCommandHandler(_store, _store, _store, _hasher, _tokens, new FakeAccessTokenIssuer(_time), _store, _time)
-            .Handle(new SignInCommand("ada@acme.test", Password), TestContext.Current.CancellationToken)).SessionToken;
+            .Handle(new SignInCommand("ada@acme.test", Password), TestContext.Current.CancellationToken)).SessionToken!;
 
     private Task<SessionStartedResponse> Continue(string token) =>
         new ContinueSessionCommandHandler(_store, _tokens, new FakeAccessTokenIssuer(_time), _store, _time)
@@ -51,7 +51,7 @@ public sealed class ContinueSessionCommandHandlerTests
         for (int day = 0; day < 3; day++)
         {
             _time.Advance(TimeSpan.FromDays(6));
-            token = (await Continue(token)).SessionToken;
+            token = (await Continue(token)).SessionToken!;
         }
     }
 
@@ -68,7 +68,7 @@ public sealed class ContinueSessionCommandHandlerTests
     public async Task A_used_token_cannot_be_reused_and_its_reuse_ends_the_session()
     {
         string first = await SignInAsync();
-        string second = (await Continue(first)).SessionToken;
+        string second = (await Continue(first)).SessionToken!;
 
         await ShouldBeEnded(first);
         await ShouldBeEnded(second); // the reuse ended the whole session

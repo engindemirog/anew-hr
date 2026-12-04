@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace AnewHr.IntegrationTests;
 
 /// <summary>
-/// The real host in Production mode. A fresh signing key per factory (never a committed one);
+/// The real host in Production mode. A fresh signing key and secret key per factory (never a committed one);
 /// optionally migrated, with a movable clock and captured logs.
 /// </summary>
 public sealed class AnewHrApiFactory(
@@ -27,6 +27,7 @@ public sealed class AnewHrApiFactory(
         builder.UseEnvironment("Production");
         builder.UseSetting($"ConnectionStrings:{PersistenceServiceRegistration.ConnectionStringName}", connectionString);
         builder.UseSetting(AuthSettings.SigningKeyKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
+        builder.UseSetting(AuthSettings.SecretKeyKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(AuthSettings.SecretKeyBytes)));
         builder.UseSetting(DatabaseMigrator.MigrateOnStartupKey, migrate ? "true" : "false");
         builder.ConfigureTestServices(services =>
         {

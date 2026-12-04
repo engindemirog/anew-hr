@@ -53,10 +53,11 @@ public sealed class SignInLockEndpointTests(PostgresFixture postgres) : IClassFi
         (AnewHrApiFactory factory, AuthApi api) = await InstalledAsync();
         await using AnewHrApiFactory _ = factory;
 
+        // A success is a completed sign-in: for an Admin, through enrolment and then the code (spec 0004).
         await FailAsync(api, "ada@acme.test", 4);
-        (await api.SignInAsync("ada@acme.test")).Status.ShouldBe(HttpStatusCode.OK);
+        (await api.SignInFullyAsync("ada@acme.test", _time)).Status.ShouldBe(HttpStatusCode.OK);
         await FailAsync(api, "ada@acme.test", 4); // without the reset these would be failures 5–8 and lock
-        (await api.SignInAsync("ada@acme.test")).Status.ShouldBe(HttpStatusCode.OK);
+        (await api.SignInFullyAsync("ada@acme.test", _time)).Status.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
