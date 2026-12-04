@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { problem } from '../test/handlers';
+import { ada, meReturns, problem, sessionContinues } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import { SET_PASSWORD_URL } from './userBadges';
@@ -102,5 +102,45 @@ describe('Set your password (spec 0005, AC-3, AC-4, AC-12)', () => {
 
     expect(screen.getByLabelText('Parolayı tekrarlayın')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Parolayı belirle' })).toBeInTheDocument();
+  });
+});
+
+describe('Set your password while signed in (spec 0005, review round 1, L-3)', () => {
+  async function openSignedIn(language?: string) {
+    server.use(sessionContinues(), meReturns(ada));
+    const { i18n } = renderApp(undefined, { route: `/set-password#t=${TOKEN}` });
+    if (language) await i18n.changeLanguage(language);
+    return userEvent.setup();
+  }
+
+  it('says who is signed in, and after signing out the same link sets the password', async () => {
+    let sent: unknown;
+    server.use(
+      http.post(SET_PASSWORD_URL, async ({ request }) => {
+        sent = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = await openSignedIn();
+
+    expect(await screen.findByRole('heading', { name: 'Set your password' })).toBeInTheDocument();
+    expect(screen.getByText('You are signed in as Ada Admin. Sign out to use this link.')).toHaveAttribute('role', 'status');
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await user.type(await screen.findByLabelText('Password'), PASSWORD);
+    await user.type(screen.getByLabelText('Repeat the password'), `${PASSWORD}{Enter}`);
+
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(sent).toEqual({ token: TOKEN, password: PASSWORD, repeatPassword: PASSWORD });
+  });
+
+  it('says it in Turkish', async () => {
+    await openSignedIn('tr');
+
+    expect(await screen.findByRole('heading', { name: 'Parolanızı belirleyin' })).toBeInTheDocument();
+    expect(screen.getByText('Ada Admin olarak oturum açtınız. Bu bağlantıyı kullanmak için çıkış yapın.')).toHaveAttribute('role', 'status');
+    expect(screen.getByRole('button', { name: 'Çıkış yap' })).toBeInTheDocument();
   });
 });

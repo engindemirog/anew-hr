@@ -235,6 +235,7 @@
     "submit": "Parolayı belirle",
     "saving": "Kaydediliyor…",
     "invalid": "Bu bağlantı artık geçerli değil. Yöneticinizden yeni bir bağlantı isteyin.",
-    "serverError": "Parola belirlenemedi. Lütfen yeniden deneyin."
+    "serverError": "Parola belirlenemedi. Lütfen yeniden deneyin.",
+    "signedIn": "{{name}} olarak oturum açtınız. Bu bağlantıyı kullanmak için çıkış yapın."
   }
 }

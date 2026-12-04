@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from './auth/useAuth';
 import { CodePage } from './pages/CodePage';
 import { EnrolPage } from './pages/EnrolPage';
@@ -8,6 +8,7 @@ import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 import { SetupPage } from './pages/SetupPage';
+import { SignedInLinkNotice } from './pages/SignedInLinkNotice';
 import { SignInPage } from './pages/SignInPage';
 import { UserDetailsPage } from './pages/UserDetailsPage';
 import { UsersPage } from './pages/UsersPage';
@@ -23,10 +24,16 @@ import { SystemStatusProvider } from './system/SystemStatusProvider';
  */
 export function App() {
   const { state } = useAuth();
+  const { pathname } = useLocation();
 
   return (
     <SystemStatusProvider>
-      {state.kind === 'signed-in' ? (
+      {state.kind === 'signed-in' && pathname === '/set-password' ? (
+        // A setup link opened while signed in: the centred card says so and keeps the link (L-3).
+        <AuthLayout busy={false}>
+          <SignedInLinkNotice fullName={state.user.fullName} />
+        </AuthLayout>
+      ) : state.kind === 'signed-in' ? (
         <AppFrame user={state.user}>
           <Screens />
         </AppFrame>

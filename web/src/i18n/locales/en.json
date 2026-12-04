@@ -235,6 +235,7 @@
     "submit": "Set password",
     "saving": "Saving…",
     "invalid": "This link is no longer valid. Ask your Administrator for a new one.",
-    "serverError": "The password could not be set. Please try again."
+    "serverError": "The password could not be set. Please try again.",
+    "signedIn": "You are signed in as {{name}}. Sign out to use this link."
   }
 }
