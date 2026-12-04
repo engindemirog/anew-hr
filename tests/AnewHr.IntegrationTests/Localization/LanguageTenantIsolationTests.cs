@@ -51,4 +51,37 @@ public sealed class LanguageTenantIsolationTests(PostgresFixture postgres) : ICl
         (await install.Api.TranslationsAsync(gus, "de")).Status.ShouldBe(HttpStatusCode.NotFound);
         (await install.Api.RemoveLanguageAsync(gus, "de")).Status.ShouldBe(HttpStatusCode.NotFound);
     }
+    [Fact]
+    public async Task Each_organization_reads_only_its_own_texts_of_the_same_language()
+    {
+        // VERIFY round 1, F-4: both organizations have Deutsch, with different texts.
+        await using LanguageTestInstall install = await LanguageTestInstall.CreateAsync(postgres.NewInstallation());
+        await install.Api.AddLanguageAsync(install.Admin, "de", "Deutsch");
+        (await install.Api.SetTranslationAsync(install.Admin, "de", "shell.title", "ANEW Personal Acme")).Status.ShouldBe(HttpStatusCode.NoContent);
+        Tenant globex = await TestTenants.AddTenantAsync(install.Factory, "Globex");
+        await TestTenants.QueryAsync(install.Factory, async c =>
+        {
+            c.Languages.AddRange(Language.BuiltIns(globex.Id, DateTimeOffset.UtcNow));
+            c.Languages.Add(Language.Add(Guid.CreateVersion7(), globex.Id, "de", "Deutsch", DateTimeOffset.UtcNow));
+            c.Translations.Add(new Translation(Guid.CreateVersion7(), globex.Id, "de", "shell.title", "ANEW Personal Globex", DateTimeOffset.UtcNow));
+            c.Translations.Add(new Translation(Guid.CreateVersion7(), globex.Id, "de", "shell.tagline", "Nur bei Globex", DateTimeOffset.UtcNow));
+            return await c.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+        await TestTenants.AddUserAsync(install.Factory, globex.Id, "Gus Globex", "gus@globex.test", Role.Admin);
+        string gus = (await install.Api.SignInFullyAsync("gus@globex.test")).AccessToken;
+
+        TextsResult anonymous = await TextsResult.GetAsync(install.Factory.CreateApiClient(), "de"); // the installation's organization
+        TextsResult acme = await TextsResult.GetAsync(install.Factory.CreateApiClient(), "de", install.Admin);
+        TextsResult fromGlobex = await TextsResult.GetAsync(install.Factory.CreateApiClient(), "de", gus);
+
+        foreach (TextsResult own in new[] { anonymous, acme })
+        {
+            own.Status.ShouldBe(HttpStatusCode.OK);
+            own.Json.EnumerateObject().Select(p => (p.Name, p.Value.GetString())).ShouldBe([("shell.title", "ANEW Personal Acme")]);
+        }
+
+        fromGlobex.Status.ShouldBe(HttpStatusCode.OK);
+        fromGlobex.Json.EnumerateObject().Select(p => (p.Name, p.Value.GetString())).OrderBy(p => p.Name)
+            .ShouldBe([("shell.tagline", "Nur bei Globex"), ("shell.title", "ANEW Personal Globex")]);
+    }
 }
