@@ -9,7 +9,9 @@
 - Development secrets: `dotnet user-secrets` and `.env` (both outside git). The local database
   connection string, for example:
   `dotnet user-secrets set ConnectionStrings:AnewHr "Host=localhost;Port=5432;Database=anewhr;Username=…;Password=…" --project src/AnewHr.WebAPI`.
-  No credential, not even a local placeholder, is committed.
+  No credential, not even a local placeholder, is committed. The access-token signing key likewise:
+  `dotnet user-secrets set Auth:SigningKey "<at least 32 random bytes>" --project src/AnewHr.WebAPI`;
+  in production an environment variable (`Auth__SigningKey`). The app refuses to start without one.
 - **BYO-key LLM keys** are stored **encrypted** in the database (ASP.NET Data Protection; key ring
   on a volume for self-host, in a KMS for SaaS). A key never appears in a response, log or
   telemetry — only its last 4 characters are shown (S7).
@@ -34,15 +36,29 @@
   log (S6) is separate from application logs.
 
 ## AuthN / AuthZ
-- **Staff:** nArchitecture JWT + refresh tokens, short-lived access tokens. OTP (2FA) is
-  **mandatory for `Admin` and `HrManager`**, optional for other roles.
+- **Staff (spec 0002):** e-mail + password; one login per e-mail across the installation.
+  - **Passwords:** 12–128 characters, no composition rules; hashed with ASP.NET Core
+    `PasswordHasher<T>` (PBKDF2-HMAC-SHA512, salted, versioned). nArchitecture `HashingHelper` (one
+    HMAC pass) is not used for passwords. A password is never returned, logged or stored readable.
+  - **Lock:** 5 consecutive failed sign-ins per e-mail address (whether or not it exists) lock it
+    for 15 minutes; a wrong password and an unknown e-mail get the same answer and the same work.
+  - **Access token:** HS256 JWT, 15 minutes, claims `sub`, `tid` (tenant), `sid` (session), `role`;
+    held in memory by the web app only.
+  - **Session token:** 32 random bytes, stored only as a SHA-256 hash, sent only in an `HttpOnly;
+    Secure; SameSite=Strict` cookie scoped to `/api/v1/auth`. Single-use: continuing the session
+    replaces it; presenting a replaced token ends the whole session (theft signal). A session
+    unused for 7 days has ended. Signing out ends this device's session only.
+  - OTP (2FA) is **mandatory for `Admin` and `HrManager`** (spec 0004), optional for other roles.
+    Until it ships, the product is not deployed to production.
 - **Candidates:** a separate flow from staff authentication; its shape is decided in the ATS spec
   (backlog B-1, recommended: form + one-time magic link, no password).
 - **Default deny:** every command/query declares its roles/operation claims (`ISecuredRequest`);
   an architecture test fails on a handler that declares none. Explicitly marked anonymous
   endpoints (application form, login) are the only exception.
-- Authorization is enforced in the **Application pipeline**; controller attributes are a second
-  line only.
+- Authorization is enforced in the **Application pipeline** by our own
+  `SecuredRequestAuthorizationBehavior`: no session → 401, role not listed → 403, neither secured nor
+  anonymous → refused. **No role is a superuser**: nArchitecture `AuthorizationBehavior` (which lets
+  the claim `Admin` pass every request) is not registered. Controller attributes are a second line only.
 - **Row-level rules:** a Hiring Manager sees only own positions; an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).

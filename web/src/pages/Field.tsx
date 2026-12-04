@@ -1,0 +1,52 @@
+import { forwardRef, useId } from 'react';
+import { useTranslation } from 'react-i18next';
+
+/** Server validation codes the web app knows; any other code shows the generic text. */
+const KNOWN_CODES = ['validation.required', 'validation.too-long', 'validation.email', 'validation.password-length'];
+
+export function errorText(t: (key: string) => string, code: string | undefined): string | undefined {
+  if (!code) return undefined;
+  return t(KNOWN_CODES.includes(code) ? code : 'validation.invalid');
+}
+
+interface FieldProps {
+  name: string;
+  label: string;
+  type?: 'text' | 'email' | 'password';
+  autoComplete: string;
+  hint?: string;
+  /** The server's validation code for this field, if it was refused. */
+  error?: string;
+}
+
+/** A labelled input whose error is tied to it (aria-invalid + aria-describedby), as AC-10 asks. */
+export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ name, label, type = 'text', autoComplete, hint, error }, ref) {
+  const { t } = useTranslation();
+  const id = useId();
+  const message = errorText(t, error);
+  const describedBy = [hint ? `${id}-hint` : null, message ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className="form-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        ref={ref}
+        id={id}
+        name={name}
+        type={type}
+        autoComplete={autoComplete}
+        aria-invalid={message ? true : undefined}
+        aria-describedby={describedBy}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="field-hint">
+          {hint}
+        </p>
+      )}
+      {message && (
+        <p id={`${id}-error`} className="field-error">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+});

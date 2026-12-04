@@ -1,0 +1,166 @@
+using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Persistence;
+using AnewHr.Application.Common.Security;
+using AnewHr.Domain.Identity;
+using AnewHr.Domain.Tenancy;
+
+namespace AnewHr.UnitTests.Support;
+
+/// <summary>An in-memory stand-in for the persistence ports; changes become visible on save, as with EF.</summary>
+public sealed class InMemoryIdentityStore :
+    ITenantRepository, IUserRepository, ISessionRepository, ISignInThrottleRepository, ISignInDirectory, IUnitOfWork
+{
+    private readonly List<object> _pending = [];
+
+    public List<Tenant> Tenants { get; } = [];
+
+    public List<User> Users { get; } = [];
+
+    public List<Session> Sessions { get; } = [];
+
+    public List<SignInThrottle> Throttles { get; } = [];
+
+    public int Saves { get; private set; }
+
+    public Task<bool> AnyAsync(CancellationToken cancellationToken) => Task.FromResult(Tenants.Count > 0);
+
+    public void AddFirstTenant(Tenant tenant) => _pending.Add(tenant);
+
+    public Task<Tenant?> FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Tenants.Find(t => t.Id == id));
+
+    public void Add(User user) => _pending.Add(user);
+
+    Task<User?> IUserRepository.FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Users.Find(u => u.Id == id));
+
+    public Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<User>>(Users);
+
+    public void Add(Session session) => _pending.Add(session);
+
+    Task<Session?> ISessionRepository.FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Sessions.Find(s => s.Id == id));
+
+    public Task<int> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        SignInThrottle? throttle = Throttles.Find(t => t.NormalizedEmail == normalizedEmail);
+        if (throttle is null)
+        {
+            throttle = new SignInThrottle(normalizedEmail);
+            Throttles.Add(throttle);
+        }
+
+        return Task.FromResult(throttle.ReserveAttempt(now));
+    }
+
+    public Task LockAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.LockFrom(now);
+        return Task.CompletedTask;
+    }
+
+    public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken)
+    {
+        Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.Reset();
+        return Task.CompletedTask;
+    }
+
+    public Task<User?> FindUserByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+        Task.FromResult(Users.Find(u => u.NormalizedEmail == normalizedEmail));
+
+    public Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Users.Find(u => u.Id == userId));
+
+    public Task<Session?> FindSessionByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
+        Task.FromResult(Sessions.Find(s => s.CurrentTokenHash == tokenHash || s.PreviousTokenHash == tokenHash));
+
+    public Task<bool> RotateSessionAsync(Guid sessionId, string presentedHash, string newHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Session? session = Sessions.Find(s => s.Id == sessionId && s.CurrentTokenHash == presentedHash && s.EndedAt is null);
+        session?.Rotate(newHash, now);
+        return Task.FromResult(session is not null);
+    }
+
+    public Task EndSessionAsync(Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Sessions.Find(s => s.Id == sessionId)?.End(now);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Set to make the next save collide, as a concurrent setup would.</summary>
+    public bool CollideOnNextSave { get; set; }
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        if (CollideOnNextSave)
+        {
+            CollideOnNextSave = false;
+            _pending.Clear();
+            throw new ConflictException(ConflictException.Concurrent);
+        }
+
+        foreach (object entity in _pending)
+        {
+            switch (entity)
+            {
+                case Tenant t: Tenants.Add(t); break;
+                case User u: Users.Add(u); break;
+                case Session s: Sessions.Add(s); break;
+            }
+        }
+
+        _pending.Clear();
+        Saves++;
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>A reversible stand-in hash, so tests can tell a hash from the password without PBKDF2's cost.</summary>
+public sealed class FakePasswordHasher : IPasswordHasher
+{
+    public int NothingVerifications { get; private set; }
+
+    public string Hash(string password) => "hashed:" + new string(password.Reverse().ToArray());
+
+    public bool Verify(string passwordHash, string password) => passwordHash == Hash(password);
+
+    public void VerifyAgainstNothing(string password) => NothingVerifications++;
+}
+
+public sealed class FakeSessionTokenFactory : ISessionTokenFactory
+{
+    private int _next;
+
+    public SessionToken Create()
+    {
+        string token = $"token-{++_next}";
+        return new SessionToken(token, HashOf(token));
+    }
+
+    public string HashOf(string token) => "hash:" + token;
+}
+
+public sealed class FakeAccessTokenIssuer(TimeProvider timeProvider) : IAccessTokenIssuer
+{
+    public AccessToken Issue(User user, Guid sessionId) =>
+        new($"access:{user.Id}:{sessionId}", timeProvider.GetUtcNow() + IAccessTokenIssuer.Lifetime);
+}
+
+public sealed class FakeCurrentUser : ICurrentUser
+{
+    public static FakeCurrentUser Nobody => new();
+
+    public static FakeCurrentUser As(Role role, Guid? tenantId = null, Guid? sessionId = null) => new()
+    {
+        UserId = Guid.NewGuid(),
+        TenantId = tenantId ?? Guid.NewGuid(),
+        SessionId = sessionId ?? Guid.NewGuid(),
+        Role = role,
+    };
+
+    public bool IsAuthenticated => UserId is not null && TenantId is not null && Role is not null;
+
+    public Guid? UserId { get; init; }
+
+    public Guid? TenantId { get; init; }
+
+    public Guid? SessionId { get; init; }
+
+    public Role? Role { get; init; }
+}
