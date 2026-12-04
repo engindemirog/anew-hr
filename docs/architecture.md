@@ -47,6 +47,9 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
 - Inside a module: handlers use their own repositories and business rules.
 - Across modules: only through the other module's Application commands/queries (MediatR) or its
   published service interfaces — never its repositories or entities.
+- **Identity's published port `IStaffDirectory`** (spec 0008): Recruiting asks whether a user is an
+  active Hiring Manager, lists them, and reads full names (id and name only, no e-mail) through it,
+  never through `IUserRepository` or the `User` entity.
 - AI: `IChatClient` / `IEmbeddingGenerator` come from DI and enter Application through service
   interfaces; engine calls live in handlers. MEAI middleware: `UseDistributedCache`,
   `UseOpenTelemetry`, `UseFunctionInvocation`, `UseLogging`. Provider (Azure OpenAI / OpenAI /

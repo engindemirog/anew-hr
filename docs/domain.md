@@ -49,7 +49,9 @@ Code, database and API use the **English** term. Turkish is the UI translation (
 | User status | `Invited` (added by an Administrator, no password yet) → `Active` (set their password through a setup link) ↔ `Deactivated` (cannot sign in; reactivation restores `Active`, or `Invited` if no password was ever set). Spec 0005. | TR: Davet edildi · Etkin · Devre dışı |
 | Setup link | A one-time link (72 hours, single use) with which an invited person sets their own password. | TR: Kurulum bağlantısı. Not a password reset (backlog B-25). |
 | Second-factor reset | An Administrator clears another user's authenticator and recovery codes and ends their sessions; an Administrator or HR Manager enrols again at the next sign-in. Spec 0007. | TR: İkinci adımı sıfırlama. Never one's own. |
-| Position | An open job, business id `POZ-YYYY-NNN`, with title, unit, status, posting text. | TR: Pozisyon |
+| Position | An open job, business id `POZ-YYYY-NNN` (organization-wide, numbered per UTC year from 001, never reused; past 999 it grows to four digits), with title, unit, hiring manager, status, posting text. Spec 0008. | TR: Pozisyon. The posting text is kept exactly as written (BR-12c). |
+| Position status | `Draft` (editable) → `Open` (needs posting text) → `Closed` ↔ `Open` (reopen); a draft can be closed without opening. Only a draft is edited. | TR: Taslak · Açık · Kapalı |
+| Hiring manager (of a position) | The active `HiringManager` user a position names, or none. They read the positions naming them, nothing else, and change nothing. | TR: İşe alım yöneticisi |
 | Posting-to-criteria converter | Engine step that turns posting text into verifiable Criteria. | TR: İlan→kriter dönüştürücü |
 | Criterion | A verifiable requirement of a Position; type `Required` or `Preferred`, with a verifiability note. | TR: Kriter (zorunlu/tercih) |
 | Candidate | A person, business id `A-NNNN`; contact data (masked), consent status + date, retention end, source. | TR: Aday |
