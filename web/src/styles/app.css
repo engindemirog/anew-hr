@@ -565,12 +565,16 @@ button:hover {
   box-shadow: none;
 }
 
-.users-table {
+/* The positions table looks like the users table but has its own class, so the users table's
+   column rules (the e-mail no-wrap below) never reach it (spec 0008, VERIFY round 1, M-1). */
+.users-table,
+.positions-table {
   width: 100%;
   border-collapse: collapse;
 }
 
-.users-table caption {
+.users-table caption,
+.positions-table caption {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
@@ -578,7 +582,8 @@ button:hover {
   text-align: left;
 }
 
-.users-table th {
+.users-table th,
+.positions-table th {
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
@@ -588,7 +593,8 @@ button:hover {
   text-transform: uppercase;
 }
 
-.users-table td {
+.users-table td,
+.positions-table td {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   overflow-wrap: break-word;
@@ -599,7 +605,23 @@ button:hover {
   white-space: nowrap;
 }
 
-.users-table tbody tr:last-child td {
+/* A title, unit or name wraps anywhere, even without spaces (up to 150 characters), so no column is
+   pushed out of the card; ids and badges keep their own no-wrap (spec 0008, VERIFY round 1, M-1). */
+.positions-table td {
+  overflow-wrap: anywhere;
+}
+
+/* Each text column keeps a readable width; on a narrow screen the table scrolls instead. */
+.positions-table .position-title-cell {
+  min-width: 12rem;
+}
+
+.positions-table .position-text-cell {
+  min-width: 8rem;
+}
+
+.users-table tbody tr:last-child td,
+.positions-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
@@ -992,7 +1014,10 @@ button:hover {
 
   .users-table th,
   .users-table td,
-  .users-table caption {
+  .users-table caption,
+  .positions-table th,
+  .positions-table td,
+  .positions-table caption {
     padding-right: var(--space-3);
     padding-left: var(--space-3);
   }
@@ -1044,7 +1069,8 @@ button:hover {
   width: auto;
 }
 
-.users-table td a {
+.users-table td a,
+.positions-table td a {
   color: var(--color-accent);
   font-weight: 600;
 }
@@ -1349,4 +1375,148 @@ select {
   .translate-row .field-error {
     grid-column: 1;
   }
+}
+
+/* ---------- positions (spec 0008): status badges, ids, list, details, form ---------- */
+/* Draft amber, Open green, Closed grey: the pairs of Invited, Active and Deactivated; the word is always shown. */
+.position-status-Draft {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.position-status-Open {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.position-status-Closed {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
+/* Business ids in the brief's style (`#A-2041`): mono, accent, never broken across lines. */
+.business-id {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.position-heading {
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* A long unit or hiring-manager name wraps inside its column, even without spaces (review round 3,
+   Low-2). Positions only: User details keeps its e-mail on its own terms. */
+.position-details-list dd {
+  overflow-wrap: anywhere;
+}
+
+.cell-muted {
+  color: var(--color-text-muted);
+}
+
+/* A link that acts as a button (New position, Edit, Cancel): the button look, sized to its text. */
+a.button-primary,
+a.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: auto;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a.button-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+a.button-primary:hover {
+  background: var(--color-accent-hover);
+}
+
+a.button-secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+a.button-secondary:hover {
+  background: var(--color-page);
+}
+
+.button-primary.button-inline {
+  width: auto;
+}
+
+.details-card-title {
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) 0;
+}
+
+.posting-card .card-title {
+  margin: 0;
+}
+
+/* The posting text as written: line breaks and spaces kept, long words wrapped (BR-12b). */
+.posting-text,
+.posting-empty {
+  padding: var(--space-5);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.posting-empty {
+  color: var(--color-text-muted);
+}
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  padding: 0.625rem var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.form-field textarea {
+  min-height: 12rem;
+  resize: vertical;
+}
+
+.form-field select[aria-invalid='true'],
+.form-field textarea[aria-invalid='true'] {
+  border-color: var(--color-danger-text);
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.form-message-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }

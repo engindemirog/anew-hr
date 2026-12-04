@@ -4,6 +4,7 @@ using AnewHr.Domain.Audit;
 using AnewHr.Domain.Common;
 using AnewHr.Domain.Identity;
 using AnewHr.Domain.Localization;
+using AnewHr.Domain.Recruiting;
 using AnewHr.Domain.Tenancy;
 using AnewHr.Persistence.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,12 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     public DbSet<Language> Languages => Set<Language>();
 
     public DbSet<Translation> Translations => Set<Translation>();
+
+    public DbSet<Position> Positions => Set<Position>();
+
+    public DbSet<PositionChangeRecord> PositionChangeRecords => Set<PositionChangeRecord>();
+
+    internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();
 
     internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();
 

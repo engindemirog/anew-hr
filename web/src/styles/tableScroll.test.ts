@@ -30,3 +30,44 @@ describe('Users table at narrow widths (spec 0005, VERIFY round 1, M-1)', () => 
     expect(rule('.users-table td:nth-child(2)')).not.toMatch(/overflow-wrap:\s*anywhere/);
   });
 });
+
+/** The declarations of every top-level rule that lists this selector, alone or in a group, joined. */
+const rulesOf = (selector: string) =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('}')
+    .map((block) => block.split('{'))
+    .filter(([selectors]) => selectors.split(',').some((s) => s.trim() === selector))
+    .map(([, declarations]) => declarations)
+    .join('\n');
+
+describe('Positions table and details with a long title (spec 0008, VERIFY round 1, M-1)', () => {
+  it('has its own table rules, so the users table e-mail no-wrap rule never reaches the Title column', () => {
+    expect(css).toMatch(/\n\.users-table,\n\.positions-table \{/);
+    expect(css).not.toMatch(/\.positions-table td:nth-child\(2\)/);
+    expect(rulesOf('.positions-table td')).not.toMatch(/white-space:\s*nowrap/);
+  });
+
+  it('wraps a title, unit or name anywhere, even one without spaces, so no column leaves the card', () => {
+    expect(rulesOf('.positions-table td')).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(rule('.positions-table .position-title-cell')).toMatch(/min-width:/);
+    expect(rule('.positions-table .position-text-cell')).toMatch(/min-width:/);
+  });
+
+  it('wraps the title in the details heading, even without spaces', () => {
+    expect(rule('.position-heading')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+});
+
+describe('Position details values with long unbroken text (spec 0008, review round 3, Low-2)', () => {
+  const positionDetails = readFileSync(join(import.meta.dirname, '..', 'pages', 'PositionDetailsPage.tsx'), 'utf8');
+
+  it('wraps a unit or hiring-manager value anywhere, so it never leaves its column', () => {
+    expect(positionDetails).toContain('className="details-list position-details-list"');
+    expect(rulesOf('.position-details-list dd')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it('leaves User details as it was: the shared details values get no wrapping rule', () => {
+    expect(rulesOf('.details-list dd')).not.toMatch(/overflow-wrap/);
+  });
+});

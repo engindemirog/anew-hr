@@ -5,6 +5,7 @@ import type { CurrentUser } from '../auth/useAuth';
 import { ENROLMENT_CONFIRM_URL, ENROLMENT_URL } from '../pages/EnrolPage';
 import { SECOND_FACTOR_DISABLE_URL, SECOND_FACTOR_STATUS_URL } from '../pages/SecurityPage';
 import { USERS_URL } from '../pages/UsersPage';
+import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
@@ -97,6 +98,102 @@ export function languageOrganization(total = 3) {
     handlers: [
       http.get(LANGUAGES_URL, () => HttpResponse.json({ languages: rows.map(({ tag, name, isDefault, isBuiltIn }) => ({ tag, name, isDefault, isBuiltIn })) })),
       http.get(`${LANGUAGES_URL}/overview`, () => HttpResponse.json({ total, languages: rows })),
+    ],
+  };
+}
+
+// Spec 0008: positions.
+export const sena: CurrentUser = { fullName: 'Sena Specialist', email: 'sena@acme.test', role: 'HrSpecialist', organizationName: 'Acme' };
+export const mert: CurrentUser = { fullName: 'Mert Manager', email: 'mert@acme.test', role: 'HrManager', organizationName: 'Acme' };
+export const hilal: CurrentUser = { fullName: 'Hilal Hiring', email: 'hilal@acme.test', role: 'HiringManager', organizationName: 'Acme' };
+
+export const HILAL = { id: 'hm-1', fullName: 'Hilal Hiring' };
+export const OYA = { id: 'hm-2', fullName: 'Oya Other' };
+
+/** A position as the details answer it; any field can be overridden. */
+export function aPosition(overrides: Partial<PositionDetails> = {}): PositionDetails {
+  return {
+    id: 'p-1',
+    businessId: 'POZ-2026-001',
+    title: 'Backend Developer',
+    unit: 'Engineering',
+    hiringManager: HILAL,
+    postingText: 'We are hiring.\nJoin us.',
+    status: 'Draft',
+    createdAt: '2026-12-04T09:00:00Z',
+    openedAt: null,
+    closedAt: null,
+    version: 100,
+    ...overrides,
+  };
+}
+
+/**
+ * An organization's positions as the positions API answers them (spec 0008), changeable by the handlers:
+ * create numbers from the next id, edit and status changes check the version and bump it. Tests that
+ * need a specific refusal put their own handler in front.
+ */
+export function positionOrganization({ positions = [aPosition()], hiringManagers = [HILAL, OYA] }: { positions?: PositionDetails[]; hiringManagers?: Array<{ id: string; fullName: string }> } = {}) {
+  let rows = positions.map((p) => ({ ...p }));
+  const requests: Array<{ method: string; path: string; body: unknown }> = [];
+  const find = (id: unknown) => rows.find((p) => p.id === id);
+  const changed = (row: PositionDetails, next: Partial<PositionDetails>) => {
+    rows = rows.map((p) => (p.id === row.id ? { ...p, ...next, version: p.version + 1 } : p));
+    return HttpResponse.json({ version: row.version + 1 });
+  };
+  const STATUS_CHANGES: Record<string, { from: PositionStatus[]; to: PositionStatus }> = {
+    open: { from: ['Draft'], to: 'Open' },
+    close: { from: ['Draft', 'Open'], to: 'Closed' },
+    reopen: { from: ['Closed'], to: 'Open' },
+  };
+  return {
+    rows: () => rows,
+    requests,
+    handlers: [
+      http.get(POSITIONS_URL, () =>
+        HttpResponse.json({
+          positions: rows.map(({ id, businessId, title, unit, hiringManager, status, createdAt }) => ({ id, businessId, title, unit, hiringManager, status, createdAt })),
+        }),
+      ),
+      http.get(`${POSITIONS_URL}/:id`, ({ params }) => {
+        if (params.id === 'hiring-managers') return HttpResponse.json({ hiringManagers });
+        const row = find(params.id);
+        return row ? HttpResponse.json(row) : problem(404, 'not-found');
+      }),
+      http.post(POSITIONS_URL, async ({ request }) => {
+        const body = (await request.json()) as { title: string; unit: string; hiringManagerId: string | null; postingText: string };
+        requests.push({ method: 'POST', path: POSITIONS_URL, body });
+        const id = `p-${rows.length + 1}`;
+        const businessId = `POZ-2026-${String(rows.length + 1).padStart(3, '0')}`;
+        const hiringManager = hiringManagers.find((m) => m.id === body.hiringManagerId) ?? null;
+        rows = [
+          { id, businessId, title: body.title.trim(), unit: body.unit.trim(), hiringManager, postingText: body.postingText, status: 'Draft', createdAt: '2026-12-04T10:00:00Z', openedAt: null, closedAt: null, version: 1 },
+          ...rows,
+        ];
+        return HttpResponse.json({ id, businessId }, { status: 201 });
+      }),
+      http.put(`${POSITIONS_URL}/:id`, async ({ params, request }) => {
+        const body = (await request.json()) as { title: string; unit: string; hiringManagerId: string | null; postingText: string; version: number };
+        requests.push({ method: 'PUT', path: `${POSITIONS_URL}/${String(params.id)}`, body });
+        const row = find(params.id);
+        if (!row) return problem(404, 'not-found');
+        if (row.version !== body.version) return problem(409, 'positions.changed');
+        if (row.status !== 'Draft') return problem(409, 'positions.not-draft');
+        const hiringManager = hiringManagers.find((m) => m.id === body.hiringManagerId) ?? null;
+        return changed(row, { title: body.title.trim(), unit: body.unit.trim(), hiringManager, postingText: body.postingText });
+      }),
+      http.post(`${POSITIONS_URL}/:id/:change`, async ({ params, request }) => {
+        const body = (await request.json()) as { version: number };
+        requests.push({ method: 'POST', path: `${POSITIONS_URL}/${String(params.id)}/${String(params.change)}`, body });
+        const row = find(params.id);
+        const change = STATUS_CHANGES[String(params.change)];
+        if (!row || !change) return problem(404, 'not-found');
+        if (row.version !== body.version) return problem(409, 'positions.changed');
+        if (!change.from.includes(row.status)) return problem(409, 'positions.transition');
+        if (params.change === 'open' && row.postingText.trim() === '') return problem(409, 'positions.posting-text-required');
+        const at = '2026-12-05T08:00:00Z';
+        return changed(row, change.to === 'Closed' ? { status: 'Closed', closedAt: at } : { status: 'Open', openedAt: at, closedAt: null });
+      }),
     ],
   };
 }

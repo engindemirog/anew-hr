@@ -45,4 +45,40 @@ public sealed class AuditAppendOnlyTests
             .Select(t => t.FullName)
             .ShouldBe(AllowedInPersistence, ignoreOrder: true);
     }
+
+    // Spec 0008, AC-9: the record of position changes follows the same rules.
+    private static readonly string[] AllowedInPersistenceForPositions =
+    [
+        "AnewHr.Persistence.Repositories.PositionChangeLog",
+        "AnewHr.Persistence.Contexts.AnewHrDbContext",
+        "AnewHr.Persistence.Configurations.PositionChangeRecordConfiguration",
+    ];
+
+    [Fact]
+    public void The_position_change_log_port_only_appends()
+    {
+        typeof(IPositionChangeLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IPositionChangeLog.Append)]);
+    }
+
+    [Fact]
+    public void A_position_change_record_cannot_be_altered_once_made_and_holds_no_free_text()
+    {
+        PropertyInfo[] properties = typeof(PositionChangeRecord).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        properties.ShouldNotBeEmpty();
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        typeof(PositionChangeRecord).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Where(p => p.PropertyType == typeof(string)).Select(p => p.Name).ShouldBeEmpty("no posting text can enter the record");
+    }
+
+    [Fact]
+    public void Only_the_position_change_log_the_context_and_its_configuration_touch_position_change_records_in_persistence()
+    {
+        Architecture.Types
+            .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Persistence", StringComparison.Ordinal) && !t.Namespace.FullName.Contains(".Migrations", StringComparison.Ordinal))
+            .Where(t => t.Dependencies.Any(d => d.Target.FullName == typeof(PositionChangeRecord).FullName))
+            .Select(t => t.FullName)
+            .ShouldBe(AllowedInPersistenceForPositions, ignoreOrder: true);
+    }
 }

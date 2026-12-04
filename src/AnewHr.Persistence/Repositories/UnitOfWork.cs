@@ -15,6 +15,11 @@ internal sealed class UnitOfWork(AnewHrDbContext context) : IUnitOfWork
         {
             await context.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A row saved by someone else since it was loaded: its concurrency token no longer matches (spec 0008).
+            throw new ConflictException(ConflictException.Concurrent);
+        }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new ConflictException(ConflictException.Concurrent);

@@ -321,5 +321,115 @@
     "saved": "Translation saved: {{text}}",
     "cleared": "Translation cleared: {{text}}",
     "serverError": "This translation could not be saved. Please try again."
+  },
+  "recruiting": {
+    "nav": "Recruiting"
+  },
+  "positionStatus": {
+    "Draft": "Draft",
+    "Open": "Open",
+    "Closed": "Closed"
+  },
+  "positions": {
+    "heading": "Positions",
+    "new": "New position",
+    "loading": "Loading positions…",
+    "error": "The positions could not be loaded.",
+    "retry": "Try again",
+    "noPermission": "You do not have permission to see positions.",
+    "empty": "No positions yet. Write up the first one with New position.",
+    "emptyHiringManager": "No positions name you as hiring manager.",
+    "caption": "Positions of {{organization}}",
+    "businessId": "ID",
+    "title": "Title",
+    "unit": "Unit",
+    "hiringManager": "Hiring manager",
+    "status": "Status",
+    "none": "None"
+  },
+  "positionForm": {
+    "newHeading": "New position",
+    "editHeading": "Edit {{businessId}}",
+    "back": "Back to Positions",
+    "backToPosition": "Back to the position",
+    "title": "Title",
+    "unit": "Unit",
+    "unitHint": "Pick a unit already in use or type a new one.",
+    "hiringManager": "Hiring manager",
+    "hiringManagerNone": "None",
+    "hiringManagerHint": "The hiring manager sees this position, read only.",
+    "formerHiringManager": "{{name}} (no longer a hiring manager)",
+    "postingText": "Posting text",
+    "postingTextHint": "Needed before the position opens. It is shown exactly as written.",
+    "saveDraft": "Save draft",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "loading": "Loading…",
+    "error": "The form could not be loaded.",
+    "retry": "Try again",
+    "noPermission": "You do not have permission to change positions.",
+    "notFound": "This position does not exist.",
+    "notDraft": "This position is no longer a draft and cannot be edited.",
+    "changed": "Someone else changed this position since you opened it. Your changes are not saved. Reload to see the current version.",
+    "reload": "Reload",
+    "serverError": "The position could not be saved. Please try again.",
+    "required": "This field is required.",
+    "titleTooLong": "This is too long: at most 150 characters.",
+    "unitTooLong": "This is too long: at most 100 characters.",
+    "postingTextTooLong": "This is too long: at most 20,000 characters.",
+    "hiringManagerInvalid": "Pick an active hiring manager or None.",
+    "invalid": "This value is not valid."
+  },
+  "positionDetails": {
+    "heading": "Position",
+    "back": "Back to Positions",
+    "loading": "Loading the position…",
+    "error": "The position could not be loaded.",
+    "retry": "Try again",
+    "notFound": "This position does not exist.",
+    "noPermission": "You do not have permission to see positions.",
+    "card": "Position details",
+    "businessId": "Position ID",
+    "unit": "Unit",
+    "hiringManager": "Hiring manager",
+    "status": "Status",
+    "created": "Created",
+    "opened": "Opened",
+    "closed": "Closed",
+    "none": "None",
+    "notYet": "Not yet",
+    "postingText": "Posting text",
+    "postingTextEmpty": "No posting text yet.",
+    "actions": "Actions",
+    "edit": "Edit",
+    "open": "Open position",
+    "close": "Close position",
+    "reopen": "Reopen position",
+    "done": {
+      "open": "{{businessId}} is open.",
+      "close": "{{businessId}} is closed.",
+      "reopen": "{{businessId}} is open again."
+    }
+  },
+  "positionDialog": {
+    "open": {
+      "title": "Open {{businessId}}?",
+      "body": "“{{title}}” becomes open for hiring. Its fields can no longer be edited."
+    },
+    "close": {
+      "title": "Close {{businessId}}?",
+      "body": "“{{title}}” is closed: hiring for it stops. You can reopen it later.",
+      "bodyDraft": "The draft “{{title}}” is closed without being opened. Its ID is never used again."
+    },
+    "reopen": {
+      "title": "Reopen {{businessId}}?",
+      "body": "“{{title}}” is open for hiring again."
+    },
+    "saving": "Saving…",
+    "postingTextRequired": "This draft has no posting text yet. Edit it and add one before opening it.",
+    "changed": "Someone else changed this position meanwhile. Nothing was changed. Reload to see its current state.",
+    "reload": "Reload",
+    "serverError": "The change could not be saved. Please try again."
   }
 }

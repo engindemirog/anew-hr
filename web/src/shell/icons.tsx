@@ -66,3 +66,23 @@ export function LanguagesIcon() {
     </Icon>
   );
 }
+
+/** Recruiting (spec 0008): a briefcase. */
+export function BriefcaseIcon() {
+  return (
+    <Icon>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+      <path d="M3 13h18" />
+    </Icon>
+  );
+}
+
+/** "+ New …" actions (spec 0008, brief Screen 2). */
+export function PlusIcon() {
+  return (
+    <Icon>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}

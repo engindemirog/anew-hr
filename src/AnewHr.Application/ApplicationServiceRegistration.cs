@@ -16,6 +16,8 @@ public static class ApplicationServiceRegistration
         services.TryAddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
         services.AddScoped<Features.Users.UserAdministration>();
+        services.AddScoped<Features.Positions.Rules.PositionVisibility>();
+        services.AddScoped<Features.Positions.PositionManagement>();
         services.AddValidatorsFromAssembly(assembly);
         services.AddMediator(configuration =>
         {

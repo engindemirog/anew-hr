@@ -32,6 +32,10 @@ public static class PersistenceServiceRegistration
         services.AddScoped<ILanguageRepository, LanguageRepository>();
         services.AddScoped<ITranslationRepository, TranslationRepository>();
         services.AddScoped<IPublicLanguageDirectory, PublicLanguageDirectory>();
+        services.AddScoped<IPositionRepository, PositionRepository>();
+        services.AddScoped<IPositionNumberAllocator, PositionNumberAllocator>();
+        services.AddScoped<IPositionChangeLog, PositionChangeLog>();
+        services.AddScoped<IStaffDirectory, StaffDirectory>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

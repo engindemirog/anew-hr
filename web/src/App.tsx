@@ -5,6 +5,9 @@ import { CodePage } from './pages/CodePage';
 import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
 import { LanguagesPage } from './pages/LanguagesPage';
+import { PositionDetailsPage } from './pages/PositionDetailsPage';
+import { PositionFormPage } from './pages/PositionFormPage';
+import { PositionsPage } from './pages/PositionsPage';
 import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
@@ -116,6 +119,10 @@ function Screens() {
           <Route path="/languages" element={<LanguagesPage organizationName={state.user.organizationName} />} />
           <Route path="/languages/:tag" element={<TranslatePage />} />
           <Route path="/security" element={<SecurityPage />} />
+          <Route path="/positions" element={<PositionsPage organizationName={state.user.organizationName} role={state.user.role} />} />
+          <Route path="/positions/new" element={<PositionFormPage />} />
+          <Route path="/positions/:id" element={<PositionDetailsPage role={state.user.role} />} />
+          <Route path="/positions/:id/edit" element={<PositionFormPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       );

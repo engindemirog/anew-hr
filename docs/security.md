@@ -134,7 +134,23 @@
   personal. Before sign-in they read the installation's organization, the one setup made, through
   `Persistence/Tenancy/PublicLanguageDirectory` (A7). Everything else about languages is for
   Administrators only, and an architecture test pins each request's roles.
-- **Row-level rules:** a Hiring Manager sees only own positions; an Employee only own record —
+- **Positions (spec 0008):** HR Specialists and HR Managers write positions up, edit drafts and open,
+  close and reopen them; a Hiring Manager only reads; Administrators and Employees get 403.
+  `PositionRolesTests` pins each request's roles. The **Hiring Manager row rule** sits in the
+  repository query (`PositionVisibility` → `PositionScope`): a Hiring Manager reads only positions
+  naming them, and every other position answers 404 `not-found`, exactly as an unknown id or one of
+  another organization does. An architecture test makes every handler that reads positions go
+  through `PositionVisibility`.
+  - **Lost updates:** edits and status changes carry the `version` (PostgreSQL `xmin`) the screen was
+    loaded with; an older one answers 409 `positions.changed` and changes nothing.
+  - **Business ids** come from one atomic upsert on `position_number_counters` inside the creating
+    transaction, tenant written explicitly (raw SQL skips the tenant filter); a rollback gives the
+    number back.
+  - **Record of changes:** creating, editing, opening, closing and reopening each append one
+    `position_change_records` row (actor, time, position, kind, old and new status) in the same
+    transaction; no free text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
+  - **Posting text** is kept exactly as written and shown as a text node, never as markup.
+- **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).
 
