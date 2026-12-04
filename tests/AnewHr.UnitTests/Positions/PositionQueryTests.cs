@@ -101,9 +101,12 @@ public sealed class PositionQueryTests
 
         PositionDetails details = await GetAsync(bed, position.Id);
 
-        details.ShouldBe(new PositionDetails(
+        // The criteria are compared on their own (spec 0009): a record compares a list by reference.
+        details.Criteria.ShouldBeEmpty();
+        IReadOnlyList<CriterionDetails> none = [];
+        (details with { Criteria = none }).ShouldBe(new PositionDetails(
             position.Id, "POZ-2026-001", "Backend Developer", "Engineering", new StaffMember(bed.Hilal.Id, "Hilal Hiring"),
-            "<script>alert(1)</script>\nLine two", PositionStatus.Open, position.CreatedAt, position.OpenedAt, null, bed.VersionOf(position)));
+            "<script>alert(1)</script>\nLine two", PositionStatus.Open, position.CreatedAt, position.OpenedAt, null, bed.VersionOf(position), none));
     }
 
     [Theory]

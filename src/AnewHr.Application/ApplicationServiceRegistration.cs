@@ -18,6 +18,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<Features.Users.UserAdministration>();
         services.AddScoped<Features.Positions.Rules.PositionVisibility>();
         services.AddScoped<Features.Positions.PositionManagement>();
+        services.AddScoped<Features.Criteria.CriteriaManagement>();
         services.AddValidatorsFromAssembly(assembly);
         services.AddMediator(configuration =>
         {

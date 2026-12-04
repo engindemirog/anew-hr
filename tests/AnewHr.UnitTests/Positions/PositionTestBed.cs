@@ -38,6 +38,9 @@ public sealed class PositionTestBed
 
     public PositionVisibility Visibility => new(Actor);
 
+    /// <summary>What the spec 0009 criteria commands share.</summary>
+    public AnewHr.Application.Features.Criteria.CriteriaManagement Criteria => new(Management, Store, Store, Time);
+
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public FakeCurrentUser As(User user) => new() { UserId = user.Id, TenantId = user.TenantId, SessionId = Guid.NewGuid(), Role = user.Role };

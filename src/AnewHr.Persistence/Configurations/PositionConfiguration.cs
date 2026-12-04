@@ -33,6 +33,12 @@ internal sealed class PositionConfiguration : IEntityTypeConfiguration<Position>
         builder.Ignore(p => p.CanOpen);
         builder.Ignore(p => p.CanClose);
         builder.Ignore(p => p.CanReopen);
+
+        // Spec 0009: the criteria belong to the position. Removed ones stay as rows (their records point at them);
+        // the domain keeps them out of the list. Positions are never deleted, so nothing cascades.
+        builder.Property(p => p.CriteriaRevision).HasDefaultValue(0);
+        builder.HasMany(p => p.Criteria).WithOne().HasForeignKey(c => c.PositionId).OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(p => p.Criteria).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.HasIndex(p => new { p.TenantId, p.BusinessId }).IsUnique().HasDatabaseName(BusinessIdIndex);
         builder.HasIndex(p => new { p.TenantId, p.Year, p.Number }).IsUnique();
         builder.HasIndex(p => new { p.TenantId, p.HiringManagerUserId });
