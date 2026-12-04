@@ -1,0 +1,134 @@
+using System.Net;
+using AnewHr.Domain.Audit;
+using AnewHr.Domain.Identity;
+using AnewHr.Domain.Recruiting;
+using AnewHr.Domain.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Shouldly;
+
+namespace AnewHr.IntegrationTests.Support;
+
+/// <summary>Calls the positions API (spec 0008) as the web app does.</summary>
+public sealed class PositionApi(AuthApi api)
+{
+    public const string Url = "/api/v1/positions";
+
+    public Task<ApiResult> ListAsync(string? accessToken) => api.SendAsync(HttpMethod.Get, Url, accessToken: accessToken);
+
+    public Task<ApiResult> GetAsync(string? accessToken, Guid id) => api.SendAsync(HttpMethod.Get, $"{Url}/{id}", accessToken: accessToken);
+
+    public Task<ApiResult> HiringManagersAsync(string? accessToken) => api.SendAsync(HttpMethod.Get, $"{Url}/hiring-managers", accessToken: accessToken);
+
+    public Task<ApiResult> CreateAsync(string? accessToken, string? title = "Backend Developer", string? unit = "Engineering", Guid? hiringManagerId = null, string? postingText = "We are hiring.") =>
+        api.SendAsync(HttpMethod.Post, Url, new { title, unit, hiringManagerId, postingText }, accessToken);
+
+    public Task<ApiResult> EditAsync(string? accessToken, Guid id, uint version, string? title = "Data Engineer", string? unit = "Data", Guid? hiringManagerId = null, string? postingText = "New text") =>
+        api.SendAsync(HttpMethod.Put, $"{Url}/{id}", new { title, unit, hiringManagerId, postingText, version }, accessToken);
+
+    public Task<ApiResult> ChangeStatusAsync(string? accessToken, Guid id, string change, uint version) =>
+        api.SendAsync(HttpMethod.Post, $"{Url}/{id}/{change}", new { version }, accessToken);
+
+    /// <summary>Creates a position and answers its id; fails the test if creation is refused.</summary>
+    public async Task<Guid> CreatedAsync(string accessToken, Guid? hiringManagerId = null, string postingText = "We are hiring.", string title = "Backend Developer")
+    {
+        ApiResult created = await CreateAsync(accessToken, title: title, hiringManagerId: hiringManagerId, postingText: postingText);
+        created.Status.ShouldBe(HttpStatusCode.Created, created.Body);
+        return created.Json.GetProperty("id").GetGuid();
+    }
+
+    public async Task<uint> VersionAsync(string accessToken, Guid id)
+    {
+        ApiResult details = await GetAsync(accessToken, id);
+        details.Status.ShouldBe(HttpStatusCode.OK, details.Body);
+        return details.Json.GetProperty("version").GetUInt32();
+    }
+
+    /// <summary>Moves a position to the given status through the API, as HR would.</summary>
+    public async Task<Guid> InStatusAsync(string accessToken, PositionStatus status, Guid? hiringManagerId = null)
+    {
+        Guid id = await CreatedAsync(accessToken, hiringManagerId);
+        if (status is PositionStatus.Open or PositionStatus.Closed)
+        {
+            (await ChangeStatusAsync(accessToken, id, status == PositionStatus.Open ? "open" : "close", await VersionAsync(accessToken, id))).Status.ShouldBe(HttpStatusCode.OK);
+        }
+
+        return id;
+    }
+}
+
+/// <summary>
+/// An installation for the spec 0008 endpoints: Acme with its Administrator (setup), an HR Specialist, an HR
+/// Manager, two Hiring Managers and an Employee; Globex with an HR Specialist and a Hiring Manager of its own.
+/// </summary>
+public sealed class PositionInstall : IAsyncDisposable
+{
+    private PositionInstall(AnewHrApiFactory factory, AuthApi auth)
+    {
+        Factory = factory;
+        Auth = auth;
+        Positions = new PositionApi(auth);
+    }
+
+    public AnewHrApiFactory Factory { get; }
+
+    public AuthApi Auth { get; }
+
+    public PositionApi Positions { get; }
+
+    public Guid AcmeId { get; private set; }
+
+    public Tenant Globex { get; private set; } = null!;
+
+    public User Specialist { get; private set; } = null!;
+
+    public User Manager { get; private set; } = null!;
+
+    public User Hilal { get; private set; } = null!;
+
+    public User Oya { get; private set; } = null!;
+
+    public User Employee { get; private set; } = null!;
+
+    public User GlobexSpecialist { get; private set; } = null!;
+
+    public User GlobexHiringManager { get; private set; } = null!;
+
+    public static async Task<PositionInstall> CreateAsync(string connectionString)
+    {
+        var factory = new AnewHrApiFactory(connectionString, migrate: true);
+        var install = new PositionInstall(factory, new AuthApi(factory.CreateApiClient()));
+        await install.Auth.SetupAsync();
+        install.AcmeId = await TestTenants.SetupTenantIdAsync(factory);
+        install.Specialist = await TestTenants.AddUserAsync(factory, install.AcmeId, "Sena Specialist", "sena@acme.test", Role.HrSpecialist);
+        install.Manager = await TestTenants.AddUserAsync(factory, install.AcmeId, "Mert Manager", "mert@acme.test", Role.HrManager);
+        install.Hilal = await TestTenants.AddUserAsync(factory, install.AcmeId, "Hilal Hiring", "hilal@acme.test", Role.HiringManager);
+        install.Oya = await TestTenants.AddUserAsync(factory, install.AcmeId, "Oya Other", "oya@acme.test", Role.HiringManager);
+        install.Employee = await TestTenants.AddUserAsync(factory, install.AcmeId, "Emre Employee", "emre@acme.test", Role.Employee);
+        install.Globex = await TestTenants.AddTenantAsync(factory, "Globex");
+        install.GlobexSpecialist = await TestTenants.AddUserAsync(factory, install.Globex.Id, "Gizem Globex", "gizem@globex.test", Role.HrSpecialist);
+        install.GlobexHiringManager = await TestTenants.AddUserAsync(factory, install.Globex.Id, "Gani Globex", "gani@globex.test", Role.HiringManager);
+        return install;
+    }
+
+    /// <summary>A fresh access token of a fully signed-in session (the second step done where it is due).</summary>
+    public async Task<string> TokenAsync(string email)
+    {
+        ApiResult signedIn = await Auth.SignInFullyAsync(email);
+        signedIn.Status.ShouldBe(HttpStatusCode.OK, signedIn.Body);
+        return signedIn.AccessToken;
+    }
+
+    public Task<int> RecordsAsync(Guid? positionId = null) =>
+        TestTenants.QueryAsync(Factory, c => c.PositionChangeRecords.IgnoreQueryFilters().CountAsync(r => positionId == null || r.PositionId == positionId, TestContext.Current.CancellationToken));
+
+    public Task<List<PositionChangeRecord>> RecordsOfAsync(Guid positionId) =>
+        TestTenants.QueryAsync(Factory, c => c.PositionChangeRecords.IgnoreQueryFilters().AsNoTracking().Where(r => r.PositionId == positionId).OrderBy(r => r.At).ThenBy(r => r.Kind).ToListAsync(TestContext.Current.CancellationToken));
+
+    public Task<Position> StoredAsync(Guid positionId) =>
+        TestTenants.QueryAsync(Factory, c => c.Positions.IgnoreQueryFilters().AsNoTracking().SingleAsync(p => p.Id == positionId, TestContext.Current.CancellationToken));
+
+    public Task<int> PositionCountAsync() =>
+        TestTenants.QueryAsync(Factory, c => c.Positions.IgnoreQueryFilters().CountAsync(TestContext.Current.CancellationToken));
+
+    public ValueTask DisposeAsync() => Factory.DisposeAsync();
+}
