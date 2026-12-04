@@ -134,7 +134,7 @@ public sealed class PositionConcurrencyTests(PostgresFixture postgres) : IClassF
         await using PositionInstall install = await PositionInstall.CreateAsync(connectionString);
         string sena = await install.TokenAsync("sena@acme.test");
         string mert = await install.TokenAsync("mert@acme.test");
-        int year = DateTimeOffset.UtcNow.Year;
+        int year = install.Year;
         Task<ApiResult>[] creations;
         int waiters;
 

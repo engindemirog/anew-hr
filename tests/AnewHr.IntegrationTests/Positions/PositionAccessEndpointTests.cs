@@ -142,7 +142,7 @@ public sealed class PositionAccessEndpointTests(PostgresFixture postgres) : ICla
 
         ApiResult globex = await install.Positions.CreateAsync(gizem);
 
-        globex.Json.GetProperty("businessId").GetString().ShouldBe($"POZ-{DateTimeOffset.UtcNow.Year}-001");
+        globex.Json.GetProperty("businessId").GetString().ShouldBe($"POZ-{install.Year}-001");
         (await install.Positions.ListAsync(gizem)).Json.GetProperty("positions").GetArrayLength().ShouldBe(1);
         (await install.Positions.ListAsync(sena)).Json.GetProperty("positions").GetArrayLength().ShouldBe(2);
     }

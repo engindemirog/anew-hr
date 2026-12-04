@@ -4,6 +4,7 @@ using AnewHr.Domain.Identity;
 using AnewHr.Domain.Recruiting;
 using AnewHr.Domain.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
 namespace AnewHr.IntegrationTests.Support;
@@ -59,13 +60,19 @@ public sealed class PositionApi(AuthApi api)
 /// <summary>
 /// An installation for the spec 0008 endpoints: Acme with its Administrator (setup), an HR Specialist, an HR
 /// Manager, two Hiring Managers and an Employee; Globex with an HR Specialist and a Hiring Manager of its own.
+/// The host runs on a fixed clock that never moves by itself, so a business id's year never depends on the
+/// wall clock (review round 1, L-1: a run crossing New Year UTC).
 /// </summary>
 public sealed class PositionInstall : IAsyncDisposable
 {
-    private PositionInstall(AnewHrApiFactory factory, AuthApi auth)
+    /// <summary>The installation's clock starts here: a fixed instant, not the wall clock.</summary>
+    public static readonly DateTimeOffset Start = new(2026, 6, 15, 9, 0, 0, TimeSpan.Zero);
+
+    private PositionInstall(AnewHrApiFactory factory, AuthApi auth, FakeTimeProvider clock)
     {
         Factory = factory;
         Auth = auth;
+        Clock = clock;
         Positions = new PositionApi(auth);
     }
 
@@ -74,6 +81,11 @@ public sealed class PositionInstall : IAsyncDisposable
     public AuthApi Auth { get; }
 
     public PositionApi Positions { get; }
+
+    public FakeTimeProvider Clock { get; }
+
+    /// <summary>The UTC year a position created now is numbered in (spec 0008, AC-1).</summary>
+    public int Year => Clock.GetUtcNow().UtcDateTime.Year;
 
     public Guid AcmeId { get; private set; }
 
@@ -95,8 +107,9 @@ public sealed class PositionInstall : IAsyncDisposable
 
     public static async Task<PositionInstall> CreateAsync(string connectionString)
     {
-        var factory = new AnewHrApiFactory(connectionString, migrate: true);
-        var install = new PositionInstall(factory, new AuthApi(factory.CreateApiClient()));
+        var clock = new FakeTimeProvider(Start);
+        var factory = new AnewHrApiFactory(connectionString, migrate: true, timeProvider: clock);
+        var install = new PositionInstall(factory, new AuthApi(factory.CreateApiClient()), clock);
         await install.Auth.SetupAsync();
         install.AcmeId = await TestTenants.SetupTenantIdAsync(factory);
         install.Specialist = await TestTenants.AddUserAsync(factory, install.AcmeId, "Sena Specialist", "sena@acme.test", Role.HrSpecialist);
@@ -113,7 +126,7 @@ public sealed class PositionInstall : IAsyncDisposable
     /// <summary>A fresh access token of a fully signed-in session (the second step done where it is due).</summary>
     public async Task<string> TokenAsync(string email)
     {
-        ApiResult signedIn = await Auth.SignInFullyAsync(email);
+        ApiResult signedIn = await Auth.SignInFullyAsync(email, Clock);
         signedIn.Status.ShouldBe(HttpStatusCode.OK, signedIn.Body);
         return signedIn.AccessToken;
     }

@@ -21,7 +21,7 @@ public sealed class PositionsEndpointTests(PostgresFixture postgres) : IClassFix
         await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
         string sena = await install.TokenAsync("sena@acme.test");
         string mert = await install.TokenAsync("mert@acme.test");
-        int year = DateTimeOffset.UtcNow.Year;
+        int year = install.Year;
 
         ApiResult first = await install.Positions.CreateAsync(sena, title: "  Backend Developer ", unit: " Engineering ", hiringManagerId: install.Hilal.Id);
         ApiResult second = await install.Positions.CreateAsync(mert, title: "Designer", unit: "Product", hiringManagerId: null);
@@ -48,7 +48,7 @@ public sealed class PositionsEndpointTests(PostgresFixture postgres) : IClassFix
         (await install.Positions.CreateAsync(sena, hiringManagerId: install.Employee.Id)).Status.ShouldBe(HttpStatusCode.Conflict);
 
         ApiResult created = await install.Positions.CreateAsync(sena);
-        created.Json.GetProperty("businessId").GetString().ShouldBe($"POZ-{DateTimeOffset.UtcNow.Year}-001");
+        created.Json.GetProperty("businessId").GetString().ShouldBe($"POZ-{install.Year}-001");
         (await install.RecordsAsync()).ShouldBe(1);
     }
 
@@ -195,10 +195,12 @@ public sealed class PositionsEndpointTests(PostgresFixture postgres) : IClassFix
         await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
         string sena = await install.TokenAsync("sena@acme.test");
         Guid id = await install.Positions.CreatedAsync(sena);
+        install.Clock.Advance(TimeSpan.FromMinutes(1)); // the installation's clock is fixed: each change happens later
         await install.Positions.EditAsync(sena, id, await install.Positions.VersionAsync(sena, id), postingText: "Edited text");
 
         foreach ((string change, string status) in new[] { ("open", "Open"), ("close", "Closed"), ("reopen", "Open") })
         {
+            install.Clock.Advance(TimeSpan.FromMinutes(1));
             ApiResult changed = await install.Positions.ChangeStatusAsync(sena, id, change, await install.Positions.VersionAsync(sena, id));
             changed.Status.ShouldBe(HttpStatusCode.OK, $"{change}: {changed.Body}");
             (await install.Positions.GetAsync(sena, id)).Json.GetProperty("status").GetString().ShouldBe(status);
