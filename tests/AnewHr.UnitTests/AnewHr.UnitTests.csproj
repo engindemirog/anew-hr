@@ -9,5 +9,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AnewHr.Application\AnewHr.Application.csproj" />
+    <ProjectReference Include="..\..\src\AnewHr.Infrastructure\AnewHr.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

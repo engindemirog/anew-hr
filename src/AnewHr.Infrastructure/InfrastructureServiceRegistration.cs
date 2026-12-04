@@ -17,6 +17,10 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddSingleton<ISessionTokenFactory, SessionTokenFactory>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
+        services.AddSingleton<ITotp, Rfc6238Totp>();
+        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+        services.AddSingleton<IRecoveryCodeFactory, RecoveryCodeFactory>();
+        services.AddSingleton<IQrCodeRenderer, QrCodeSvg>();
         return services;
     }
 }
