@@ -1,3 +1,4 @@
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace AnewHr.IntegrationTests;
@@ -13,6 +14,10 @@ public sealed class PostgresFixture : IAsyncLifetime
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder(Image).Build();
 
     public string ConnectionString => _container.GetConnectionString();
+
+    /// <summary>A connection string to a database of its own (created by the migration): one fresh installation per test.</summary>
+    public string NewInstallation() =>
+        new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"install_{Guid.NewGuid():N}" }.ConnectionString;
 
     public async ValueTask InitializeAsync() => await _container.StartAsync();
 

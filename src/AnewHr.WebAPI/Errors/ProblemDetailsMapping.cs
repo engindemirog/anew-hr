@@ -1,0 +1,54 @@
+using AnewHr.Application.Common.Errors;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using ConflictException = AnewHr.Application.Common.Errors.ConflictException;
+using ValidationException = NArchitecture.Core.CrossCuttingConcerns.Exception.Types.ValidationException;
+
+namespace AnewHr.WebAPI.Errors;
+
+/// <summary>
+/// Turns the Application's errors into ProblemDetails with a stable <c>code</c> the web app translates.
+/// Anything else stays a bare 500 with no detail (spec 0001, AC-2).
+/// </summary>
+public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        (int status, string code, Dictionary<string, string[]>? errors) = exception switch
+        {
+            AuthenticationFailedException { Code: AuthenticationFailedException.Locked } e => (StatusCodes.Status423Locked, e.Code, (Dictionary<string, string[]>?)null),
+            AuthenticationFailedException e => (StatusCodes.Status401Unauthorized, e.Code, null),
+            AccessDeniedException => (StatusCodes.Status403Forbidden, AccessDeniedException.Code, null),
+            ConflictException e => (StatusCodes.Status409Conflict, e.Code, null),
+            ValidationException e => (StatusCodes.Status400BadRequest, "validation", Errors(e)),
+            _ => (0, string.Empty, null),
+        };
+        if (status == 0)
+        {
+            return false;
+        }
+
+        if (exception is AuthenticationFailedException { Code: AuthenticationFailedException.SessionEnded })
+        {
+            Security.RefreshCookie.Clear(httpContext.Response);
+        }
+
+        httpContext.Response.StatusCode = status;
+        var problem = new ProblemDetails { Status = status, Title = code };
+        problem.Extensions["code"] = code;
+        if (errors is not null)
+        {
+            problem.Extensions["errors"] = errors;
+        }
+
+        return await problemDetails.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = exception });
+    }
+
+    private static Dictionary<string, string[]> Errors(ValidationException exception) =>
+        (exception.Errors ?? [])
+            .GroupBy(e => JsonName(e.Property))
+            .ToDictionary(g => g.Key, g => g.SelectMany(e => e.Errors ?? []).Distinct().ToArray());
+
+    private static string JsonName(string? property) =>
+        string.IsNullOrEmpty(property) ? string.Empty : char.ToLowerInvariant(property[0]) + property[1..];
+}

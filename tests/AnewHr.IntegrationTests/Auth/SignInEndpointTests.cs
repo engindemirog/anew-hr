@@ -1,0 +1,45 @@
+using System.Net;
+using AnewHr.IntegrationTests.Support;
+using Shouldly;
+
+namespace AnewHr.IntegrationTests.Auth;
+
+/// <summary>Spec 0002, AC-4.</summary>
+[Trait("Category", "Integration")]
+public sealed class SignInEndpointTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+{
+    [Fact]
+    public async Task Sign_in_ignores_email_case_and_spaces()
+    {
+        await using var factory = new AnewHrApiFactory(postgres.NewInstallation(), migrate: true);
+        var api = new AuthApi(factory.CreateApiClient());
+        await api.SetupAsync(email: "Ada@Acme.test");
+
+        ApiResult signedIn = await api.SignInAsync("  aDA@ACME.TEST ");
+
+        signedIn.Status.ShouldBe(HttpStatusCode.OK);
+        signedIn.SessionCookie.ShouldNotBeNullOrEmpty();
+        signedIn.Body.ShouldNotContain(signedIn.SessionCookie!); // the session token travels only in the cookie
+        (await api.MeAsync(signedIn.AccessToken)).Status.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Wrong_password_and_unknown_email_answer_identically()
+    {
+        await using var factory = new AnewHrApiFactory(postgres.NewInstallation(), migrate: true);
+        var api = new AuthApi(factory.CreateApiClient());
+        await api.SetupAsync(email: "ada@acme.test");
+
+        ApiResult wrongPassword = await api.SignInAsync("ada@acme.test", "not the password at all");
+        ApiResult unknownEmail = await api.SignInAsync("nobody@acme.test", "not the password at all");
+
+        wrongPassword.Status.ShouldBe(HttpStatusCode.Unauthorized);
+        unknownEmail.Status.ShouldBe(wrongPassword.Status);
+        WithoutTraceId(unknownEmail).ShouldBe(WithoutTraceId(wrongPassword)); // the per-request trace id is the only difference
+        wrongPassword.Code.ShouldBe("auth.invalid-credentials");
+        wrongPassword.SessionCookie.ShouldBeNull();
+    }
+
+    private static string WithoutTraceId(ApiResult result) =>
+        string.Join(",", result.Json.EnumerateObject().Where(p => p.Name != "traceId").Select(p => $"{p.Name}={p.Value}"));
+}

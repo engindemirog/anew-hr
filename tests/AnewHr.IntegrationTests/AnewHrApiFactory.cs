@@ -1,15 +1,49 @@
+using System.Security.Cryptography;
+using AnewHr.Infrastructure.Security;
 using AnewHr.Persistence;
+using AnewHr.Persistence.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace AnewHr.IntegrationTests;
 
-public sealed class AnewHrApiFactory(string connectionString) : WebApplicationFactory<Program>
+/// <summary>
+/// The real host in Production mode. A fresh signing key per factory (never a committed one);
+/// optionally migrated, with a movable clock and captured logs.
+/// </summary>
+public sealed class AnewHrApiFactory(
+    string connectionString,
+    bool migrate = false,
+    TimeProvider? timeProvider = null,
+    ILoggerProvider? logs = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Production behaviour for error responses: no developer exception page.
         builder.UseEnvironment("Production");
         builder.UseSetting($"ConnectionStrings:{PersistenceServiceRegistration.ConnectionStringName}", connectionString);
+        builder.UseSetting(AuthSettings.SigningKeyKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
+        builder.UseSetting(DatabaseMigrator.MigrateOnStartupKey, migrate ? "true" : "false");
+        builder.ConfigureTestServices(services =>
+        {
+            if (timeProvider is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(timeProvider);
+            }
+
+            if (logs is not null)
+            {
+                services.AddLogging(logging => logging.AddProvider(logs).SetMinimumLevel(LogLevel.Trace));
+            }
+        });
     }
+
+    /// <summary>A client on https (the session cookie is Secure) that does not keep cookies: tests pass them explicitly.</summary>
+    public HttpClient CreateApiClient() =>
+        CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
 }

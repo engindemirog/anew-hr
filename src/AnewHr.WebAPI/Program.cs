@@ -1,9 +1,17 @@
 using System.Text.Json.Serialization;
 using AnewHr.Application;
+using AnewHr.Application.Common.Security;
 using AnewHr.Application.Common.Services;
 using AnewHr.Infrastructure;
+using AnewHr.Infrastructure.Security;
 using AnewHr.Persistence;
+using AnewHr.Persistence.Services;
+using AnewHr.WebAPI.Errors;
+using AnewHr.WebAPI.Security;
 using AnewHr.WebAPI.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -11,17 +19,50 @@ builder.Services
     .AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ProblemDetailsMapping>();
 builder.Services.AddApplicationServices();
 builder.Services.AddPersistenceServices(builder.Configuration);
-builder.Services.AddInfrastructureServices();
+builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddSingleton<IProductVersionProvider, AssemblyProductVersionProvider>();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+
+// Authentication only reads the access token; access decisions are made in the Application
+// pipeline (docs/security.md): a missing or invalid token simply means nobody is signed in.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<AuthSettings, TimeProvider>((options, auth, timeProvider) =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = AuthSettings.Issuer,
+            ValidAudience = AuthSettings.Audience,
+            IssuerSigningKey = auth.SigningKey,
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = JwtRegisteredClaimNames.Sub,
+            RoleClaimType = JwtAccessTokenIssuer.RoleClaim,
+            ClockSkew = TimeSpan.Zero,
+            // The injected clock, not the wall clock: tests move time (spec 0002, AC-6).
+            LifetimeValidator = (notBefore, expires, _, _) =>
+            {
+                DateTime now = timeProvider.GetUtcNow().UtcDateTime;
+                return (notBefore is null || notBefore <= now) && expires is { } until && now < until;
+            },
+        };
+    });
 
 WebApplication app = builder.Build();
 
+if (app.Configuration.GetValue(DatabaseMigrator.MigrateOnStartupKey, defaultValue: true))
+{
+    await DatabaseMigrator.MigrateAsync(app.Services, app.Lifetime.ApplicationStopping);
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program;
