@@ -45,5 +45,20 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>A person chose a language the organization does not offer (any more) (spec 0006, AC-8).</summary>
     public const string LanguageNotFound = "languages.not-found";
 
+    /// <summary>The position changed since it was loaded: the change is refused, nothing is overwritten (spec 0008, Requirement 7).</summary>
+    public const string PositionChanged = "positions.changed";
+
+    /// <summary>Only a draft position is edited (spec 0008, Requirement 5).</summary>
+    public const string PositionNotDraft = "positions.not-draft";
+
+    /// <summary>The status change is not allowed from the position's status (spec 0008, Requirement 6).</summary>
+    public const string PositionTransition = "positions.transition";
+
+    /// <summary>A draft opens only with a posting text that is not blank (spec 0008, Requirement 6).</summary>
+    public const string PostingTextRequired = "positions.posting-text-required";
+
+    /// <summary>The hiring manager is not an active Hiring Manager of the organization (spec 0008, Requirement 2).</summary>
+    public const string HiringManagerInvalid = "positions.hiring-manager-invalid";
+
     public string Code { get; } = code;
 }
