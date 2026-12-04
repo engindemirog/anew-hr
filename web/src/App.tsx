@@ -6,6 +6,7 @@ import { HomePage } from './pages/HomePage';
 import { SetupPage } from './pages/SetupPage';
 import { SignInPage } from './pages/SignInPage';
 import { UsersPage } from './pages/UsersPage';
+import { AuthLayout } from './shell/AuthLayout';
 import { LanguageSwitch } from './shell/LanguageSwitch';
 import { StatusPanel } from './system/StatusPanel';
 
@@ -17,6 +18,14 @@ import { StatusPanel } from './system/StatusPanel';
 export function App() {
   const { t } = useTranslation();
   const { state, signOut } = useAuth();
+
+  if (state.kind !== 'signed-in') {
+    return (
+      <AuthLayout busy={state.kind === 'checking'}>
+        <Screens />
+      </AuthLayout>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -46,7 +55,7 @@ export function App() {
         )}
       </header>
       <StatusPanel />
-      <main className="app-main" aria-busy={state.kind === 'checking'}>
+      <main className="app-main">
         <Screens />
       </main>
     </div>

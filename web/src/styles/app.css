@@ -395,6 +395,13 @@ button:hover {
   text-transform: uppercase;
 }
 
+/* Status badges carry a sentence, so they keep sentence case. */
+.status-badge {
+  font-size: var(--text-sm);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .role-badge-Admin {
   background: var(--color-violet-bg);
   color: var(--color-violet-text);
@@ -444,6 +451,12 @@ button:hover {
   padding: var(--space-3) 0;
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
+}
+
+.status-strip-title {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .status-strip [role='status'] {
