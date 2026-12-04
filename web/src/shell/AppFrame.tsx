@@ -17,14 +17,30 @@ export function AppFrame({ user, children }: { user: CurrentUser; children: Reac
   const sidebar = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
 
-  // Open: focus goes to the first destination. Escape closes and returns focus to the button.
+  // Open: focus goes to the first destination and Tab stays in the drawer (the page beside it is
+  // inert). Escape closes and returns focus to the button.
   useEffect(() => {
     if (!menuOpen) return;
     sidebar.current?.querySelector('a')?.focus();
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      setMenuOpen(false);
-      menuButton.current?.focus();
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuButton.current?.focus();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const destinations = Array.from(sidebar.current?.querySelectorAll<HTMLElement>('a[href]') ?? []);
+      if (destinations.length === 0) return;
+      const first = destinations[0];
+      const last = destinations[destinations.length - 1];
+      const inside = destinations.includes(document.activeElement as HTMLElement);
+      if (event.shiftKey && (document.activeElement === first || !inside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+        event.preventDefault();
+        first.focus();
+      }
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -54,7 +70,7 @@ export function AppFrame({ user, children }: { user: CurrentUser; children: Reac
         />
       )}
       <Sidebar id={SIDEBAR_ID} ref={sidebar} user={user} onNavigate={() => setMenuOpen(false)} />
-      <div className="app-body">
+      <div className="app-body" inert={menuOpen}>
         <TopBar
           user={user}
           menuOpen={menuOpen}

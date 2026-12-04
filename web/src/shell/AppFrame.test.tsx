@@ -109,6 +109,26 @@ describe('narrow navigation (spec 0003, AC-9)', () => {
     expect(button).toHaveFocus();
   });
 
+  it('keeps Tab inside the open drawer and makes the covered page inert', async () => {
+    await signedIn();
+    const user = userEvent.setup();
+    const button = screen.getByRole('button', { name: 'Open menu' });
+    await user.click(button);
+    const covered = document.querySelector('.app-body') as HTMLElement;
+    expect(covered).toHaveAttribute('inert');
+
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Users' })).toHaveFocus();
+    await user.tab(); // past the last destination: back to the first, never onto the covered page
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('link', { name: 'Users' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(covered).not.toHaveAttribute('inert');
+  });
+
   it('closes when the backdrop beside it is tapped, returning focus', async () => {
     await signedIn();
     const user = userEvent.setup();
