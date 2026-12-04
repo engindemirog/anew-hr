@@ -4,6 +4,7 @@ using AnewHr.Application.Features.Auth.Commands.SignIn;
 using AnewHr.Application.Features.Auth.Commands.SignOut;
 using AnewHr.Application.Features.Auth.Commands.VerifySecondFactor;
 using AnewHr.Application.Features.Auth.Queries.GetCurrentUser;
+using AnewHr.Application.Features.Me.Commands.SetMyLanguage;
 using AnewHr.Domain.Identity;
 using AnewHr.WebAPI.Security;
 using Microsoft.AspNetCore.Mvc;
@@ -22,6 +23,8 @@ public sealed record SignInRequest(string Email, string Password)
     /// <summary>Never prints the password, should the request ever be logged (review round 1, I-1).</summary>
     public override string ToString() => nameof(SignInRequest);
 }
+
+public sealed record MyLanguageRequest(string? Tag);
 
 public sealed record SecondFactorCodeRequest(string? Code, string? RecoveryCode)
 {
@@ -57,6 +60,14 @@ public sealed class AuthController(ISender sender, TimeProvider timeProvider) : 
     [HttpGet("me")]
     public async Task<ActionResult<GetCurrentUserResponse>> Me(CancellationToken cancellationToken) =>
         Ok(await sender.Send(new GetCurrentUserQuery(), cancellationToken));
+
+    /// <summary>The signed-in person's own language, which follows them to any browser (spec 0006, AC-7).</summary>
+    [HttpPut("me/language")]
+    public async Task<IActionResult> SetMyLanguage(MyLanguageRequest request, CancellationToken cancellationToken)
+    {
+        await sender.Send(new SetMyLanguageCommand(request.Tag ?? string.Empty), cancellationToken);
+        return NoContent();
+    }
 
     private OkObjectResult Started(SessionStartedResponse started)
     {

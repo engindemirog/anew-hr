@@ -28,7 +28,13 @@ export function TopBar({ user, menuOpen, menuControls, menuButtonRef, onMenuTogg
   const { t, i18n } = useTranslation();
   const { pathname } = useLocation();
   const { signOut } = useAuth();
-  const title = pathname.startsWith('/users') ? t('nav.users') : pathname.startsWith('/security') ? t('nav.security') : t('nav.home');
+  const title = pathname.startsWith('/users')
+    ? t('nav.users')
+    : pathname.startsWith('/languages')
+      ? t('nav.languages')
+      : pathname.startsWith('/security')
+        ? t('nav.security')
+        : t('nav.home');
 
   return (
     <header className="topbar">

@@ -36,5 +36,14 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The setup link is used, expired, replaced or its user deactivated: one answer for all (spec 0005, AC-4).</summary>
     public const string SetupLinkInvalid = "setup-link.invalid";
 
+    /// <summary>The organization already offers this language tag, in any letter case (spec 0006, AC-2).</summary>
+    public const string LanguageTagTaken = "languages.tag-taken";
+
+    /// <summary>English and the default language are never removed (spec 0006, BR-12c, AC-6).</summary>
+    public const string DefaultOrEnglish = "languages.default-or-english";
+
+    /// <summary>A person chose a language the organization does not offer (any more) (spec 0006, AC-8).</summary>
+    public const string LanguageNotFound = "languages.not-found";
+
     public string Code { get; } = code;
 }
