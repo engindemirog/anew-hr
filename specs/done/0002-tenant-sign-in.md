@@ -1,6 +1,6 @@
 # Spec 0002 — Tenant setup and sign-in
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done
@@ -94,38 +94,38 @@ Clarify decisions — agent (delegated, ADR-0001), 2026-12-04:
 
 ## Acceptance criteria
 
-- [ ] AC-1 — On an installation with no tenant, setup with valid data creates the tenant and its Administrator. That person can then sign in, and Home shows their name, the organization name and the role Administrator.
-- [ ] AC-2 — Once a tenant exists, setup is refused and the web app opens on Sign in. When two setups are submitted at the same time on a fresh installation, exactly one succeeds and exactly one tenant exists.
-- [ ] AC-3 — Setup refuses, each with a message on the field concerned:
+- [x] AC-1 — On an installation with no tenant, setup with valid data creates the tenant and its Administrator. That person can then sign in, and Home shows their name, the organization name and the role Administrator.
+- [x] AC-2 — Once a tenant exists, setup is refused and the web app opens on Sign in. When two setups are submitted at the same time on a fresh installation, exactly one succeeds and exactly one tenant exists.
+- [x] AC-3 — Setup refuses, each with a message on the field concerned:
   - a password of 11 characters (12 and 128 are accepted) or of 129 characters;
   - an invalid e-mail address;
   - an empty or whitespace-only organization name or person name, or one longer than 100 characters.
 
   Nothing is created when setup is refused.
-- [ ] AC-4 — Sign-in succeeds with the e-mail written in any letter case and with surrounding spaces. A wrong password and an unknown e-mail produce the same response and the same message.
-- [ ] AC-5 — After 5 consecutive failed sign-ins the login is locked:
+- [x] AC-4 — Sign-in succeeds with the e-mail written in any letter case and with surrounding spaces. A wrong password and an unknown e-mail produce the same response and the same message.
+- [x] AC-5 — After 5 consecutive failed sign-ins the login is locked:
   - The correct password is refused with the locked message at 14 min 59 s after the 5th failure, and accepted at 15 min 0 s.
   - 4 failures followed by a success reset the count.
   - An unknown e-mail gets the same locked message after 5 failures.
-- [ ] AC-6 — A signed-in person stays signed in across a reload, and past the short-lived part of the session, without signing in again. After 7 days without use, the next action leads to Sign in with the session-ended message.
-- [ ] AC-7 — Sign out returns to Sign in. A session that was signed out, or one that was already used to continue, cannot be used again; the attempt is refused.
-- [ ] AC-8 — An Administrator's user list contains exactly the users of their own tenant, never one of another tenant's. A signed-in person with any other role is refused and sees the no-permission state. A request without a session is refused.
-- [ ] AC-9 — Every operation other than status, setup, sign-in and continuing a session is refused without a valid session. The default-deny architecture rule from 0001 still fails on an undeclared request. A test proves that a secured request reaches its handler only when the role check passes.
-- [ ] AC-10 — The Setup, Sign in, Home and Users screens show every state listed in User experience, in English and in Turkish. Every field is labelled, errors and messages are announced, and every action works from the keyboard.
-- [ ] AC-11 — No response, log entry or stored value contains a password in readable form. A stored password cannot be compared as plain text.
+- [x] AC-6 — A signed-in person stays signed in across a reload, and past the short-lived part of the session, without signing in again. After 7 days without use, the next action leads to Sign in with the session-ended message.
+- [x] AC-7 — Sign out returns to Sign in. A session that was signed out, or one that was already used to continue, cannot be used again; the attempt is refused.
+- [x] AC-8 — An Administrator's user list contains exactly the users of their own tenant, never one of another tenant's. A signed-in person with any other role is refused and sees the no-permission state. A request without a session is refused.
+- [x] AC-9 — Every operation other than status, setup, sign-in and continuing a session is refused without a valid session. The default-deny architecture rule from 0001 still fails on an undeclared request. A test proves that a secured request reaches its handler only when the role check passes.
+- [x] AC-10 — The Setup, Sign in, Home and Users screens show every state listed in User experience, in English and in Turkish. Every field is labelled, errors and messages are announced, and every action works from the keyboard.
+- [x] AC-11 — No response, log entry or stored value contains a password in readable form. A stored password cannot be compared as plain text.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 after approval (Constraints text only: follow-up spec numbers after 0003 became the visual foundation) |
+| Fix rounds | 3 (each re-reviewed: rounds 2–4) |
+| Review findings: real / noise / deferred | 15 / 4 / 4 (review r1 12/1/2, r2 2/0/0, r3 clean, VERIFY 1/3/0, r4 0/0/1; B-16, B-17, B-18; builder doubts B-14/B-15 fixed in fix-1) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed; deployment waits for 0004 OTP) |

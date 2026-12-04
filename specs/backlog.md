@@ -42,3 +42,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: retry the migration in a background service, or report pending migrations in status — Deferred by: agent (delegated, ADR-0001), 2026-12-04, self-host operators restart after an outage today
 - **B-17** — `sign_in_throttles` keeps one row per sprayed e-mail forever — Source: spec 0002, review round 1 (L-2) — Severity: Low
   — Recommendation: purge rows with no failures and no lock older than 24 h, in a scheduled job — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no scheduler exists yet
+- **B-18** — The log-capture self-test probes only a category without its own appsettings rule; a future category- or provider-named rule could hide framework Debug lines unseen — Source: spec 0002, review round 4 (I-1, `tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs`) — Severity: Info
+  — Recommendation: also log Debug/Trace under `Microsoft.AspNetCore.Probe` in the same self-test when the file is next touched — Deferred by: agent (delegated, ADR-0001), 2026-12-04, correct today by provider-first rule order
