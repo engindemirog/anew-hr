@@ -10,7 +10,9 @@
 - **BYO-key LLM keys** are stored **encrypted** in the database (ASP.NET Data Protection; key ring
   on a volume for self-host, in a KMS for SaaS). A key never appears in a response, log or
   telemetry — only its last 4 characters are shown (S7).
-- Secret scanning with **gitleaks** runs in `scripts/check` (fast profile).
+- Secret scanning with **gitleaks** (container `zricethezav/gitleaks`, committed history) runs in
+  `scripts/check` (full profile; it needs Docker, like the integration tests).
+- Packages come only from nuget.org (`nuget.config` clears machine-wide sources).
 
 ## Input & output
 - Validation at the boundary: every command/query has a FluentValidation validator (nArchitecture

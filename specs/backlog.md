@@ -26,7 +26,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: none in code, configuration only (SaaS offers a managed LLM as one provider option) — Deferred by: Engin Demiroğ, 2026-12-04, decided in the infrastructure spec's ANALYZE (weeks 1–2)
 - **B-6** — Transparency report: does the override rate count labels or decisions? — Source: bootstrap 2026-12-04 (domain brief §9) — Severity: open decision
   — Recommendation: two rates, label-level (human-changed rows / all rows) and decision-level (decisions against the engine ranking / all decisions) — Deferred by: Engin Demiroğ, 2026-12-04, decided in the reporting spec's ANALYZE (week 9)
-- **B-7** — nArchitecture template compatibility with .NET 10 is unverified — Source: bootstrap 2026-12-04 (interview, stack) — Severity: risk
-  — Recommendation: verify in the walking skeleton's PLAN; if incompatible, upgrade `NArchitecture.Core.*` and contribute upstream, or record an ADR — Deferred by: Engin Demiroğ, 2026-12-04, needs code (rule 1)
 - **B-8** — Double caching: nArchitecture pipeline cache vs MEAI `UseDistributedCache` — Source: bootstrap 2026-12-04 (interview, architecture) — Severity: open decision
   — Recommendation: cache LLM responses only in MEAI (key: candidate + criterion + prompt template + engine version); record as an ADR — Deferred by: Engin Demiroğ, 2026-12-04, decided in the first engine spec
