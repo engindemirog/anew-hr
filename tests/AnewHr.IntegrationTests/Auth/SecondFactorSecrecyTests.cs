@@ -76,6 +76,7 @@ public sealed class SecondFactorSecrecyTests(PostgresFixture postgres) : IClassF
         }
 
         IRecoveryCodeFactory hashing = scope.ServiceProvider.GetRequiredService<IRecoveryCodeFactory>();
-        storedHashes.ShouldBe(recoveryCodes.Select(hashing.HashOf), ignoreOrder: true);
+        Guid userId = await context.Users.IgnoreQueryFilters().Select(u => u.Id).SingleAsync(TestContext.Current.CancellationToken);
+        storedHashes.ShouldBe(recoveryCodes.Select(c => hashing.HashOf(userId, c)), ignoreOrder: true);
     }
 }

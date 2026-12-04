@@ -78,7 +78,7 @@ public sealed class ConfirmEnrolmentCommandHandler(
 
         IReadOnlyList<string> codes = recoveryCodeFactory.Create(SecondFactorPolicy.RecoveryCodeCount);
         secondFactors.AddRecoveryCodes(codes.Select(code =>
-            new RecoveryCode(Guid.CreateVersion7(now), user.TenantId, user.Id, recoveryCodeFactory.HashOf(code))));
+            new RecoveryCode(Guid.CreateVersion7(now), user.TenantId, user.Id, recoveryCodeFactory.HashOf(user.Id, code))));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         SessionStartedResponse? started = null;

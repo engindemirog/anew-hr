@@ -16,14 +16,18 @@ public sealed class SecondFactorTestBed
     {
         User = new User(Guid.NewGuid(), Guid.NewGuid(), "Ada Lovelace", "ada@acme.test", Hasher.Hash(Password), role, Time.GetUtcNow());
         Store.Users.Add(User);
-        Protector = new AesGcmSecretProtector(AuthSettings.From(new ConfigurationBuilder()
+        Settings = AuthSettings.From(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 [AuthSettings.SigningKeyKey] = new string('s', AuthSettings.MinimumKeyBytes),
                 [AuthSettings.SecretKeyKey] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(AuthSettings.SecretKeyBytes)),
             })
-            .Build()));
+            .Build());
+        Protector = new AesGcmSecretProtector(Settings);
+        RecoveryCodes = new RecoveryCodeFactory(Settings);
     }
+
+    public AuthSettings Settings { get; }
 
     public InMemoryIdentityStore Store { get; } = new();
 
@@ -33,7 +37,7 @@ public sealed class SecondFactorTestBed
 
     public Rfc6238Totp Totp { get; } = new();
 
-    public RecoveryCodeFactory RecoveryCodes { get; } = new();
+    public RecoveryCodeFactory RecoveryCodes { get; }
 
     public FakeSessionTokenFactory SessionTokens { get; } = new();
 
@@ -51,7 +55,7 @@ public sealed class SecondFactorTestBed
         var factor = new SecondFactor(User.Id, User.TenantId, Protector.Protect(Secret, User.Id), Time.GetUtcNow());
         factor.TryEnable(Rfc6238Totp.StepAt(Time.GetUtcNow()) - 10, Time.GetUtcNow());
         Store.SecondFactors.Add(factor);
-        Store.RecoveryCodes.AddRange(recoveryCodes.Select(c => new RecoveryCode(Guid.NewGuid(), User.TenantId, User.Id, RecoveryCodes.HashOf(c))));
+        Store.RecoveryCodes.AddRange(recoveryCodes.Select(c => new RecoveryCode(Guid.NewGuid(), User.TenantId, User.Id, RecoveryCodes.HashOf(User.Id, c))));
     }
 
     /// <summary>A session at this stage, and the signed-in person it belongs to.</summary>

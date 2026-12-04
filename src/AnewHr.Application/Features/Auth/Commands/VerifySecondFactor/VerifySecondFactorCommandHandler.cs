@@ -67,7 +67,7 @@ public sealed class VerifySecondFactorCommandHandler(
     {
         if (!string.IsNullOrWhiteSpace(request.RecoveryCode))
         {
-            return await secondFactors.TryUseRecoveryCodeAsync(user.Id, recoveryCodes.HashOf(request.RecoveryCode), now, cancellationToken);
+            return await secondFactors.TryUseRecoveryCodeAsync(user.Id, recoveryCodes.HashOf(user.Id, request.RecoveryCode), now, cancellationToken);
         }
 
         byte[] secret = secretProtector.Unprotect(factor.ProtectedSecret, user.Id);

@@ -66,7 +66,7 @@ public sealed class ConfirmEnrolmentCommandHandlerTests
         confirmed.RecoveryCodes.Count.ShouldBe(10);
         confirmed.RecoveryCodes.Distinct().Count().ShouldBe(10);
         _bed.Store.SecondFactors.ShouldHaveSingleItem().IsEnabled.ShouldBeTrue();
-        _bed.Store.RecoveryCodes.Select(c => c.Hash).ShouldBe(confirmed.RecoveryCodes.Select(_bed.RecoveryCodes.HashOf), ignoreOrder: true);
+        _bed.Store.RecoveryCodes.Select(c => c.Hash).ShouldBe(confirmed.RecoveryCodes.Select(c => _bed.RecoveryCodes.HashOf(_bed.User.Id, c)), ignoreOrder: true);
         _bed.Store.RecoveryCodes.ShouldAllBe(c => !confirmed.RecoveryCodes.Contains(c.Hash));
         confirmed.ToString().ShouldNotContain(confirmed.RecoveryCodes[0]);
     }

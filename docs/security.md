@@ -69,7 +69,9 @@
       authenticated data, stored as `k1.` + nonce, ciphertext and tag. The secret is shown once,
       during enrolment (`Cache-Control: no-store`), and never again.
     - **Recovery codes:** 10 per enrolment, 50 random bits each (Crockford base32), shown once,
-      stored as SHA-256, single-use (one conditional update). They are the only way back in after
+      stored as HMAC-SHA-256 under a key derived from `Auth:SecretKey` (HKDF-SHA-256, info
+      "recovery-codes") over user id ‖ code — 50 bits are too few for a plain hash, so the database
+      alone must not reveal them — single-use (one conditional update). They are the only way back in after
       losing the phone until an administrator reset exists (spec 0005).
     - Switching off needs a current code, counts wrong codes toward the lock, deletes the recovery
       codes, and is refused for the mandatory roles.

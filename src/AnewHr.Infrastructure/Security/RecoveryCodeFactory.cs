@@ -6,13 +6,18 @@ namespace AnewHr.Infrastructure.Security;
 
 /// <summary>
 /// 10 Crockford base32 characters per code (50 random bits), shown as two groups of five. Stored as
-/// SHA-256: the codes are random, not chosen by a person, so a slow hash would add nothing (plan
-/// 0004, Risks). Typing is forgiving: case, spaces, dashes, and O/I/L for 0/1 do not matter.
+/// HMAC-SHA-256 under a key derived from <c>Auth:SecretKey</c> (HKDF-SHA-256, info
+/// "recovery-codes") over user id ‖ normalized code: 50 bits are few enough to enumerate, so a plain
+/// hash would give the codes away to anyone holding a database dump (review round 1, M-1). Without
+/// the key, which never enters the database, the stored value cannot be reproduced. Typing is
+/// forgiving: case, spaces, dashes, and O/I/L for 0/1 do not matter.
 /// </summary>
-public sealed class RecoveryCodeFactory : IRecoveryCodeFactory
+public sealed class RecoveryCodeFactory(AuthSettings settings) : IRecoveryCodeFactory
 {
     private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private const int Length = 10;
+
+    private readonly byte[] _key = HKDF.DeriveKey(HashAlgorithmName.SHA256, settings.SecretKey, 32, salt: [], info: "recovery-codes"u8.ToArray());
 
     public IReadOnlyList<string> Create(int count)
     {
@@ -40,7 +45,11 @@ public sealed class RecoveryCodeFactory : IRecoveryCodeFactory
         return codes;
     }
 
-    public string HashOf(string code) => Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(Normalize(code))));
+    public string HashOf(Guid userId, string code)
+    {
+        byte[] message = [.. userId.ToByteArray(), .. Encoding.ASCII.GetBytes(Normalize(code))];
+        return Convert.ToHexStringLower(HMACSHA256.HashData(_key, message));
+    }
 
     private static string Normalize(string code)
     {

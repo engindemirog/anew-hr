@@ -95,6 +95,7 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
 - A single-use token exchanged twice at start-up (React StrictMode runs effects twice) ends the session as a replay — run the start-up exchange once and share one in-flight exchange between callers — from spec 0002, BUILD.
 - A feature folder named `System` shadows the `System` namespace — name it after the capability (`SystemStatus`) — from spec 0001.
 - The same holds for a domain type: a namespace segment named like an entity (`Features.SecondFactor`) hides the type `SecondFactor` inside it — use the plural (`SecondFactors`) — from spec 0004, BUILD.
+- A fast unsalted hash protects only high-entropy secrets (≥128 bits, like the session token); short random codes (a 50-bit recovery code) are enumerated from a dump — store them under a keyed hash (HMAC with a key outside the database) — from spec 0004, review round 1 (M-1).
 - A sign-in step after the password must not end the failure series early: reset the lock count only when the whole sign-in completes, or a guesser re-enters the password to wipe out wrong codes — from spec 0004, BUILD.
 
 ## Enforced by tooling
