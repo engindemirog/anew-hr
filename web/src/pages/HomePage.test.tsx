@@ -50,6 +50,27 @@ describe('Home and sign out (spec 0002, AC-1, AC-7, AC-10)', () => {
     expect(screen.queryByText('Your session has ended. Please sign in again.')).not.toBeInTheDocument();
   });
 
+  it('stays signed in and says so when sign out fails, then signs out on retry', async () => {
+    // Review round 1, L-6: a failed sign-out used to show Sign in while the session lived on.
+    let attempts = 0;
+    server.use(
+      sessionContinues(),
+      meReturns(ada),
+      http.post(SIGN_OUT_URL, () => (++attempts === 1 ? new HttpResponse(null, { status: 503 }) : new HttpResponse(null, { status: 204 }))),
+    );
+    renderApp();
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Welcome, Ada Admin' });
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign out did not complete. Check your connection and try again.');
+    expect(screen.getByRole('heading', { name: 'Welcome, Ada Admin' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
+
   it('shows Home in Turkish', async () => {
     server.use(sessionContinues(), meReturns(ada));
     const { i18n } = renderApp();

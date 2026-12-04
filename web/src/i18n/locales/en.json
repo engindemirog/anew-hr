@@ -32,7 +32,8 @@
     "users": "Users"
   },
   "session": {
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "signOutFailed": "Sign out did not complete. Check your connection and try again."
   },
   "setup": {
     "heading": "Set up your organization",

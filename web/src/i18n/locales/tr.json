@@ -32,7 +32,8 @@
     "users": "Kullanıcılar"
   },
   "session": {
-    "signOut": "Çıkış yap"
+    "signOut": "Çıkış yap",
+    "signOutFailed": "Çıkış tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin."
   },
   "setup": {
     "heading": "Kurumunuzu kurun",

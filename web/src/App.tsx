@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/useAuth';
@@ -39,9 +40,7 @@ export function App() {
             </nav>
             <div className="session-summary">
               <span className="session-user">{state.user.fullName}</span>
-              <button type="button" className="sign-out" onClick={() => void signOut()}>
-                {t('session.signOut')}
-              </button>
+              <SignOutButton signOut={signOut} />
             </div>
           </>
         )}
@@ -51,6 +50,34 @@ export function App() {
         <Screens />
       </main>
     </div>
+  );
+}
+
+/** Sign out; when it fails the person stays signed in and is told so (review round 1, L-6). */
+function SignOutButton({ signOut }: { signOut: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+
+  async function onClick() {
+    setFailed(false);
+    try {
+      await signOut();
+    } catch {
+      setFailed(true);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="sign-out" onClick={() => void onClick()}>
+        {t('session.signOut')}
+      </button>
+      {failed && (
+        <p role="alert" className="sign-out-error">
+          {t('session.signOutFailed')}
+        </p>
+      )}
+    </>
   );
 }
 

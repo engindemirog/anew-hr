@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createApiClient, type ApiClient } from './apiClient';
+import { ApiError, createApiClient, type ApiClient } from './apiClient';
 import { AuthContext, type Auth, type AuthState, type CurrentUser } from './useAuth';
 
 export const SETUP_URL = '/api/v1/setup';
@@ -59,8 +59,10 @@ export function AuthProvider({ children, api: given }: { children: ReactNode; ap
   const signOut = useCallback(async () => {
     try {
       await api.request(SIGN_OUT_URL, { method: 'POST' });
-    } catch {
-      // Signed out on this device either way; the server session expires on its own.
+    } catch (error) {
+      // A session the server already ended is signed out. Any other failure leaves the session alive
+      // on the server, so the person stays signed in and is told to try again (review round 1, L-6).
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
     api.setAccessToken(null);
     setState({ kind: 'signed-out', notice: undefined });
