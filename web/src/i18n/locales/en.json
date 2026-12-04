@@ -20,5 +20,73 @@
     },
     "error": "The system could not be reached.",
     "retry": "Try again"
+  },
+  "app": {
+    "checking": "Loading…",
+    "unavailable": "ANEW HR could not be started. Please try again.",
+    "retry": "Try again"
+  },
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "users": "Users"
+  },
+  "session": {
+    "signOut": "Sign out",
+    "signOutFailed": "Sign out did not complete. Check your connection and try again."
+  },
+  "setup": {
+    "heading": "Set up your organization",
+    "intro": "This installation is new. Create your organization and your Administrator account.",
+    "organizationName": "Organization name",
+    "fullName": "Your name",
+    "email": "E-mail address",
+    "password": "Password",
+    "passwordHint": "12 to 128 characters.",
+    "submit": "Set up",
+    "submitting": "Setting up…",
+    "serverError": "Setup could not be completed. Please try again."
+  },
+  "signIn": {
+    "heading": "Sign in",
+    "email": "E-mail address",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "invalidCredentials": "The e-mail address or password is incorrect.",
+    "locked": "Too many failed attempts. Please try again later.",
+    "serverError": "Signing in failed. Please try again.",
+    "sessionEnded": "Your session has ended. Please sign in again.",
+    "setupDone": "Your organization is ready. Sign in to continue."
+  },
+  "home": {
+    "heading": "Welcome, {{name}}",
+    "organization": "Organization",
+    "role": "Role"
+  },
+  "users": {
+    "heading": "Users",
+    "loading": "Loading users…",
+    "error": "The users could not be loaded.",
+    "retry": "Try again",
+    "noPermission": "You do not have permission to see the users.",
+    "caption": "Users of {{organization}}",
+    "name": "Name",
+    "email": "E-mail address",
+    "role": "Role"
+  },
+  "roles": {
+    "Admin": "Administrator",
+    "HrManager": "HR Manager",
+    "HrSpecialist": "HR Specialist",
+    "HiringManager": "Hiring Manager",
+    "Employee": "Employee"
+  },
+  "validation": {
+    "required": "This field is required.",
+    "too-long": "This is too long: at most 100 characters.",
+    "email": "Enter a valid e-mail address.",
+    "password-length": "The password must be 12 to 128 characters long.",
+    "invalid": "This value is not valid."
   }
 }

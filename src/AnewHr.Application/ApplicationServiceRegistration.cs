@@ -1,8 +1,8 @@
 using System.Reflection;
+using AnewHr.Application.Common.Security;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using NArchitecture.Core.Application.Pipelines.Authorization;
 using NArchitecture.Core.Application.Pipelines.Validation;
 using NArchitecture.Core.Mediator.DependencyInjection;
 
@@ -19,8 +19,9 @@ public static class ApplicationServiceRegistration
         services.AddMediator(configuration =>
         {
             configuration.RegisterServicesFromAssembly(assembly);
+            // Access first: an unauthenticated caller learns nothing from validation messages.
+            configuration.AddOpenBehavior(typeof(SecuredRequestAuthorizationBehavior<,>));
             configuration.AddOpenBehavior(typeof(RequestValidationBehavior<,>));
-            configuration.AddOpenBehavior(typeof(AuthorizationBehavior<,>));
         });
         return services;
     }

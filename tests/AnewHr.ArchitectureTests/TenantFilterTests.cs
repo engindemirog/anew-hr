@@ -1,0 +1,26 @@
+using Shouldly;
+using static AnewHr.ArchitectureTests.ArchitectureRules;
+
+namespace AnewHr.ArchitectureTests;
+
+/// <summary>A7 (docs/architecture.md): spec 0002, AC-9.</summary>
+public sealed class TenantFilterTests
+{
+    [Fact]
+    public void A7_only_tenancy_bypasses_the_tenant_filter()
+    {
+        var rule = MustNotBypassTenantFilter(TypesIn(DomainAssembly, ApplicationAssembly, PersistenceAssembly, InfrastructureAssembly, WebApiAssembly));
+        Violations(rule).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A7_rule_sees_the_sanctioned_bypass_in_tenancy()
+    {
+        // Guards against a rule that can never see a call: the sign-in directory does bypass the filter, and only it.
+        Architecture.Types
+            .Where(t => t.Namespace.FullName.StartsWith("AnewHr.", StringComparison.Ordinal) && !t.Namespace.FullName.StartsWith("AnewHr.ArchitectureTests", StringComparison.Ordinal))
+            .Where(CallsIgnoreQueryFilters)
+            .Select(t => t.FullName)
+            .ShouldBe(["AnewHr.Persistence.Tenancy.SignInDirectory"]);
+    }
+}

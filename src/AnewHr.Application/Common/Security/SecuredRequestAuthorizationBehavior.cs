@@ -1,0 +1,56 @@
+using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Persistence;
+using AnewHr.Domain.Identity;
+using NArchitecture.Core.Application.Pipelines.Authorization;
+using NArchitecture.Core.Mediator;
+
+namespace AnewHr.Application.Common.Security;
+
+/// <summary>
+/// Default deny at runtime (docs/security.md, AuthN / AuthZ). Replaces nArchitecture's
+/// <c>AuthorizationBehavior</c>, which lets the role claim "Admin" pass every request: here no role
+/// is a superuser, so a right such as unmask (BR-04) is granted only where a request lists it.
+/// A secured request also needs its session to be live: an access token outlives neither sign-out
+/// nor a session ended as stolen (spec 0002, AC-7; review round 1, M-3).
+/// </summary>
+public sealed class SecuredRequestAuthorizationBehavior<TRequest, TResponse>(
+    ICurrentUser currentUser,
+    ISessionRepository sessions,
+    TimeProvider timeProvider)
+    : IPipelineBehavior<TRequest, TResponse>
+    where TRequest : IRequest<TResponse>
+{
+    public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+    {
+        switch (request)
+        {
+            case IAnonymousRequest:
+                break;
+            case ISecuredRequest secured:
+                if (!currentUser.IsAuthenticated || currentUser.Role is not { } role)
+                {
+                    throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
+                }
+
+                // One primary-key lookup in the tenant-filtered sessions (A7).
+                if (currentUser.SessionId is not { } sessionId
+                    || await sessions.FindAsync(sessionId, cancellationToken) is not { } session
+                    || !session.IsActiveAt(timeProvider.GetUtcNow()))
+                {
+                    throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+                }
+
+                if (!secured.Roles.Contains(role.ToString(), StringComparer.Ordinal))
+                {
+                    throw new AccessDeniedException();
+                }
+
+                break;
+            default:
+                // Neither secured nor anonymous: refused (the architecture test also fails the build).
+                throw new AccessDeniedException();
+        }
+
+        return await next(cancellationToken);
+    }
+}

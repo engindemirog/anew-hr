@@ -1,6 +1,9 @@
+using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Services;
 using AnewHr.Persistence.Contexts;
+using AnewHr.Persistence.Repositories;
 using AnewHr.Persistence.Services;
+using AnewHr.Persistence.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,8 +17,14 @@ public static class PersistenceServiceRegistration
     public static IServiceCollection AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<AnewHrDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString(ConnectionStringName)));
+            options.UseNpgsql(configuration.GetConnectionString(ConnectionStringName)).UseSnakeCaseNamingConvention());
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
+        services.AddScoped<ITenantRepository, TenantRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<ISignInThrottleRepository, SignInThrottleRepository>();
+        services.AddScoped<ISignInDirectory, SignInDirectory>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }
 }
