@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth } from '../auth/useAuth';
-import { placeholdersMatch, translationsUrl, translationUrl, type TranslationEntry, type Translations } from './languageApi';
+import { isPlainText, placeholdersMatch, translationsUrl, translationUrl, type TranslationEntry, type Translations } from './languageApi';
 
+const SHOWN_CODES = ['validation.placeholders', 'validation.translation-syntax', 'validation.translation-too-long'];
 const MAX_LENGTH = 1000;
 
 type PageState = { kind: 'loading' } | { kind: 'loaded'; translations: Translations } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
@@ -148,6 +149,11 @@ function TranslationRow({ tag, entry, savedText, onSaved }: TranslationRowProps)
       field.current?.focus();
       return;
     }
+    if (text.length > 0 && !isPlainText(text)) {
+      setRow({ kind: 'refused', code: 'validation.translation-syntax' });
+      field.current?.focus();
+      return;
+    }
     if (text.length > 0 && !placeholdersMatch(entry.english, text)) {
       setRow({ kind: 'refused', code: 'validation.placeholders' });
       field.current?.focus();
@@ -166,7 +172,7 @@ function TranslationRow({ tag, entry, savedText, onSaved }: TranslationRowProps)
   }
 
   const changed = value.trim() !== (savedText ?? '');
-  const problem = row.kind === 'refused' ? t(row.code === 'validation.placeholders' || row.code === 'validation.translation-too-long' ? row.code : 'validation.invalid') : row.kind === 'failed' ? t('translate.serverError') : undefined;
+  const problem = row.kind === 'refused' ? t(SHOWN_CODES.includes(row.code) ? row.code : 'validation.invalid') : row.kind === 'failed' ? t('translate.serverError') : undefined;
   return (
     <li className="translate-row" data-state={row.kind}>
       <p id={`${id}-english`} className="translate-english" lang="en">

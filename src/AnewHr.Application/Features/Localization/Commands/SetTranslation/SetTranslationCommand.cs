@@ -28,6 +28,7 @@ public sealed class SetTranslationCommandValidator : AbstractValidator<SetTransl
         RuleFor(c => c.Text)
             .Cascade(CascadeMode.Stop)
             .Must(t => (t ?? string.Empty).Trim().Length <= Translation.TextMaxLength).WithMessage("validation.too-long")
+            .Must(t => string.IsNullOrWhiteSpace(t) || Placeholders.IsPlainText(t)).WithMessage("validation.translation-syntax")
             .Must((command, text) =>
                 string.IsNullOrWhiteSpace(text)
                 || command.Key is null

@@ -76,3 +76,21 @@ describe('translations are text only (spec 0006, AC-4)', () => {
     await waitFor(() => expect((window as unknown as { __injected?: boolean }).__injected).toBeUndefined());
   });
 });
+
+describe('translations are not i18next syntax (spec 0006, review round 1, M-1)', () => {
+  it('shows a stored $t(shell.title) literally and nothing throws', async () => {
+    partialDeutsch({ 'shell.tagline': '$t(shell.title)', 'status.healthy': 'Alles läuft' });
+
+    expect(await screen.findByText('$t(shell.title)')).toBeInTheDocument();
+    expect(screen.getByText('Alles läuft')).toBeInTheDocument();
+  });
+
+  it('a three-key $t() cycle renders literally and does not blank the app', async () => {
+    const cycle = { 'shell.tagline': '$t(status.healthy)', 'status.healthy': '$t(status.heading)', 'status.heading': '$t(shell.tagline)' };
+    partialDeutsch(cycle);
+
+    expect(await screen.findByText('$t(status.healthy)')).toBeInTheDocument();
+    expect(screen.getByText('$t(status.heading)')).toBeInTheDocument();
+    expect(screen.getByText('$t(shell.tagline)')).toBeInTheDocument();
+  });
+});

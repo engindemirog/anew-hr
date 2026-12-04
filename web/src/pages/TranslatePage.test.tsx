@@ -95,6 +95,8 @@ describe('Translation screen (spec 0006, AC-3, AC-4, AC-11)', () => {
   it.each([
     ['Fassung', 'Keep exactly the placeholders of the English text: the names in double curly braces.'],
     ['x'.repeat(1001), 'This is too long: at most 1000 characters.'],
+    ['Fassung $t(shell.title) {{version}}', 'Use only plain text. A placeholder is just a name in double curly braces, with nothing else inside.'],
+    ['Fassung {{version, number}}', 'Use only plain text. A placeholder is just a name in double curly braces, with nothing else inside.'],
   ])('refuses a row before sending: %#', async (text, message) => {
     const user = await openTranslate();
     let called = false;
@@ -116,6 +118,7 @@ describe('Translation screen (spec 0006, AC-3, AC-4, AC-11)', () => {
 
   it.each([
     [problem(400, 'validation', { text: ['validation.placeholders'] }), 'Keep exactly the placeholders of the English text: the names in double curly braces.'],
+    [problem(400, 'validation', { text: ['validation.translation-syntax'] }), 'Use only plain text. A placeholder is just a name in double curly braces, with nothing else inside.'],
     [HttpResponse.error(), 'This translation could not be saved. Please try again.'],
   ])('shows the server refusing a row at that row: %#', async (answer, message) => {
     const user = await openTranslate();

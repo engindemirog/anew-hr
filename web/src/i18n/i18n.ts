@@ -78,7 +78,10 @@ export function createI18n({ resources = bundledResources, storage = browserStor
     resources,
     lng: storedLanguage(storage),
     fallbackLng: [DEFAULT_LANGUAGE],
-    interpolation: { escapeValue: false },
+    // escapeValue off: React escapes. Nesting off: i18next 27 has no switch for it, so its markers are a
+    // NUL pair no stored text can hold (PostgreSQL refuses NUL in text), and a translation reading
+    // `$t(…)` stays literal text (spec 0006, review round 1, M-1).
+    interpolation: { escapeValue: false, nestingPrefix: '\u0000', nestingSuffix: '\u0000' },
     initAsync: false,
     saveMissing: true,
     missingKeyHandler: (languages, _namespace, key) => onMissingKey?.(languages.join(','), key),

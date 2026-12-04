@@ -28,3 +28,27 @@ public sealed class PlaceholdersTests
     public void The_names_are_listed_sorted_with_repeats() =>
         Placeholders.Of("{{b}} {{ a }} {{b}}").ShouldBe(["a", "b", "b"]);
 }
+
+/// <summary>Spec 0006, review round 1 (M-1): only plain text and exact <c>{{name}}</c> placeholders, nothing i18next would interpret.</summary>
+public sealed class TranslationSyntaxTests
+{
+    [Theory]
+    [InlineData("Alles läuft")]
+    [InlineData("Fassung {{version}}")]
+    [InlineData("{{name}} ({{role}})")]
+    [InlineData("Preis: 5 $ (t) {x} }{")]
+    public void Plain_text_and_exact_placeholders_pass(string text) => Placeholders.IsPlainText(text).ShouldBeTrue();
+
+    [Theory]
+    [InlineData("$t(shell.title)")]
+    [InlineData("Siehe $t(shell.tagline) hier")]
+    [InlineData("{{version, number}}")]
+    [InlineData("{{- version}}")]
+    [InlineData("{{ version }}")]
+    [InlineData("{{version")]
+    [InlineData("version}}")]
+    [InlineData("{{}}")]
+    [InlineData("{{a.b}}")]
+    [InlineData("{{{version}}}")]
+    public void Anything_i18next_would_interpret_is_refused(string text) => Placeholders.IsPlainText(text).ShouldBeFalse();
+}

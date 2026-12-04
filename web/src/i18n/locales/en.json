@@ -106,7 +106,8 @@
     "language-tag-taken": "This language is already offered.",
     "language-name-too-long": "This is too long: at most 50 characters.",
     "translation-too-long": "This is too long: at most 1000 characters.",
-    "placeholders": "Keep exactly the placeholders of the English text: the names in double curly braces."
+    "placeholders": "Keep exactly the placeholders of the English text: the names in double curly braces.",
+    "translation-syntax": "Use only plain text. A placeholder is just a name in double curly braces, with nothing else inside."
   },
   "secondFactor": {
     "codeLabel": "Code from your authenticator app",

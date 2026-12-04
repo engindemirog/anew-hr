@@ -106,7 +106,8 @@
     "language-tag-taken": "Bu dil zaten sunuluyor.",
     "language-name-too-long": "Bu çok uzun: en fazla 50 karakter.",
     "translation-too-long": "Bu çok uzun: en fazla 1000 karakter.",
-    "placeholders": "İngilizce metindeki yer tutucuları aynen koruyun: çift süslü parantez içindeki adlar."
+    "placeholders": "İngilizce metindeki yer tutucuları aynen koruyun: çift süslü parantez içindeki adlar.",
+    "translation-syntax": "Yalnızca düz metin kullanın. Yer tutucu, çift süslü parantez içinde yalnızca bir addır; içine başka bir şey yazılmaz."
   },
   "secondFactor": {
     "codeLabel": "Doğrulama uygulamanızdaki kod",

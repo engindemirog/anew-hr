@@ -34,6 +34,14 @@ public sealed class SetTranslationCommandValidatorTests
     public void Matching_placeholders_an_empty_text_or_an_unknown_key_pass(string key, string text) =>
         Validate(key, text).IsValid.ShouldBeTrue();
 
+    [Theory]
+    [InlineData("$t(shell.title)")]
+    [InlineData("Fassung {{version, number}}")]
+    [InlineData("Fassung {{- version}}")]
+    [InlineData("Fassung {{ version }}")]
+    public void Translation_syntax_is_refused_at_the_text(string text) =>
+        Validate("status.version", text).Errors.Select(e => (e.PropertyName, e.ErrorMessage)).ShouldBe([("Text", "validation.translation-syntax")]);
+
     [Fact]
     public void Markup_is_only_text_and_passes() => Validate("shell.title", "<b>ANEW</b><script>alert(1)</script>").IsValid.ShouldBeTrue();
 }
