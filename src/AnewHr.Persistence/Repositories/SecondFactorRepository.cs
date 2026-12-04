@@ -50,6 +50,13 @@ internal sealed class SecondFactorRepository(AnewHrDbContext context) : ISecondF
 
     public async Task<bool> TryResetAsync(Guid userId, CancellationToken cancellationToken)
     {
+        // First the row lock, whatever the factor's state (review round 1, M-1). The conditional delete alone
+        // reads a pending row as committed and skips it without waiting, so a reset racing an enrolment
+        // confirmation would answer "off" while the confirmation switches it on a moment later. Locked first,
+        // the reset waits for that confirmation's transaction and then deletes the factor and its codes.
+        // Raw SQL bypasses the tenant filter, so its tenant condition is written out (Known traps).
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM second_factors WHERE user_id = {userId} AND tenant_id = {context.CurrentTenantId} FOR UPDATE", cancellationToken);
         if (await context.SecondFactors.Where(f => f.UserId == userId && f.EnabledAt != null).ExecuteDeleteAsync(cancellationToken) != 1)
         {
             return false;
