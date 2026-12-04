@@ -6,6 +6,11 @@
       "label": "Dil",
       "en": "English",
       "tr": "Türkçe"
+    },
+    "skipToContent": "İçeriğe geç",
+    "menu": {
+      "open": "Menüyü aç",
+      "close": "Menüyü kapat"
     }
   },
   "status": {
@@ -28,13 +33,14 @@
   },
   "nav": {
     "label": "Ana menü",
-    "home": "Ana sayfa",
+    "home": "Pano",
     "users": "Kullanıcılar",
     "security": "Güvenliğim"
   },
   "session": {
     "signOut": "Çıkış yap",
-    "signOutFailed": "Çıkış tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin."
+    "signOutFailed": "Çıkış tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+    "user": "{{name}} ({{role}})"
   },
   "setup": {
     "heading": "Kurumunuzu kurun",

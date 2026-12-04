@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/useAuth';
 import { CodePage } from './pages/CodePage';
 import { EnrolPage } from './pages/EnrolPage';
@@ -10,81 +9,31 @@ import { SecurityPage } from './pages/SecurityPage';
 import { SetupPage } from './pages/SetupPage';
 import { SignInPage } from './pages/SignInPage';
 import { UsersPage } from './pages/UsersPage';
-import { LanguageSwitch } from './shell/LanguageSwitch';
-import { StatusPanel } from './system/StatusPanel';
+import { AuthLayout } from './shell/AuthLayout';
+import { AppFrame } from './shell/AppFrame';
+import { SystemStatusProvider } from './system/SystemStatusProvider';
 
 /**
- * The shell (spec 0001) with the screens of specs 0002 and 0004. Markup only: semantic elements and stable
- * class names; the visual design is applied later without touching behaviour or tests.
- * The system status sits before <main>, so the shell's keyboard order stays as in spec 0001.
+ * The shell (spec 0001) with the screens of specs 0002 and 0004 (the second-factor steps in the
+ * centred card, My security in the frame), in the visual frame of spec 0003: Setup and
+ * Sign in in the centred card, every signed-in screen in the sidebar + top bar frame. One system
+ * status request serves the status card and the sidebar's version.
  */
 export function App() {
-  const { t } = useTranslation();
-  const { state, signOut } = useAuth();
+  const { state } = useAuth();
 
   return (
-    <div className="app-shell">
-      <header className="app-bar">
-        <h1 className="app-title">{t('shell.title')}</h1>
-        <p className="app-tagline">{t('shell.tagline')}</p>
-        <LanguageSwitch />
-        {state.kind === 'signed-in' && (
-          <>
-            <nav aria-label={t('nav.label')} className="app-nav">
-              <ul>
-                <li>
-                  <Link to="/">{t('nav.home')}</Link>
-                </li>
-                {state.user.role === 'Admin' && (
-                  <li>
-                    <Link to="/users">{t('nav.users')}</Link>
-                  </li>
-                )}
-                <li>
-                  <Link to="/security">{t('nav.security')}</Link>
-                </li>
-              </ul>
-            </nav>
-            <div className="session-summary">
-              <span className="session-user">{state.user.fullName}</span>
-              <SignOutButton signOut={signOut} />
-            </div>
-          </>
-        )}
-      </header>
-      <StatusPanel />
-      <main className="app-main" aria-busy={state.kind === 'checking'}>
-        <Screens />
-      </main>
-    </div>
-  );
-}
-
-/** Sign out; when it fails the person stays signed in and is told so (review round 1, L-6). */
-function SignOutButton({ signOut }: { signOut: () => Promise<void> }) {
-  const { t } = useTranslation();
-  const [failed, setFailed] = useState(false);
-
-  async function onClick() {
-    setFailed(false);
-    try {
-      await signOut();
-    } catch {
-      setFailed(true);
-    }
-  }
-
-  return (
-    <>
-      <button type="button" className="sign-out" onClick={() => void onClick()}>
-        {t('session.signOut')}
-      </button>
-      {failed && (
-        <p role="alert" className="sign-out-error">
-          {t('session.signOutFailed')}
-        </p>
+    <SystemStatusProvider>
+      {state.kind === 'signed-in' ? (
+        <AppFrame user={state.user}>
+          <Screens />
+        </AppFrame>
+      ) : (
+        <AuthLayout busy={state.kind === 'checking'}>
+          <Screens />
+        </AuthLayout>
       )}
-    </>
+    </SystemStatusProvider>
   );
 }
 

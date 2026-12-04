@@ -1,0 +1,58 @@
+import { forwardRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink } from 'react-router';
+import type { CurrentUser } from '../auth/useAuth';
+import { useSystemStatus } from '../system/useSystemStatus';
+import { BrandMark } from './BrandMark';
+import { DashboardIcon, ShieldIcon, UsersIcon } from './icons';
+
+interface SidebarProps {
+  id: string;
+  user: CurrentUser;
+  /** Called when a destination is chosen, so the narrow menu closes. */
+  onNavigate: () => void;
+}
+
+/** Spec 0003, AC-1 and AC-2: mark, navigation by role, footer with version and organization. */
+export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar({ id, user, onNavigate }, ref) {
+  const { t } = useTranslation();
+  const { state } = useSystemStatus();
+  const product = state.kind === 'loaded' ? `${t('shell.title')} v${state.value.version}` : t('shell.title');
+
+  return (
+    <div id={id} ref={ref} className="sidebar">
+      <div className="sidebar-brand">
+        <h1 className="app-title">
+          <BrandMark />
+        </h1>
+      </div>
+      <nav aria-label={t('nav.label')} className="app-nav">
+        <ul>
+          <li>
+            <NavLink to="/" end onClick={onNavigate}>
+              <DashboardIcon />
+              {t('nav.home')}
+            </NavLink>
+          </li>
+          {user.role === 'Admin' && (
+            <li>
+              <NavLink to="/users" onClick={onNavigate}>
+                <UsersIcon />
+                {t('nav.users')}
+              </NavLink>
+            </li>
+          )}
+          {/* Every role: the second factor (spec 0004, Requirement 4). */}
+          <li>
+            <NavLink to="/security" onClick={onNavigate}>
+              <ShieldIcon />
+              {t('nav.security')}
+            </NavLink>
+          </li>
+        </ul>
+      </nav>
+      {/* One text with a line break: product and version, then the organization. */}
+      <p className="sidebar-footer">{`${product}\n${user.organizationName}`}</p>
+    </div>
+  );
+});

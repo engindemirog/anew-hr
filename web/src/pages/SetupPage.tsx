@@ -64,7 +64,7 @@ export function SetupPage() {
         <Field ref={(el) => { inputs.current.fullName = el; }} name="fullName" label={t('setup.fullName')} autoComplete="name" error={errors.fullName} />
         <Field ref={(el) => { inputs.current.email = el; }} name="email" type="email" label={t('setup.email')} autoComplete="email" error={errors.email} />
         <Field ref={(el) => { inputs.current.password = el; }} name="password" type="password" label={t('setup.password')} autoComplete="new-password" hint={t('setup.passwordHint')} error={errors.password} />
-        <button type="submit" disabled={submitting} className="button-primary">
+        <button type="submit" disabled={submitting} aria-busy={submitting || undefined} className="button-primary">
           {submitting ? t('setup.submitting') : t('setup.submit')}
         </button>
       </form>

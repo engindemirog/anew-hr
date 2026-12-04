@@ -73,6 +73,35 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
 8. **No money fields** in v1 (payroll is out of scope). Introducing one requires an ADR
    (`decimal` + currency).
 
+## Visual design
+The reference is the domain brief's mockups: `docs/brief/anew-hr-domain-brief.pdf` v1.0, §6
+(pp. 4–5). Every screen looks like it belongs there; a screen nobody has drawn follows the same
+frame, cards and badges. Visuals are never invented apart from the reference.
+- **Tokens.** Colours, type, spacing, radius and the focus ring are CSS custom properties in
+  `web/src/styles/tokens.css`. Components use tokens, never literal colours.
+- **Styling.** Plain CSS in `web/src/styles/app.css` over stable, semantic class names in the
+  markup. No CSS framework, no component library, no icon package (icons are our own inline SVGs
+  in `web/src/shell/icons.tsx`, `aria-hidden`).
+- **Frame.** Signed-in screens use `AppFrame`: skip link, dark sidebar (mark, navigation by role,
+  footer with version and organization), white top bar (screen title, language, the person, sign
+  out). Setup and Sign in use `AuthLayout`, the centred card. Below 768 px the sidebar sits behind
+  the menu button.
+- **Badges.** Pill badges by meaning: green met / healthy, amber uncertain / degraded, red not
+  met / error, violet the Administrator role and process states. Status badges keep sentence
+  case; role and verdict badges are upper case (`text-transform`, so Turkish "i" becomes "İ").
+- **Contrast.** `contrast.test.ts` proves three things:
+  - every pair declared in `web/src/styles/contrast.ts` meets WCAG AA (4.5:1, large text 3:1);
+  - every text colour token `app.css` uses appears in at least one declared pair;
+  - `app.css` holds no literal colour (hex, `rgb()`, `hsl()`, named): only `var(--…)`,
+    `transparent`, `currentColor` and `inherit`.
+
+  It does not see which background a rule actually paints a text on. Declaring a token with every
+  background it is drawn on is a hand-made list, checked in review, and the real combinations are
+  proved by the VERIFY screenshots. Where a reference colour falls short on its background, use
+  the nearest compliant shade and say so in `tokens.css`.
+- **State never by colour alone.** The selected language is bold and filled, the other outlined;
+  a badge always carries its text.
+
 ## Known traps
 <!-- "<trap> — <what to do instead> — from <spec/finding>". Builders read this section before the
      first plan step. A trap that tooling can catch moves to "Enforced by tooling". -->
@@ -97,6 +126,7 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
 - The same holds for a domain type: a namespace segment named like an entity (`Features.SecondFactor`) hides the type `SecondFactor` inside it — use the plural (`SecondFactors`) — from spec 0004, BUILD.
 - A fast unsalted hash protects only high-entropy secrets (≥128 bits, like the session token); short random codes (a 50-bit recovery code) are enumerated from a dump — store them under a keyed hash (HMAC with a key outside the database) — from spec 0004, review round 1 (M-1).
 - A sign-in step after the password must not end the failure series early: reset the lock count only when the whole sign-in completes, or a guesser re-enters the password to wipe out wrong codes — from spec 0004, BUILD.
+- The secrets scan covers all fetched branches — an allowlist entry must reach every open branch (ADR-0002) — from 0003 A-5.
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->
