@@ -1,6 +1,10 @@
 using System.Net;
+using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Persistence;
+using AnewHr.Domain.Tenancy;
 using AnewHr.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace AnewHr.IntegrationTests.Auth;
@@ -57,6 +61,29 @@ public sealed class SetupEndpointTests(PostgresFixture postgres) : IClassFixture
         results.Count(r => r.Status == HttpStatusCode.Conflict).ShouldBe(1);
         (await TestTenants.QueryAsync(factory, c => c.Tenants.CountAsync(Ct))).ShouldBe(1);
         (await TestTenants.QueryAsync(factory, c => c.Users.IgnoreQueryFilters().CountAsync(Ct))).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Database_lock_alone_lets_only_one_first_tenant_be_saved()
+    {
+        // Review round 1, I-2: two setups that both passed the "no tenant yet" check still collide on
+        // the installation lock in the database; the pre-check is not what keeps the installation single.
+        await using var factory = new AnewHrApiFactory(postgres.NewInstallation(), migrate: true);
+        using IServiceScope first = factory.Services.CreateScope();
+        using IServiceScope second = factory.Services.CreateScope();
+
+        Task Claim(IServiceScope scope, string name)
+        {
+            scope.ServiceProvider.GetRequiredService<ITenantRepository>()
+                .AddFirstTenant(new Tenant(Guid.CreateVersion7(), name, DateTimeOffset.UtcNow));
+            return scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+        }
+
+        Task[] saves = [Claim(first, "Org A"), Claim(second, "Org B")];
+        await Should.ThrowAsync<ConflictException>(async () => await Task.WhenAll(saves));
+
+        saves.Count(t => t.IsCompletedSuccessfully).ShouldBe(1);
+        (await TestTenants.QueryAsync(factory, c => c.Tenants.CountAsync(Ct))).ShouldBe(1);
     }
 
     [Fact]
