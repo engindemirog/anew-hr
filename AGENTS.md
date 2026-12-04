@@ -10,6 +10,7 @@ The engine ranks, a human decides. Sensitive areas S1–S7 and rules BR-xx: `doc
 **Start work** with `/new-feature` in lite (it chains the segments and asks at each gate) or with
 `/analyze` in strict (one segment per role). Segment commands always stop (`workflows/segments.md`).
 **Language: chat=tr · docs=en** — bootstrap sets `chat=<xx> · docs=<xx>`; protocol fields stay English (`docs/conventions.md`).
+**Gates: delegated to the agent until community opening** — recorded as delegated, never as the human (`docs/decisions/0001-delegated-gates-until-community-opening.md`).
 
 ## Invariant rules (these survive bootstrap — never delete or weaken them)
 
