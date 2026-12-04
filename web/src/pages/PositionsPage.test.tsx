@@ -36,6 +36,17 @@ describe('Positions screen (spec 0008, AC-4, AC-7, AC-8, AC-10)', () => {
     expect(rawKeysIn(container)).toEqual([]);
   });
 
+  it("uses the positions table's own rules, not the users table's, so a long title wraps (VERIFY round 1, M-1)", async () => {
+    server.use(sessionContinues(), meReturns(sena), ...positionOrganization({ positions: threePositions }).handlers);
+    renderApp(undefined, { route: '/positions' });
+
+    const table = await screen.findByRole('table', { name: 'Positions of Acme' });
+    expect(table).toHaveClass('positions-table');
+    expect(table).not.toHaveClass('users-table');
+    expect(within(table).getByRole('link', { name: 'Backend Developer' }).closest('td')).toHaveClass('position-title-cell');
+    expect(within(table).getByRole('cell', { name: 'Engineering' })).toHaveClass('position-text-cell');
+  });
+
   it('shows each status as a badge with its word, never colour alone: Draft amber, Open green, Closed grey', async () => {
     server.use(sessionContinues(), meReturns(sena), ...positionOrganization({ positions: threePositions }).handlers);
     renderApp(undefined, { route: '/positions' });

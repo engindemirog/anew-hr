@@ -70,7 +70,7 @@ export function PositionsPage({ organizationName, role }: { organizationName: st
         <div className="card table-card">
           {/* Wider than a narrow screen: it scrolls sideways inside the card, by keyboard too (spec 0005, M-1). */}
           <div className="table-scroll" role="region" aria-label={caption} tabIndex={0}>
-            <table className="users-table positions-table">
+            <table className="positions-table">
               <caption>{caption}</caption>
               <thead>
                 <tr>
@@ -87,11 +87,11 @@ export function PositionsPage({ organizationName, role }: { organizationName: st
                     <td>
                       <BusinessId value={position.businessId} />
                     </td>
-                    <td>
+                    <td className="position-title-cell">
                       <Link to={`/positions/${position.id}`}>{position.title}</Link>
                     </td>
-                    <td>{position.unit}</td>
-                    <td className={position.hiringManager ? undefined : 'cell-muted'}>{position.hiringManager?.fullName ?? t('positions.none')}</td>
+                    <td className="position-text-cell">{position.unit}</td>
+                    <td className={position.hiringManager ? 'position-text-cell' : 'position-text-cell cell-muted'}>{position.hiringManager?.fullName ?? t('positions.none')}</td>
                     <td>
                       <PositionStatusBadge status={position.status} />
                     </td>
