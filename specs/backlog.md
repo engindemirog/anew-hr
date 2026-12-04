@@ -63,6 +63,7 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: export and import a flat key → text JSON per language, validated like the translation screen — Deferred by: agent (delegated, ADR-0001), 2026-12-04, the screen covers about 250 texts
 - **B-31** — Right-to-left languages (Arabic, Hebrew, …) are refused; the layout is not mirrored — Source: spec 0006, ANALYZE (Out of scope) — Severity: open decision
   — Recommendation: `dir="rtl"` on the document for such a language, logical CSS properties throughout, then lift the refusal — Deferred by: agent (delegated, ADR-0001), 2026-12-04, needs a layout pass of every screen
+  — Note (spec 0006, review round 1, I-2): the right-to-left subtag list is incomplete. It misses `prs`, `pnb`, `sdh`, `lrc`, `mzn`, `glk`, `bal`, `azb` and `nqo`, so those are accepted today and shown left to right. `ku` is refused even with `-Latn`, although Kurmanji is written left to right. When this is taken up, judge direction by the likely script (CLDR) rather than a hand-kept list.
 - **B-32** — Language changes (add, remove, default, translations) are not in the audit log — Source: spec 0006, ANALYZE (Out of scope) — Severity: open decision
   — Recommendation: append records like 0005's change record if BR-08 is extended to settings — Deferred by: agent (delegated, ADR-0001), 2026-12-04, BR-08 does not list them
 - **B-33** — No limit on the number of languages an organization adds — Source: spec 0006, ANALYZE (Out of scope) — Severity: Info
