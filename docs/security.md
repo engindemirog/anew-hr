@@ -90,7 +90,7 @@
       Administrator or HR Manager enrols again at the next sign-in, which reopens the trust-on-first-use
       window above: reset when the person is ready to sign in. No fresh code of the Administrator is
       asked (a reset lets nobody in without the person's password). An organization's only
-      Administrator who lost both phone and codes has no way back in the product yet (backlog B-37).
+      Administrator who lost both phone and codes has no way back in the product yet (backlog B-37). A code step in flight during a reset may count one wrong code toward the 15-minute sign-in lock, and its session ends anyway.
 - **User management (spec 0005):** only an Administrator adds users, changes roles, deactivates,
   reactivates and issues setup links; any other role gets 403, and a user id of another
   organization answers 404 `not-found` exactly as an unknown id does (BR-09).

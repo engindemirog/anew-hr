@@ -166,4 +166,36 @@ public sealed class SecondFactorResetRaceTests(PostgresFixture postgres) : IClas
         (await FactorStoredAsync(factory, hana.Id)).ShouldBeFalse();
         (await LiveSessionsAsync(factory, hana.Id)).ShouldBe(0);
     }
+
+    [Fact]
+    public async Task A_code_step_in_flight_during_a_reset_counts_one_wrong_code()
+    {
+        // Review round 1, L-1, the accepted residual (docs/security.md, Administrator reset): a code step that
+        // read the second factor before a reset removed it waits for that row, then finds it gone. It answers
+        // "wrong code" and counts one failure toward the 15-minute lock; the reset ends its session anyway.
+        (AnewHrApiFactory factory, AuthApi api, string _, string _, User _, User hana) = await InstallAsync();
+        await using AnewHrApiFactory owned = factory;
+        string pending = (await api.SignInAsync("hana@acme.test")).AccessToken;
+        string freshCode = TotpClock.CodeAt(api.KeyOf("hana@acme.test"), TotpClock.StepAt(DateTimeOffset.UtcNow) + 1);
+        Task<ApiResult> codeStep;
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            AnewHrDbContext context = scope.ServiceProvider.GetRequiredService<AnewHrDbContext>();
+            await using IDbContextTransaction reset = await context.Database.BeginTransactionAsync(Ct);
+            await context.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM second_factors WHERE user_id = {hana.Id}", Ct);
+
+            codeStep = api.VerifyCodeAsync(pending, code: freshCode);
+            await Task.WhenAny(codeStep, Task.Delay(Waits, Ct));
+            codeStep.IsCompleted.ShouldBeFalse("the code step must wait for the second-factor row the reset holds");
+
+            await reset.CommitAsync(Ct);
+        }
+
+        ApiResult answer = await codeStep.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        (answer.Status, answer.Code).ShouldBe((HttpStatusCode.Unauthorized, "auth.invalid-code"));
+        SignInThrottle throttle = await TestTenants.QueryAsync(factory, c => c.SignInThrottles.AsNoTracking().SingleAsync(t => t.NormalizedEmail == "HANA@ACME.TEST", Ct));
+        throttle.ConsecutiveFailures.ShouldBe(1);
+        throttle.LockedUntil.ShouldBeNull();
+    }
 }
