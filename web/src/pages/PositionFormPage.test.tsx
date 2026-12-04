@@ -81,7 +81,7 @@ describe('New position (spec 0008, AC-1, AC-3, AC-10)', () => {
     expect(title).toHaveAccessibleDescription('This is too long: at most 150 characters.');
     expect(screen.getByLabelText('Unit')).toHaveAccessibleDescription(expect.stringContaining('This field is required.'));
     expect(screen.getByLabelText('Posting text')).toHaveAccessibleDescription(expect.stringContaining('This is too long: at most 20,000 characters.'));
-    expect(title).toHaveFocus();
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
   it('shows an ineligible hiring manager at the picker', async () => {
@@ -101,7 +101,7 @@ describe('New position (spec 0008, AC-1, AC-3, AC-10)', () => {
     const picker = screen.getByLabelText('Hiring manager');
     await waitFor(() => expect(picker).toHaveAttribute('aria-invalid', 'true'));
     expect(picker).toHaveAccessibleDescription(expect.stringContaining('Pick an active hiring manager or None.'));
-    expect(picker).toHaveFocus();
+    await waitFor(() => expect(picker).toHaveFocus());
   });
 
   it('shows the saving state', async () => {
@@ -136,7 +136,7 @@ describe('New position (spec 0008, AC-1, AC-3, AC-10)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The position could not be saved. Please try again.');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.getByLabelText('Title')).toHaveValue('Backend Developer');
   });
 
@@ -210,7 +210,7 @@ describe('Edit position (spec 0008, AC-5, AC-10)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Someone else changed this position since you opened it. Your changes are not saved. Reload to see the current version.');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'Reload' }));
     await waitFor(() => expect(screen.getByLabelText('Title')).toHaveValue('Backend Developer'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

@@ -25,14 +25,14 @@ describe('Position status dialogs (spec 0008, AC-6, AC-10)', () => {
     expect(dialog).toHaveAccessibleName('Open POZ-2026-001?');
     expect(dialog).toHaveTextContent('“Backend Developer” becomes open for hiring. Its fields can no longer be edited.');
     const confirm = within(dialog).getByRole('button', { name: 'Open position' });
-    expect(confirm).toHaveFocus();
+    await waitFor(() => expect(confirm).toHaveFocus());
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(organization.requests).toEqual([{ method: 'POST', path: `${POSITIONS_URL}/p-1/open`, body: { version: 41 } }]);
     expect(await screen.findByText('POZ-2026-001 is open.')).toBeInTheDocument();
     expect(await within(screen.getByRole('region', { name: 'Position details' })).findByText('Open', { selector: '.status-badge' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2 })).toHaveFocus());
   });
 
   it.each([
@@ -56,7 +56,7 @@ describe('Position status dialogs (spec 0008, AC-6, AC-10)', () => {
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(opener).toHaveFocus();
+    await waitFor(() => expect(opener).toHaveFocus());
     expect(organization.requests).toEqual([]);
   });
 
@@ -91,7 +91,7 @@ describe('Position status dialogs (spec 0008, AC-6, AC-10)', () => {
 
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('This draft has no posting text yet. Edit it and add one before opening it.');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus());
     expect(organization.rows()[0].status).toBe('Draft');
   });
 
