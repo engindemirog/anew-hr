@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { SETUP_URL } from '../auth/AuthProvider';
 import { sessionEnded, setupRequired, signInFails } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -43,15 +45,47 @@ describe('Setup and Sign in layout (spec 0003, AC-5, AC-6)', () => {
     expect(screen.getByRole('button', { name: 'Set up' })).toHaveClass('button-primary');
   });
 
-  it('shows a refused sign-in as an error panel and a notice as a tinted panel', async () => {
-    server.use(signInFails(401, 'auth.invalid-credentials'));
+  async function refusedSignIn() {
     renderApp();
     const user = userEvent.setup();
     await screen.findByRole('heading', { name: 'Sign in' });
     await user.type(screen.getByLabelText('E-mail address'), 'ada@acme.test');
     await user.type(screen.getByLabelText('Password'), 'wrong password');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveClass('form-message', 'form-message-error');
+    return screen.findByRole('alert');
+  }
+
+  it('shows invalid credentials as an error panel', async () => {
+    server.use(signInFails(401, 'auth.invalid-credentials'));
+    const alert = await refusedSignIn();
+    expect(alert).toHaveTextContent('The e-mail address or password is incorrect.');
+    expect(alert).toHaveClass('form-message', 'form-message-error');
+  });
+
+  it('shows the locked state as an error panel', async () => {
+    server.use(signInFails(423, 'auth.locked'));
+    const alert = await refusedSignIn();
+    expect(alert).toHaveTextContent('Too many failed attempts. Please try again later.');
+    expect(alert).toHaveClass('form-message', 'form-message-error');
+  });
+
+  it('shows organization ready as a tinted panel after setup', async () => {
+    server.use(
+      setupRequired(true),
+      http.post(SETUP_URL, () => {
+        server.use(setupRequired(false));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp();
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Set up your organization' });
+    await user.type(screen.getByLabelText('Organization name'), 'Acme');
+    await user.type(screen.getByLabelText('Your name'), 'Ada Admin');
+    await user.type(screen.getByLabelText('E-mail address'), 'ada@acme.test');
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Your organization is ready. Sign in to continue.')).toHaveClass('form-message', 'form-message-info');
   });
 
   it('shows the session-ended notice as a tinted panel', async () => {
