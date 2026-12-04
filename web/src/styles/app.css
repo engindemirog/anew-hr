@@ -779,6 +779,10 @@ button:hover {
   color: var(--color-accent);
 }
 
+.button-secondary[aria-busy='true'] {
+  cursor: progress;
+}
+
 .button-secondary:hover {
   background: var(--color-tint);
 }

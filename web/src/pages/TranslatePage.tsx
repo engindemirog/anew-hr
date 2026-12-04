@@ -196,10 +196,13 @@ function TranslationRow({ tag, entry, savedText, onSaved }: TranslationRowProps)
         <button
           type="button"
           className="button-secondary"
-          disabled={row.kind === 'saving'}
+          // Not `disabled` while saving: a disabled button drops focus to the page (VERIFY round 1, F-5).
+          aria-disabled={row.kind === 'saving' || undefined}
           aria-busy={row.kind === 'saving' || undefined}
           aria-describedby={`${id}-english`}
-          onClick={() => void save()}
+          onClick={() => {
+            if (row.kind !== 'saving') void save();
+          }}
         >
           {row.kind === 'saving' ? t('translate.saving') : t('translate.save')}
         </button>

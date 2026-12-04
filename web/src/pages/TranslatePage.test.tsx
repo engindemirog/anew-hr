@@ -73,6 +73,34 @@ describe('Translation screen (spec 0006, AC-3, AC-4, AC-11)', () => {
     expect(sent).toEqual([{ text: 'ANEW Personal' }, { text: '' }]);
   });
 
+  it('keeps focus on Save while the row saves, and a second press sends nothing (VERIFY round 1, F-5)', async () => {
+    const user = await openTranslate();
+    let release!: () => void;
+    const answer = new Promise<void>((resolve) => (release = resolve));
+    let sent = 0;
+    server.use(
+      http.put(translationUrl('de', 'shell.title'), async () => {
+        sent += 1;
+        await answer;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const title = await screen.findByRole('textbox', { name: 'ANEW HR' });
+    await user.type(title, 'ANEW Personal');
+    const row = title.closest('li')!;
+
+    await user.click(within(row).getByRole('button', { name: 'Save' }));
+    const button = within(row).getByRole('button');
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toHaveFocus();
+    await user.click(button);
+    release();
+
+    expect(await within(row).findByText('Saved')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Save' })).toHaveFocus();
+    expect(sent).toBe(1);
+  });
+
   it('narrows the list by search and by untranslated only, and says when nothing matches', async () => {
     const user = await openTranslate();
     const list = await screen.findByRole('list', { name: 'Texts of Deutsch' });
