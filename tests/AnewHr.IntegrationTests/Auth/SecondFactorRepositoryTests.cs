@@ -204,7 +204,9 @@ public sealed class SecondFactorRepositoryTests(PostgresFixture postgres) : ICla
     [Fact]
     public async Task Reset_of_another_organizations_user_deletes_nothing()
     {
-        // Spec 0007, AC-5 (S4): the tenant filter holds on both delete statements.
+        // Spec 0007, AC-5 (S4): the tenant filter of the second-factor delete keeps another organization's
+        // factor. The recovery-code delete runs only after a factor was deleted, so here it never runs; the
+        // codes staying proves that ordering, not that statement's own filter (review round 1, I-1).
         (AnewHrApiFactory factory, ServiceProvider services, User _) = await InstalledAsync(postgres.NewInstallation());
         await using AnewHrApiFactory owned = factory;
         await using ServiceProvider __ = services;
