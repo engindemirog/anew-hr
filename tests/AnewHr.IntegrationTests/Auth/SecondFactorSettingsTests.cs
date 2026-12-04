@@ -61,12 +61,19 @@ public sealed class SecondFactorSettingsTests(PostgresFixture postgres) : IClass
         await using AnewHrApiFactory _ = factory;
         string token = (await api.SignInAsync("sam@acme.test")).AccessToken;
 
+        // The restarts start a little later each round (0–30 ms), so on a fast or a slow machine some
+        // rounds let the confirmation win and the race after it is checked (review round 2, L-a).
         int confirmedRounds = 0;
-        for (int round = 0; round < 8; round++)
+        for (int round = 0; round < 40 && confirmedRounds < 3; round++)
         {
             string scanned = (await api.StartEnrolmentAsync(token)).Json.GetProperty("key").GetString()!;
             Task<ApiResult> confirm = api.ConfirmEnrolmentAsync(token, TotpClock.CodeNow(scanned, _time));
-            ApiResult[] restarts = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => api.StartEnrolmentAsync(token)));
+            int stagger = round % 7 * 5;
+            ApiResult[] restarts = await Task.WhenAll(Enumerable.Range(0, 4).Select(async i =>
+            {
+                await Task.Delay(stagger + i, TestContext.Current.CancellationToken);
+                return await api.StartEnrolmentAsync(token);
+            }));
             ApiResult confirmed = await confirm;
 
             if (confirmed.Status != HttpStatusCode.OK)
