@@ -61,6 +61,19 @@ public sealed class SignInEndpointTests(PostgresFixture postgres) : IClassFixtur
         }
     }
 
+    [Fact]
+    public async Task Overlong_email_is_refused_as_invalid_input_not_a_server_error()
+    {
+        // Review round 1, L-2: an e-mail over 254 characters used to fail in the database with 500.
+        await using var factory = new AnewHrApiFactory(postgres.NewInstallation(), migrate: true);
+        var api = new AuthApi(factory.CreateApiClient());
+        await api.SetupAsync();
+
+        ApiResult refused = await api.SignInAsync(new string('a', 250) + "@acme.test", "not the password at all");
+
+        refused.Status.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
     private static string WithoutTraceId(ApiResult result) =>
         string.Join(",", result.Json.EnumerateObject().Where(p => p.Name != "traceId").Select(p => $"{p.Name}={p.Value}"));
 }
