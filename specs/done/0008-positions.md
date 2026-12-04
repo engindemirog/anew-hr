@@ -1,6 +1,6 @@
 # Spec 0008 — Positions
 
-- Status: Approved
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0008-plan.md`
@@ -160,16 +160,16 @@ boundary (UTC); the thousandth position; what the picker reveals. None left open
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An HR Specialist and an HR Manager each create a position with title, unit, posting text and optionally a hiring manager. It is *Draft* with id `POZ-<UTC year>-<NNN>`, the next number of that year in the organization, starting at `001`. A position created at 2026-12-31 23:59:59 UTC gets `POZ-2026-…`; one at 2027-01-01 00:00:00 UTC gets `POZ-2027-001`. The 1000th of a year gets `POZ-<year>-1000`.
-- [ ] AC-2 — Positions created at the same moment in one organization get distinct, consecutive numbers with no gap. A refused or failed creation takes no number. Two organizations each start at `001`.
-- [ ] AC-3 — Create and edit are refused, with the reason at the field and nothing changed: empty or 151-character title, empty or 101-character unit, a 20,001-character posting text, and a hiring manager who is not an active Hiring Manager of the organization (another role, deactivated, or another organization's user). 150, 100 and 20,000 characters are accepted.
-- [ ] AC-4 — HR Specialists and HR Managers see every position of their organization with id, title, unit, hiring manager and status badge, newest first, and the empty state when there is none.
-- [ ] AC-5 — A *Draft* is edited and the details show the new values. Editing an *Open* or *Closed* position is refused. An edit based on a view that is out of date (the position was edited, opened or closed since) is refused with "changed meanwhile", and the other change stays.
-- [ ] AC-6 — Open (from *Draft*), close (from *Draft* or *Open*) and reopen (from *Closed*) work after confirmation. Opening with an empty posting text is refused with its reason. Every other change (open an *Open* one, close a *Closed* one, any return to *Draft*) is refused. Two status changes of one position at the same moment: exactly one succeeds, the other gets "changed meanwhile".
-- [ ] AC-7 — A Hiring Manager sees in the list and details only the positions that name them, with no create, edit or status action, and every such request of theirs is refused. Any other position's id answers "not found", exactly as an unknown id does.
-- [ ] AC-8 — An Administrator and an Employee are refused every position request, see no Recruiting entry, and see the no-permission state on the positions address. A position id of another organization answers "not found" to every role and action, and changes nothing.
-- [ ] AC-9 — Create, edit, open, close and reopen each write exactly one record with actor, time, position, kind and the status before and after; a refused action writes none. No record can be changed or removed, and none holds posting text.
-- [ ] AC-10 — Positions, New position, Edit position, Position details and the status dialogs show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). The posting text is shown as plain text with its line breaks; markup in it is shown as written, never interpreted. Fields are labelled, dialogs trap and return focus, messages are announced, and every action works from the keyboard. Every new key is in both locale files and in the text catalogue.
+- [x] AC-1 — An HR Specialist and an HR Manager each create a position with title, unit, posting text and optionally a hiring manager. It is *Draft* with id `POZ-<UTC year>-<NNN>`, the next number of that year in the organization, starting at `001`. A position created at 2026-12-31 23:59:59 UTC gets `POZ-2026-…`; one at 2027-01-01 00:00:00 UTC gets `POZ-2027-001`. The 1000th of a year gets `POZ-<year>-1000`.
+- [x] AC-2 — Positions created at the same moment in one organization get distinct, consecutive numbers with no gap. A refused or failed creation takes no number. Two organizations each start at `001`.
+- [x] AC-3 — Create and edit are refused, with the reason at the field and nothing changed: empty or 151-character title, empty or 101-character unit, a 20,001-character posting text, and a hiring manager who is not an active Hiring Manager of the organization (another role, deactivated, or another organization's user). 150, 100 and 20,000 characters are accepted.
+- [x] AC-4 — HR Specialists and HR Managers see every position of their organization with id, title, unit, hiring manager and status badge, newest first, and the empty state when there is none.
+- [x] AC-5 — A *Draft* is edited and the details show the new values. Editing an *Open* or *Closed* position is refused. An edit based on a view that is out of date (the position was edited, opened or closed since) is refused with "changed meanwhile", and the other change stays.
+- [x] AC-6 — Open (from *Draft*), close (from *Draft* or *Open*) and reopen (from *Closed*) work after confirmation. Opening with an empty posting text is refused with its reason. Every other change (open an *Open* one, close a *Closed* one, any return to *Draft*) is refused. Two status changes of one position at the same moment: exactly one succeeds, the other gets "changed meanwhile".
+- [x] AC-7 — A Hiring Manager sees in the list and details only the positions that name them, with no create, edit or status action, and every such request of theirs is refused. Any other position's id answers "not found", exactly as an unknown id does.
+- [x] AC-8 — An Administrator and an Employee are refused every position request, see no Recruiting entry, and see the no-permission state on the positions address. A position id of another organization answers "not found" to every role and action, and changes nothing.
+- [x] AC-9 — Create, edit, open, close and reopen each write exactly one record with actor, time, position, kind and the status before and after; a refused action writes none. No record can be changed or removed, and none holds posting text.
+- [x] AC-10 — Positions, New position, Edit position, Position details and the status dialogs show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). The posting text is shown as plain text with its line breaks; markup in it is shown as written, never interpreted. Fields are labelled, dialogs trap and return focus, messages are announced, and every action works from the keyboard. Every new key is in both locale files and in the text catalogue.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
@@ -181,8 +181,8 @@ boundary (UTC); the thousandth position; what the picker reveals. None left open
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 3 (each re-reviewed: rounds 2–4); VERIFY 2 rounds |
+| Review findings: real / noise / deferred | 10 / 9 / 4 (review and VERIFY; B-49, B-50, note on B-42, Info-5 on B-49) |
+| Regressions introduced | 1 — fix-2 took the creation time after the counter wait, so time and id year could disagree at New Year (review round 3, Low-1), fixed before merge |
+| Bugs escaped to production | 0 (not deployed yet) |
