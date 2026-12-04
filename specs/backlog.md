@@ -36,3 +36,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: include value types and plant a struct request in the self-test — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no struct request exists
 - **B-12** — The language switch shows its selected language only through `aria-pressed`, not visually — Source: spec 0001, VERIFY (QA finding 4, `web/src/shell/LanguageSwitch.tsx`) — Severity: Info
   — Recommendation: a visible selected state in the first design-system spec — Deferred by: agent (delegated, ADR-0001), 2026-12-04, visual polish is out of scope for 0001
+- **B-13** — Creating further tenants on one installation (SaaS operator onboarding); spec 0002 only creates the first tenant by one-time setup — Source: spec 0002, clarify — Severity: open decision
+  — Recommendation: an operator-only flow, decided together with B-5 (self-host vs SaaS) — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no SaaS operator in v1 yet
