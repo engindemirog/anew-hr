@@ -34,6 +34,14 @@ public sealed class ArchitectureRuleSelfTests
     }
 
     [Fact]
+    public void A7_rule_reports_a_tenant_filter_bypass_outside_tenancy()
+    {
+        var rule = MustNotBypassTenantFilter(TypesInNamespace($"{Planted}.PersistenceLayer"));
+        rule.HasNoViolations(Architecture).ShouldBeFalse();
+        Violations(rule).ShouldContain("RepositoryBypassingTenantFilter");
+    }
+
+    [Fact]
     public void Default_deny_reports_a_request_without_declared_access()
     {
         UndeclaredRequests([typeof(UndeclaredRequest), typeof(AnonymousRequest)])

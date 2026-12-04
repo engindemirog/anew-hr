@@ -89,6 +89,7 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
 - Mixed Windows/Linux contributors — line endings via `.gitattributes`, no `\` in script paths, treat file names as case-sensitive — from bootstrap.
 - `dotnet test` on Microsoft Testing Platform forwards unknown flags (`-nr:false`, `--disable-build-servers`) to the test app, which refuses them — put build switches on the build step and run tests with `--no-build` — from spec 0001.
 - ArchUnitNET `Types()` holds only loaded assemblies; a rule about an external package (an SDK) finds nothing — use `Types(true)` (referenced types) and plant the self-test violation in an assembly the architecture does not load — from spec 0001, review round 1 (H-1).
+- ArchUnitNET `MethodMembers()` (and `NotCallAny`) also holds only loaded assemblies; a call into EF Core or another package is never seen — check `MethodCallDependency` targets with `FollowCustomCondition`, and prove it with a planted call — from spec 0002, BUILD (A7 self-test).
 - A feature folder named `System` shadows the `System` namespace — name it after the capability (`SystemStatus`) — from spec 0001.
 
 ## Enforced by tooling

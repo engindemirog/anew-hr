@@ -3,6 +3,7 @@
 using AnewHr.Application.Common.Security;
 using AnewHr.Persistence.Contexts;
 using AnewHr.WebAPI.Services;
+using Microsoft.EntityFrameworkCore;
 using NArchitecture.Core.Mediator;
 
 
@@ -32,4 +33,12 @@ namespace AnewHr.ArchitectureTests.Planted.Requests
     public sealed record UndeclaredRequest : IRequest<int>;
 
     public sealed record AnonymousRequest : IRequest<int>, IAnonymousRequest;
+}
+
+namespace AnewHr.ArchitectureTests.Planted.PersistenceLayer
+{
+    public sealed class RepositoryBypassingTenantFilter
+    {
+        public object AllTenants(AnewHrDbContext context) => context.Users.IgnoreQueryFilters();
+    }
 }
