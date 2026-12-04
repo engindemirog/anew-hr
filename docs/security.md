@@ -75,6 +75,10 @@
       losing the phone until an administrator reset exists (spec 0005).
     - Switching off needs a current code, counts wrong codes toward the lock, deletes the recovery
       codes, and is refused for the mandatory roles.
+    - **Enrolment is trust on first use:** whoever first signs in with an Admin or HR Manager password
+      enrols the second factor, so a password leaked before that first sign-in is enough to claim it.
+    - Known risk (backlog B-21): switching the second factor on needs only a live session, not the
+      password again, so a hijacked session of an optional role could enrol its own authenticator.
 - **Candidates:** a separate flow from staff authentication; its shape is decided in the ATS spec
   (backlog B-1, recommended: form + one-time magic link, no password).
 - **Default deny:** every command/query declares its roles/operation claims (`ISecuredRequest`);
