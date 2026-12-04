@@ -14,4 +14,14 @@ public interface ISignInDirectory
 
     /// <summary>The session whose current or previous token has this hash.</summary>
     Task<Session?> FindSessionByTokenHashAsync(string tokenHash, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces the session token only if <paramref name="presentedHash"/> is still the current one
+    /// and the session has not ended — one atomic update, so a token is exchanged at most once
+    /// (review round 1, M-1). False when another exchange got there first.
+    /// </summary>
+    Task<bool> RotateSessionAsync(Guid sessionId, string presentedHash, string newHash, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Ends the session if it has not ended yet.</summary>
+    Task EndSessionAsync(Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken);
 }

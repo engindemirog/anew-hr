@@ -50,8 +50,12 @@ public sealed class ContinueSessionCommandHandler(
             ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
 
         SessionToken next = sessionTokens.Create();
-        session.Rotate(next.Hash, now);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (!await directory.RotateSessionAsync(session.Id, presentedHash, next.Hash, now, cancellationToken))
+        {
+            // Another exchange of the same token won the race: the token was used twice (M-1, AC-7).
+            await directory.EndSessionAsync(session.Id, now, cancellationToken);
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        }
 
         return new SessionStartedResponse(accessTokens.Issue(user, session.Id), next.Token);
     }

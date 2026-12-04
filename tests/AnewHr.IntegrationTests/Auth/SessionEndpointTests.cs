@@ -81,4 +81,17 @@ public sealed class SessionEndpointTests(PostgresFixture postgres) : IClassFixtu
         replay.Code.ShouldBe("auth.session-ended");
         (await api.ContinueAsync(continued.SessionCookie)).Status.ShouldBe(HttpStatusCode.Unauthorized); // the replay ended the session
     }
+
+    [Fact]
+    public async Task Parallel_exchanges_of_one_session_token_succeed_once()
+    {
+        // Review round 1, M-1: both requests used to pass the check and both rotate.
+        (AnewHrApiFactory factory, AuthApi api, ApiResult signedIn) = await SignedInAsync();
+        await using AnewHrApiFactory _ = factory;
+
+        ApiResult[] answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => api.ContinueAsync(signedIn.SessionCookie)));
+
+        answers.Count(a => a.Status == HttpStatusCode.OK).ShouldBe(1);
+        answers.Where(a => a.Status != HttpStatusCode.OK).ShouldAllBe(a => a.Status == HttpStatusCode.Unauthorized);
+    }
 }

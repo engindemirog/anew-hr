@@ -24,4 +24,22 @@ internal sealed class SignInDirectory(AnewHrDbContext context) : ISignInDirector
         // Rationale (A7): the session token identifies the tenant; both token hashes are unique.
         context.Sessions.IgnoreQueryFilters().SingleOrDefaultAsync(
             s => s.CurrentTokenHash == tokenHash || s.PreviousTokenHash == tokenHash, cancellationToken);
+
+    public async Task<bool> RotateSessionAsync(Guid sessionId, string presentedHash, string newHash, DateTimeOffset now, CancellationToken cancellationToken) =>
+        // Rationale (A7): the same session the presented token identified; the condition on the
+        // current hash makes the exchange single-use under parallel requests (M-1).
+        await context.Sessions.IgnoreQueryFilters()
+            .Where(s => s.Id == sessionId && s.CurrentTokenHash == presentedHash && s.EndedAt == null)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(s => s.PreviousTokenHash, presentedHash)
+                    .SetProperty(s => s.CurrentTokenHash, newHash)
+                    .SetProperty(s => s.LastUsedAt, now),
+                cancellationToken) == 1;
+
+    public async Task EndSessionAsync(Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        // Rationale (A7): the same session the presented token identified.
+        await context.Sessions.IgnoreQueryFilters()
+            .Where(s => s.Id == sessionId && s.EndedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndedAt, now), cancellationToken);
 }

@@ -70,6 +70,19 @@ public sealed class InMemoryIdentityStore :
     public Task<Session?> FindSessionByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
         Task.FromResult(Sessions.Find(s => s.CurrentTokenHash == tokenHash || s.PreviousTokenHash == tokenHash));
 
+    public Task<bool> RotateSessionAsync(Guid sessionId, string presentedHash, string newHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Session? session = Sessions.Find(s => s.Id == sessionId && s.CurrentTokenHash == presentedHash && s.EndedAt is null);
+        session?.Rotate(newHash, now);
+        return Task.FromResult(session is not null);
+    }
+
+    public Task EndSessionAsync(Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Sessions.Find(s => s.Id == sessionId)?.End(now);
+        return Task.CompletedTask;
+    }
+
     /// <summary>Set to make the next save collide, as a concurrent setup would.</summary>
     public bool CollideOnNextSave { get; set; }
 
