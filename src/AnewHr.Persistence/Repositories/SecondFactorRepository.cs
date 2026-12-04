@@ -16,6 +16,16 @@ internal sealed class SecondFactorRepository(AnewHrDbContext context) : ISecondF
 
     public void Add(SecondFactor secondFactor) => context.SecondFactors.Add(secondFactor);
 
+    public async Task<bool> TryReplacePendingSecretAsync(Guid userId, string protectedSecret, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await context.SecondFactors
+            .Where(f => f.UserId == userId && f.EnabledAt == null)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(f => f.ProtectedSecret, protectedSecret)
+                    .SetProperty(f => f.CreatedAt, now)
+                    .SetProperty(f => f.LastAcceptedStep, (long?)null),
+                cancellationToken) == 1;
+
     public void AddRecoveryCodes(IEnumerable<RecoveryCode> recoveryCodes) => context.RecoveryCodes.AddRange(recoveryCodes);
 
     public Task<int> CountUnusedRecoveryCodesAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -26,9 +36,9 @@ internal sealed class SecondFactorRepository(AnewHrDbContext context) : ISecondF
             .Where(f => f.UserId == userId && f.EnabledAt != null && (f.LastAcceptedStep == null || f.LastAcceptedStep < step))
             .ExecuteUpdateAsync(set => set.SetProperty(f => f.LastAcceptedStep, step), cancellationToken) == 1;
 
-    public async Task<bool> TryEnableAsync(Guid userId, long step, DateTimeOffset now, CancellationToken cancellationToken) =>
+    public async Task<bool> TryEnableAsync(Guid userId, string verifiedProtectedSecret, long step, DateTimeOffset now, CancellationToken cancellationToken) =>
         await context.SecondFactors
-            .Where(f => f.UserId == userId && f.EnabledAt == null)
+            .Where(f => f.UserId == userId && f.EnabledAt == null && f.ProtectedSecret == verifiedProtectedSecret)
             .ExecuteUpdateAsync(
                 set => set.SetProperty(f => f.EnabledAt, now).SetProperty(f => f.LastAcceptedStep, step),
                 cancellationToken) == 1;

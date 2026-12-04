@@ -52,6 +52,34 @@ public sealed class SecondFactorSettingsTests(PostgresFixture postgres) : IClass
         afterwards.SessionCookie.ShouldNotBeNullOrEmpty();
     }
 
+    [Fact]
+    public async Task Confirming_and_restarting_enrolment_in_parallel_never_leave_an_unscanned_secret_on()
+    {
+        // Review round 1, L-1: a restart read the factor as pending, then saved its new secret over the
+        // factor a parallel confirmation had just switched on.
+        (AnewHrApiFactory factory, AuthApi api) = await WithStaffAsync(Role.Employee);
+        await using AnewHrApiFactory _ = factory;
+        string token = (await api.SignInAsync("sam@acme.test")).AccessToken;
+
+        for (int round = 0; round < 8; round++)
+        {
+            string scanned = (await api.StartEnrolmentAsync(token)).Json.GetProperty("key").GetString()!;
+            Task<ApiResult> confirm = api.ConfirmEnrolmentAsync(token, TotpClock.CodeNow(scanned, _time));
+            ApiResult[] restarts = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => api.StartEnrolmentAsync(token)));
+            ApiResult confirmed = await confirm;
+
+            if (confirmed.Status != HttpStatusCode.OK)
+            {
+                continue; // a restart replaced the key before the confirmation: nothing switched on
+            }
+
+            restarts.Where(r => r.Status != HttpStatusCode.OK).ShouldAllBe(r => r.Code == "second-factor.already-on");
+            _time.Advance(TimeSpan.FromMinutes(1));
+            ApiResult off = await api.DisableSecondFactorAsync(token, TotpClock.CodeNow(scanned, _time)); // only the scanned key's code works
+            off.Status.ShouldBe(HttpStatusCode.NoContent, $"round {round}: the enabled factor no longer holds the scanned secret");
+        }
+    }
+
     [Theory]
     [InlineData(Role.Admin)]
     [InlineData(Role.HrManager)]

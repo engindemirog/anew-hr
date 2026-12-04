@@ -70,9 +70,10 @@ public sealed class ConfirmEnrolmentCommandHandler(
             throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCode);
         }
 
-        if (!await secondFactors.TryEnableAsync(user.Id, step, now, cancellationToken))
+        if (!await secondFactors.TryEnableAsync(user.Id, factor.ProtectedSecret, step, now, cancellationToken))
         {
-            // A parallel confirmation switched it on first; its recovery codes are the ones that count.
+            // A parallel confirmation switched it on first (its recovery codes count), or a restart
+            // replaced the secret this code was checked against: never switch on an unscanned secret (L-1).
             throw new ConflictException(ConflictException.SecondFactorAlreadyOn);
         }
 

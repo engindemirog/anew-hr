@@ -102,6 +102,13 @@ public sealed class InMemoryIdentityStore :
 
     public void Add(SecondFactor secondFactor) => _pending.Add(secondFactor);
 
+    public Task<bool> TryReplacePendingSecretAsync(Guid userId, string protectedSecret, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        SecondFactor? pending = SecondFactors.Find(f => f.UserId == userId && !f.IsEnabled);
+        pending?.Replace(protectedSecret, now);
+        return Task.FromResult(pending is not null);
+    }
+
     public void AddRecoveryCodes(IEnumerable<RecoveryCode> recoveryCodes) => _pending.AddRange(recoveryCodes);
 
     public Task<int> CountUnusedRecoveryCodesAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -110,8 +117,8 @@ public sealed class InMemoryIdentityStore :
     public Task<bool> TryAcceptStepAsync(Guid userId, long step, CancellationToken cancellationToken) =>
         Task.FromResult(SecondFactors.Find(f => f.UserId == userId)?.TryAcceptStep(step) ?? false);
 
-    public Task<bool> TryEnableAsync(Guid userId, long step, DateTimeOffset now, CancellationToken cancellationToken) =>
-        Task.FromResult(SecondFactors.Find(f => f.UserId == userId)?.TryEnable(step, now) ?? false);
+    public Task<bool> TryEnableAsync(Guid userId, string verifiedProtectedSecret, long step, DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult(SecondFactors.Find(f => f.UserId == userId && f.ProtectedSecret == verifiedProtectedSecret)?.TryEnable(step, now) ?? false);
 
     public Task<bool> TryUseRecoveryCodeAsync(Guid userId, string hash, DateTimeOffset now, CancellationToken cancellationToken) =>
         Task.FromResult(RecoveryCodes.Find(c => c.UserId == userId && c.Hash == hash && c.UsedAt is null)?.TryUse(now) ?? false);

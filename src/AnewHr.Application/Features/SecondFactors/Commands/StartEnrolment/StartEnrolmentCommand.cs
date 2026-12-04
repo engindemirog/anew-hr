@@ -52,13 +52,13 @@ public sealed class StartEnrolmentCommandHandler(
         if (factor is null)
         {
             secondFactors.Add(new SecondFactor(user.Id, user.TenantId, protectedSecret, now));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
-        else
+        else if (!await secondFactors.TryReplacePendingSecretAsync(user.Id, protectedSecret, now, cancellationToken))
         {
-            factor.Replace(protectedSecret, now);
+            // A parallel confirmation switched it on after the read above: its secret stays (review round 1, L-1).
+            throw new ConflictException(ConflictException.SecondFactorAlreadyOn);
         }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         string link = totp.LinkOf(secret, user.Email);
         return new StartEnrolmentResponse(totp.KeyOf(secret), link, qrCodes.Svg(link));
