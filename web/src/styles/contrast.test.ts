@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contrastRatio, PAIRS, parseTokens } from './contrast';
+import { contrastRatio, FOCUS_RING_PAIRS, PAIRS, parseTokens } from './contrast';
 
 const read = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8');
 const tokens = parseTokens(read('tokens.css'));
@@ -34,6 +34,19 @@ describe('colour contrast (spec 0003, AC-7)', () => {
       .filter(([, , value]) => literal.test(value))
       .map(([declaration]) => declaration.trim());
     expect(offending).toEqual([]);
+  });
+
+  it.each(FOCUS_RING_PAIRS)('focus ring $ring on $background shows (3:1, WCAG 1.4.11)', ({ ring, background }) => {
+    expect(tokens[ring], `${ring} is declared in tokens.css`).toBeDefined();
+    expect(tokens[background], `${background} is declared in tokens.css`).toBeDefined();
+    expect(contrastRatio(tokens[ring], tokens[background])).toBeGreaterThanOrEqual(3);
+  });
+
+  it('draws the sidebar focus ring inside the link, so the sidebar edge never clips it', () => {
+    const rule = /\.app-nav a:focus-visible\s*\{([^}]*)\}/.exec(read('app.css'));
+    expect(rule, 'app.css has a .app-nav a:focus-visible rule').not.toBeNull();
+    // Outer accent ring on the navy sidebar, inner white ring that also shows on the accent item.
+    expect(rule![1]).toMatch(/box-shadow:\s*inset 0 0 0 2px var\(--color-accent\),\s*inset 0 0 0 4px var\(--color-surface\)/);
   });
 
   it('keeps the reference values of the brief mockups', () => {

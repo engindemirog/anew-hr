@@ -32,6 +32,20 @@ export const PAIRS: ColourPair[] = [
   { text: '--color-violet-text', background: '--color-violet-bg' },
 ];
 
+/**
+ * Focus ring colours against what they meet (non-text, 3:1, WCAG 1.4.11). The ring is two bands:
+ * accent and white. On light surfaces the white band sits against the surface and the accent band
+ * against the page or surface. In the sidebar the ring is inset, with an accent edge and a white
+ * band inside. The accent is only about 2.5:1 on navy, so the white band carries visibility there
+ * and on the accent current item.
+ */
+export const FOCUS_RING_PAIRS: Array<{ ring: string; background: string }> = [
+  { ring: '--color-accent', background: '--color-surface' },
+  { ring: '--color-accent', background: '--color-page' },
+  { ring: '--color-surface', background: '--color-sidebar' },
+  { ring: '--color-surface', background: '--color-accent' },
+];
+
 /** Reads the `--name: #rrggbb;` declarations of a stylesheet. */
 export function parseTokens(css: string): Record<string, string> {
   return Object.fromEntries([...css.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => [m[1], m[2].toLowerCase()]));
