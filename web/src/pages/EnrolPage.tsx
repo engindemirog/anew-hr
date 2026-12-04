@@ -68,7 +68,7 @@ export function EnrolPanel({ onConfirmed }: { onConfirmed: (confirmed: Enrolment
 
   if (key === 'loading') {
     return (
-      <p role="status" className="page-status">
+      <p role="status" className="page-status state-card">
         {t('secondFactor.enrol.loading')}
       </p>
     );
@@ -76,8 +76,10 @@ export function EnrolPanel({ onConfirmed }: { onConfirmed: (confirmed: Enrolment
 
   if (key === 'error') {
     return (
-      <div className="page-status">
-        <p role="alert">{t('secondFactor.serverError')}</p>
+      <div className="page-status enrol-error">
+        <p role="alert" className="form-message form-message-error">
+          {t('secondFactor.serverError')}
+        </p>
         <button
           type="button"
           onClick={() => {
@@ -109,7 +111,7 @@ export function EnrolPanel({ onConfirmed }: { onConfirmed: (confirmed: Enrolment
           <CodeFailureMessage failure={failure} focusKey={failures} />
           <form noValidate onSubmit={(event) => void submit(event)} aria-busy={submitting} className="code-form">
             <CodeField label={t('secondFactor.codeLabel')} hint={t('secondFactor.enrol.codeHint')} invalid={failure === 'invalid-code' || failure === 'required'} />
-            <button type="submit" disabled={submitting} className="button-primary">
+            <button type="submit" disabled={submitting} aria-busy={submitting || undefined} className="button-primary">
               {submitting ? t('secondFactor.verifying') : t('secondFactor.enrol.submit')}
             </button>
           </form>
@@ -124,7 +126,7 @@ export function EnrolPage() {
   const { t } = useTranslation();
   const { enrolmentConfirmed, signOut } = useAuth();
   return (
-    <section aria-labelledby="enrol-heading" className="page auth-card enrol-page">
+    <section aria-labelledby="enrol-heading" className="page enrol-page">
       <h2 id="enrol-heading">{t('secondFactor.enrol.heading')}</h2>
       <p className="page-intro">{t('secondFactor.enrol.intro')}</p>
       <EnrolPanel onConfirmed={enrolmentConfirmed} />

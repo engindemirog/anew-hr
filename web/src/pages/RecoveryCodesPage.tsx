@@ -41,7 +41,7 @@ export function RecoveryCodesPanel({ codes, onSaved, busy = false }: { codes: st
         <input id={confirmId} type="checkbox" checked={saved} onChange={(event) => setSaved(event.currentTarget.checked)} />
         <label htmlFor={confirmId}>{t('secondFactor.recovery.confirm')}</label>
       </div>
-      <button type="button" className="button-primary" disabled={!saved || busy} onClick={onSaved}>
+      <button type="button" className="button-primary" disabled={!saved || busy} aria-busy={busy || undefined} onClick={onSaved}>
         {t('secondFactor.recovery.continue')}
       </button>
     </div>
@@ -67,7 +67,7 @@ export function RecoveryCodesPage({ codes }: { codes: string[] }) {
   }
 
   return (
-    <section aria-labelledby="recovery-heading" className="page auth-card recovery-codes-page">
+    <section aria-labelledby="recovery-heading" className="page recovery-codes-page">
       <h2 id="recovery-heading">{t('secondFactor.recovery.heading')}</h2>
       {failed && (
         <p role="alert" className="form-message form-message-error">

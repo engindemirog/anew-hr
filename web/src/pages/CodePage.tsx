@@ -110,7 +110,7 @@ export function CodePage() {
   }
 
   return (
-    <section aria-labelledby="code-heading" className="page auth-card code-page">
+    <section aria-labelledby="code-heading" className="page code-page">
       <h2 id="code-heading">{t('secondFactor.code.heading')}</h2>
       <p className="page-intro">{mode === 'code' ? t('secondFactor.code.intro') : t('secondFactor.code.recoveryIntro')}</p>
       <CodeFailureMessage failure={failure} focusKey={failures} />
@@ -120,7 +120,7 @@ export function CodePage() {
         ) : (
           <RecoveryCodeField ref={inputRef} label={t('secondFactor.code.recoveryLabel')} invalid={failure === 'invalid-code' || failure === 'required'} />
         )}
-        <button type="submit" disabled={submitting} className="button-primary">
+        <button type="submit" disabled={submitting} aria-busy={submitting || undefined} className="button-primary">
           {submitting ? t('secondFactor.verifying') : t('secondFactor.verify')}
         </button>
       </form>

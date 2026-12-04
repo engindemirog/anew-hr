@@ -51,13 +51,15 @@ export function SecurityPage() {
     <section aria-labelledby="security-heading" className="page security-page">
       <h2 id="security-heading">{t('secondFactor.security.heading')}</h2>
       <div role="status" aria-live="polite" className="page-status" data-state={view.kind}>
-        {view.kind === 'loading' && <p>{t('secondFactor.security.loading')}</p>}
-        {view.kind === 'status' && notice === 'on' && <p>{t('secondFactor.security.switchedOn')}</p>}
-        {view.kind === 'status' && notice === 'off' && <p>{t('secondFactor.security.switchedOff')}</p>}
+        {view.kind === 'loading' && <p className="state-card">{t('secondFactor.security.loading')}</p>}
+        {view.kind === 'status' && notice === 'on' && <p className="form-message">{t('secondFactor.security.switchedOn')}</p>}
+        {view.kind === 'status' && notice === 'off' && <p className="form-message">{t('secondFactor.security.switchedOff')}</p>}
       </div>
       {view.kind === 'error' && (
-        <div className="card">
-          <p role="alert">{t('secondFactor.security.error')}</p>
+        <div className="security-error">
+          <p role="alert" className="form-message form-message-error">
+            {t('secondFactor.security.error')}
+          </p>
           <button type="button" onClick={() => reload()}>
             {t('secondFactor.retry')}
           </button>
@@ -68,17 +70,21 @@ export function SecurityPage() {
       )}
       {view.kind === 'enrolling' && (
         <div className="card">
-          <h3>{t('secondFactor.security.enrolHeading')}</h3>
-          <EnrolPanel onConfirmed={(confirmed) => setView({ kind: 'recovery-codes', codes: confirmed.recoveryCodes })} />
-          <button type="button" className="button-link" onClick={() => reload()}>
-            {t('secondFactor.security.back')}
-          </button>
+          <h3 className="card-title">{t('secondFactor.security.enrolHeading')}</h3>
+          <div className="card-body">
+            <EnrolPanel onConfirmed={(confirmed) => setView({ kind: 'recovery-codes', codes: confirmed.recoveryCodes })} />
+            <button type="button" className="button-link" onClick={() => reload()}>
+              {t('secondFactor.security.back')}
+            </button>
+          </div>
         </div>
       )}
       {view.kind === 'recovery-codes' && (
         <div className="card">
-          <h3>{t('secondFactor.recovery.heading')}</h3>
-          <RecoveryCodesPanel codes={view.codes} onSaved={() => reload('on')} />
+          <h3 className="card-title">{t('secondFactor.recovery.heading')}</h3>
+          <div className="card-body">
+            <RecoveryCodesPanel codes={view.codes} onSaved={() => reload('on')} />
+          </div>
         </div>
       )}
       {view.kind === 'disabling' && <DisableCard onDone={() => reload('off')} onBack={() => setView({ kind: 'status', status: view.status })} />}
@@ -90,20 +96,22 @@ function StatusCard({ status, onSwitchOn, onSwitchOff }: { status: Status; onSwi
   const { t } = useTranslation();
   return (
     <div className="card second-factor-status" data-enabled={status.enabled}>
-      <h3>{t('secondFactor.security.factorHeading')}</h3>
-      <p className="status-line">{status.enabled ? t('secondFactor.security.on') : t('secondFactor.security.off')}</p>
-      {status.enabled && <p className="recovery-count">{t('secondFactor.security.codesLeft', { count: status.recoveryCodesLeft })}</p>}
-      {status.enabled && status.mandatory && <p className="field-hint">{t('secondFactor.security.mandatory')}</p>}
-      {!status.enabled && (
-        <button type="button" className="button-primary" onClick={onSwitchOn}>
-          {t('secondFactor.security.switchOn')}
-        </button>
-      )}
-      {status.enabled && !status.mandatory && (
-        <button type="button" className="button-secondary" onClick={onSwitchOff}>
-          {t('secondFactor.security.switchOff')}
-        </button>
-      )}
+      <h3 className="card-title">{t('secondFactor.security.factorHeading')}</h3>
+      <div className="card-body">
+        <p className="status-line">{status.enabled ? t('secondFactor.security.on') : t('secondFactor.security.off')}</p>
+        {status.enabled && <p className="recovery-count">{t('secondFactor.security.codesLeft', { count: status.recoveryCodesLeft })}</p>}
+        {status.enabled && status.mandatory && <p className="field-hint">{t('secondFactor.security.mandatory')}</p>}
+        {!status.enabled && (
+          <button type="button" className="button-primary" onClick={onSwitchOn}>
+            {t('secondFactor.security.switchOn')}
+          </button>
+        )}
+        {status.enabled && !status.mandatory && (
+          <button type="button" className="button-secondary" onClick={onSwitchOff}>
+            {t('secondFactor.security.switchOff')}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -140,17 +148,19 @@ function DisableCard({ onDone, onBack }: { onDone: () => void; onBack: () => voi
 
   return (
     <div className="card disable-second-factor">
-      <h3>{t('secondFactor.security.switchOffHeading')}</h3>
-      <CodeFailureMessage failure={failure} focusKey={failures} />
-      <form noValidate onSubmit={(event) => void submit(event)} aria-busy={submitting} className="code-form">
-        <CodeField ref={inputRef} label={t('secondFactor.codeLabel')} invalid={failure === 'invalid-code' || failure === 'required'} />
-        <button type="submit" disabled={submitting} className="button-primary">
-          {t('secondFactor.security.confirmSwitchOff')}
+      <h3 className="card-title">{t('secondFactor.security.switchOffHeading')}</h3>
+      <div className="card-body">
+        <CodeFailureMessage failure={failure} focusKey={failures} />
+        <form noValidate onSubmit={(event) => void submit(event)} aria-busy={submitting} className="code-form">
+          <CodeField ref={inputRef} label={t('secondFactor.codeLabel')} invalid={failure === 'invalid-code' || failure === 'required'} />
+          <button type="submit" disabled={submitting} aria-busy={submitting || undefined} className="button-primary">
+            {t('secondFactor.security.confirmSwitchOff')}
+          </button>
+        </form>
+        <button type="button" className="button-link" onClick={onBack}>
+          {t('secondFactor.security.back')}
         </button>
-      </form>
-      <button type="button" className="button-link" onClick={onBack}>
-        {t('secondFactor.security.back')}
-      </button>
+      </div>
     </div>
   );
 }
