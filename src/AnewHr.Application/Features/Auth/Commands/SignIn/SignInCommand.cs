@@ -18,7 +18,7 @@ public sealed class SignInCommandValidator : AbstractValidator<SignInCommand>
         RuleFor(c => c.Email)
             .Must(e => !string.IsNullOrWhiteSpace(e)).WithMessage("validation.required")
             // Longer than any stored address: refused here instead of failing in the database (review round 1, L-2).
-            .Must(e => e is null || User.Normalize(e).Length <= User.EmailMaxLength).WithMessage("validation.too-long");
+            .Must(e => e is null || User.Normalize(e).Length <= User.EmailMaxLength).WithMessage("validation.email"); // as setup does (review round 2, Low)
         RuleFor(c => c.Password).Must(p => !string.IsNullOrEmpty(p)).WithMessage("validation.required");
     }
 }

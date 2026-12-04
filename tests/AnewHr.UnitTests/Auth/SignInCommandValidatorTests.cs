@@ -21,6 +21,6 @@ public sealed class SignInCommandValidatorTests
     public void Email_one_over_the_stored_maximum_is_refused()
     {
         Validator.Validate(new SignInCommand(EmailOfLength(User.EmailMaxLength + 1), "password"))
-            .Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("validation.too-long");
+            .Errors.ShouldHaveSingleItem().ErrorMessage.ShouldBe("validation.email");
     }
 }
