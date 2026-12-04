@@ -1,0 +1,24 @@
+{
+  "shell": {
+    "title": "ANEW HR",
+    "tagline": "Her kararın kanıtı var.",
+    "language": {
+      "label": "Dil",
+      "en": "English",
+      "tr": "Türkçe"
+    }
+  },
+  "status": {
+    "heading": "Sistem durumu",
+    "loading": "Sistem durumu kontrol ediliyor…",
+    "healthy": "Tüm sistemler çalışıyor",
+    "degraded": "Sorunlarla çalışıyor",
+    "version": "Sürüm {{version}}",
+    "database": {
+      "reachable": "Veritabanına erişiliyor",
+      "unreachable": "Veritabanına erişilemiyor"
+    },
+    "error": "Sisteme ulaşılamadı.",
+    "retry": "Tekrar dene"
+  }
+}
