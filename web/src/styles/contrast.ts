@@ -15,6 +15,7 @@ export const PAIRS: ColourPair[] = [
   { text: '--color-text-muted', background: '--color-surface' },
   { text: '--color-text-muted-page', background: '--color-page' },
   { text: '--color-text-muted-page', background: '--color-surface' },
+  { text: '--color-text-muted-page', background: '--color-border' },
   { text: '--color-nav-text', background: '--color-sidebar' },
   { text: '--color-nav-text', background: '--color-sidebar-divider' },
   { text: '--color-sidebar-muted', background: '--color-sidebar' },

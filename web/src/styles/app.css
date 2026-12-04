@@ -98,6 +98,14 @@ button:hover {
   cursor: progress;
 }
 
+/* Disabled but not busy (e.g. "confirm first"): looks unavailable, not like a ready button (B-28). */
+.button-primary:disabled:not([aria-busy='true']) {
+  border-color: var(--color-border);
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
+  cursor: not-allowed;
+}
+
 /* Busy while submitting: a spinner before the "…ing" label, so the state shows by shape, not colour. */
 .button-primary[aria-busy='true']::before {
   content: '';
@@ -624,7 +632,8 @@ button:hover {
   font-size: var(--text-sm);
 }
 
-.auth-main {
+/* Two classes, so the narrow-screen `.app-main` padding below cannot override it (B-26). */
+.app-main.auth-main {
   padding: 0;
 }
 
