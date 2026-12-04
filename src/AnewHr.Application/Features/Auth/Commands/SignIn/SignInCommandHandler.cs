@@ -33,14 +33,16 @@ public sealed class SignInCommandHandler(
 
         User? user = await directory.FindUserByEmailAsync(email, cancellationToken);
         bool passwordMatches;
-        if (user is null)
+        if (user is not { CanSignIn: true, PasswordHash: { } passwordHash })
         {
-            passwordHasher.VerifyAgainstNothing(request.Password); // same work as a wrong password
+            // An unknown e-mail, an invited user without a password, or a deactivated user (spec 0005,
+            // AC-5): the same work and the same answer as a wrong password, so nobody learns which.
+            passwordHasher.VerifyAgainstNothing(request.Password);
             passwordMatches = false;
         }
         else
         {
-            passwordMatches = passwordHasher.Verify(user.PasswordHash, request.Password);
+            passwordMatches = passwordHasher.Verify(passwordHash, request.Password);
         }
 
         if (!passwordMatches || user is null)

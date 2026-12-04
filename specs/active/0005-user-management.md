@@ -1,6 +1,6 @@
 # Spec 0005 — User management
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
