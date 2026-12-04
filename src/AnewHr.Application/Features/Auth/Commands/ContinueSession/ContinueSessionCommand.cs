@@ -1,0 +1,57 @@
+using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Persistence;
+using AnewHr.Application.Common.Security;
+using AnewHr.Domain.Identity;
+using NArchitecture.Core.Mediator;
+
+namespace AnewHr.Application.Features.Auth.Commands.ContinueSession;
+
+/// <summary>
+/// Exchanges the single-use session token for a new one and a fresh access token (spec 0002,
+/// Requirement 4). A token that was already exchanged ends the whole session: it was copied.
+/// </summary>
+public sealed record ContinueSessionCommand(string SessionToken) : IRequest<SessionStartedResponse>, IAnonymousRequest
+{
+    public override string ToString() => nameof(ContinueSessionCommand);
+}
+
+public sealed class ContinueSessionCommandHandler(
+    ISignInDirectory directory,
+    ISessionTokenFactory sessionTokens,
+    IAccessTokenIssuer accessTokens,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+    : IRequestHandler<ContinueSessionCommand, SessionStartedResponse>
+{
+    public async Task<SessionStartedResponse> Handle(ContinueSessionCommand request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(request.SessionToken))
+        {
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        }
+
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        string presentedHash = sessionTokens.HashOf(request.SessionToken);
+        Session? session = await directory.FindSessionByTokenHashAsync(presentedHash, cancellationToken);
+        if (session is null || !session.IsActiveAt(now))
+        {
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        }
+
+        if (session.CurrentTokenHash != presentedHash)
+        {
+            session.End(now); // a replaced token came back (AC-7)
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        }
+
+        User user = await directory.FindUserAsync(session.UserId, cancellationToken)
+            ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+
+        SessionToken next = sessionTokens.Create();
+        session.Rotate(next.Hash, now);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new SessionStartedResponse(accessTokens.Issue(user, session.Id), next.Token);
+    }
+}
