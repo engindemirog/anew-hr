@@ -128,9 +128,11 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
   it('keeps a signed-in person\'s own language when the screen changes while its texts load (VERIFY round 1, F-1)', async () => {
     let release!: () => void;
     const texts = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
     server.use(
       languagesReturn(withDeutsch),
       http.get(textsUrl('de'), async () => {
+        asked += 1;
         await texts;
         return HttpResponse.json({ 'shell.tagline': 'Jede Entscheidung hat Belege.', 'status.healthy': 'Alles läuft' });
       }),
@@ -140,8 +142,9 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
     );
     renderApp();
     await screen.findByRole('link', { name: 'Dashboard' });
+    await waitFor(() => expect(asked).toBe(1)); // the signed-in run is waiting for Deutsch's texts (review round 3, I-1)
 
-    await userEvent.click(screen.getByRole('link', { name: 'Users' })); // while Deutsch's texts are still on their way
+    await userEvent.click(screen.getByRole('link', { name: 'Users' })); // while those texts are still on their way
     release();
 
     const topBar = screen.getByRole('banner');
