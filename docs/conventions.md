@@ -127,6 +127,7 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - A fast unsalted hash protects only high-entropy secrets (≥128 bits, like the session token); short random codes (a 50-bit recovery code) are enumerated from a dump — store them under a keyed hash (HMAC with a key outside the database) — from spec 0004, review round 1 (M-1).
 - A sign-in step after the password must not end the failure series early: reset the lock count only when the whole sign-in completes, or a guesser re-enters the password to wipe out wrong codes — from spec 0004, BUILD.
 - The secrets scan covers all fetched branches — an allowlist entry must reach every open branch (ADR-0002) — from 0003 A-5.
+- A narrow-screen media rule of the same specificity overrides an earlier modifier class on the same element (`.app-main` beat `.auth-main`): give the modifier two classes — from spec 0004, review round 5 (B-26).
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->
