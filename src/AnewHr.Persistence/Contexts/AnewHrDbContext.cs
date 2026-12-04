@@ -1,5 +1,44 @@
+using System.Linq.Expressions;
+using AnewHr.Application.Common.Security;
+using AnewHr.Domain.Common;
+using AnewHr.Domain.Identity;
+using AnewHr.Domain.Tenancy;
+using AnewHr.Persistence.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
 namespace AnewHr.Persistence.Contexts;
 
-public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options) : DbContext(options);
+public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, ICurrentUser currentUser) : DbContext(options)
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Session> Sessions => Set<Session>();
+
+    public DbSet<SignInThrottle> SignInThrottles => Set<SignInThrottle>();
+
+    internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();
+
+    /// <summary>The tenant every <see cref="ITenantOwned"/> query is limited to; none when nobody is signed in (BR-09).</summary>
+    public Guid? CurrentTenantId => currentUser.TenantId;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AnewHrDbContext).Assembly);
+
+        // A7: every tenant-owned entity passes the global tenant filter.
+        foreach (Type clrType in modelBuilder.Model.GetEntityTypes().Select(e => e.ClrType).Where(typeof(ITenantOwned).IsAssignableFrom))
+        {
+            modelBuilder.Entity(clrType).HasQueryFilter(TenantFilter(clrType));
+        }
+    }
+
+    private LambdaExpression TenantFilter(Type clrType)
+    {
+        ParameterExpression entity = Expression.Parameter(clrType, "e");
+        Expression tenantId = Expression.Convert(Expression.Property(entity, nameof(ITenantOwned.TenantId)), typeof(Guid?));
+        Expression current = Expression.Property(Expression.Constant(this), nameof(CurrentTenantId));
+        return Expression.Lambda(Expression.Equal(tenantId, current), entity);
+    }
+}

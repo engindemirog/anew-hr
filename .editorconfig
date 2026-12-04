@@ -21,3 +21,8 @@ dotnet_style_qualification_for_field = false:warning
 csharp_using_directive_placement = outside_namespace:warning
 dotnet_sort_system_directives_first = true
 dotnet_diagnostic.IDE0161.severity = warning
+
+# EF Core migrations are generated code (spec 0002): style rules do not apply.
+[src/AnewHr.Persistence/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
