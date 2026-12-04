@@ -64,8 +64,10 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       let adopt: string | null = null;
       if (user && applied.current !== user) {
         const stored = storedChoice();
-        // No choice of their own yet: keep what this browser was showing, e.g. picked on Sign in (F-7).
-        adopt = user.languageChosen === false && offered(stored) ? stored : null;
+        // No choice of their own yet: keep what this browser was showing, e.g. picked on Sign in (F-7). The
+        // default is not saved as a choice: the browser stores whatever it showed, and a saved default
+        // would no longer follow the organization's default.
+        adopt = user.languageChosen === false && offered(stored) && stored !== defaultTag ? stored : null;
         target = adopt ?? user.language ?? target;
       } else if (!user && applied.current === undefined) {
         target = storedChoice() ?? defaultTag; // no choice in this browser: the organization's default (F-2)

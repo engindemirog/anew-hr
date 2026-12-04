@@ -166,8 +166,11 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
     await waitFor(() => expect(saved).toEqual({ tag: 'de' }));
   });
 
-  it('an account without a choice gets the default when the stored language is not offered, and nothing is saved', async () => {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
+  it.each([
+    ['fr', 'not offered'],
+    ['en', 'the default'],
+  ])('an account without a choice gets the default and nothing is saved when the stored language (%s) is %s', async (stored) => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, stored);
     let saved = false;
     server.use(
       languagesReturn(withDeutsch),
