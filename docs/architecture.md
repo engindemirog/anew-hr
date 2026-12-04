@@ -68,7 +68,7 @@ Asserted by ArchUnitNET (rules in `tests/AnewHr.ArchitectureTests/ArchitectureRu
 - **A4:** `CandidateEngine` never calls `Recruiting`'s stage-changing commands nor writes `Application.Stage` (BR-01).
 - **A5:** No module changes another module's entities or repositories directly.
 - **A6:** The audit log is written only via `IAuditLog.Append`; no update/delete path exists (BR-08).
-- **A7:** Every tenant-owned entity passes the EF global tenant query filter; `IgnoreQueryFilters` only inside `Tenancy`, with a rationale comment (BR-09). Enforced by `TenantFilterTests` (with a planted self-test); today the only bypass is `Persistence/Tenancy/SignInDirectory` (sign-in and session lookup, before a tenant is known).
+- **A7:** Every tenant-owned entity passes the EF global tenant query filter; `IgnoreQueryFilters` only inside `Tenancy`, with a rationale comment (BR-09). Enforced by `TenantFilterTests` (with a planted self-test); the allowed bypasses, as that test lists them, are three directories in `Persistence/Tenancy`: `SignInDirectory` (sign-in and session lookup, before an organization is known), `SetupLinkDirectory` (setting a password through a one-time setup link, before its user is signed in) and `PublicLanguageDirectory` (the anonymous language list and texts, before anyone is signed in).
 - **A8:** `web/` reaches the backend only via WebAPI (reviewed; no direct DB or service access exists to test).
 - Every command/query declares its roles/operation claims (`ISecuredRequest`) or is explicitly marked anonymous (`IAnonymousRequest`, `Application/Common/Security`; `docs/security.md`). At runtime `SecuredRequestAuthorizationBehavior` enforces the same, with no superuser role.
 
