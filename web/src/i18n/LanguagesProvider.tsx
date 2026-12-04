@@ -26,7 +26,11 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
   const [languages, setLanguages] = useState<LanguageInfo[]>(BUILT_IN_LANGUAGES);
   const [generation, setGeneration] = useState(0);
   const user = state.kind === 'signed-in' ? state.user : null;
-  /** Whose language was applied last: a person once per sign-in; `null` for the browser's stored choice. */
+  /**
+   * Whose language was applied last: a person once per sign-in; `null` for the browser's stored choice.
+   * Set only once the language is shown: a screen change that cancels a run while texts load must not
+   * leave the person's language unapplied (VERIFY round 1, F-1).
+   */
   const applied = useRef<CurrentUser | null | undefined>(undefined);
 
   const loadTexts = useCallback(
@@ -56,13 +60,9 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
 
       let target = i18n.language;
       if (user && applied.current !== user) {
-        applied.current = user;
         target = user.language ?? target;
       } else if (!user && applied.current === undefined) {
-        applied.current = null;
         target = storedChoice() ?? target;
-      } else if (!user) {
-        applied.current = null;
       }
       if (!list.some((language) => language.tag === target)) target = defaultTag;
 
@@ -73,6 +73,7 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       }
       if (cancelled) return;
       await i18n.changeLanguage(target); // also re-renders with texts just loaded
+      applied.current = user;
     })();
     return () => {
       cancelled = true;

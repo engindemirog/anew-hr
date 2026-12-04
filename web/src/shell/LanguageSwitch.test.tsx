@@ -122,6 +122,30 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
     expect(document.documentElement.lang).toBe('de');
   });
 
+  it('keeps a signed-in person\'s own language when the screen changes while its texts load (VERIFY round 1, F-1)', async () => {
+    let release!: () => void;
+    const texts = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      languagesReturn(withDeutsch),
+      http.get(textsUrl('de'), async () => {
+        await texts;
+        return HttpResponse.json({ 'shell.tagline': 'Jede Entscheidung hat Belege.', 'status.healthy': 'Alles läuft' });
+      }),
+      sessionContinues(),
+      meReturns({ ...ada, language: 'de' }),
+      usersReturn([]),
+    );
+    renderApp();
+    await screen.findByRole('link', { name: 'Dashboard' });
+
+    await userEvent.click(screen.getByRole('link', { name: 'Users' })); // while Deutsch's texts are still on their way
+    release();
+
+    const topBar = screen.getByRole('banner');
+    await waitFor(() => expect(within(topBar).getByRole('combobox', { name: 'Language' })).toHaveValue('de'));
+    expect(document.documentElement.lang).toBe('de');
+  });
+
   it('before sign-in uses the stored choice when the organization offers it', async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
     server.use(languagesReturn(withDeutsch), deutschTexts());
