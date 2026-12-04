@@ -9,6 +9,11 @@ const KNOWN_CODES = [
   'validation.password-length',
   'validation.email-taken',
   'validation.passwords-differ',
+  // Spec 0006: languages and translations.
+  'validation.language-tag',
+  'validation.language-rtl',
+  'validation.language-tag-taken',
+  'validation.language-name-too-long',
 ];
 
 export function errorText(t: (key: string) => string, code: string | undefined): string | undefined {

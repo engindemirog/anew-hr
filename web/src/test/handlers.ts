@@ -74,3 +74,29 @@ export const disableAccepts = (accepted = '123456') =>
 
 // Spec 0006: the organization's languages.
 export const languagesReturn = (languages: LanguageInfo[] = BUILT_IN_LANGUAGES) => http.get(LANGUAGES_URL, () => HttpResponse.json({ languages }));
+
+/** An organization's languages as the Languages screen and every switch see them, changeable by the handlers below. */
+export function languageOrganization(total = 3) {
+  type Row = { tag: string; name: string; isDefault: boolean; isBuiltIn: boolean; translated: number | null; canBeRemoved: boolean };
+  let rows: Row[] = [
+    { tag: 'en', name: 'English', isDefault: true, isBuiltIn: true, translated: null, canBeRemoved: false },
+    { tag: 'tr', name: 'Türkçe', isDefault: false, isBuiltIn: true, translated: null, canBeRemoved: true },
+  ];
+  const recompute = () => (rows = rows.map((r) => ({ ...r, canBeRemoved: !r.isDefault && r.tag !== 'en' })));
+  return {
+    rows: () => rows,
+    add: (tag: string, name: string) => {
+      rows = [...rows, { tag, name, isDefault: false, isBuiltIn: false, translated: 0, canBeRemoved: true }];
+      recompute();
+    },
+    makeDefault: (tag: string) => {
+      rows = rows.map((r) => ({ ...r, isDefault: r.tag === tag }));
+      recompute();
+    },
+    remove: (tag: string) => (rows = rows.filter((r) => r.tag !== tag)),
+    handlers: [
+      http.get(LANGUAGES_URL, () => HttpResponse.json({ languages: rows.map(({ tag, name, isDefault, isBuiltIn }) => ({ tag, name, isDefault, isBuiltIn })) })),
+      http.get(`${LANGUAGES_URL}/overview`, () => HttpResponse.json({ total, languages: rows })),
+    ],
+  };
+}

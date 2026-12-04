@@ -35,7 +35,8 @@
     "label": "Ana menü",
     "home": "Pano",
     "users": "Kullanıcılar",
-    "security": "Güvenliğim"
+    "security": "Güvenliğim",
+    "languages": "Diller"
   },
   "session": {
     "signOut": "Çıkış yap",
@@ -99,7 +100,13 @@
     "password-length": "Parola 12 ile 128 karakter arasında olmalıdır.",
     "invalid": "Bu değer geçerli değil.",
     "email-taken": "Bu e-posta adresi zaten kullanılıyor.",
-    "passwords-differ": "İki parola birbirinden farklı."
+    "passwords-differ": "İki parola birbirinden farklı.",
+    "language-tag": "de veya pt-BR gibi bir dil etiketi girin.",
+    "language-rtl": "Sağdan sola yazılan diller henüz desteklenmiyor.",
+    "language-tag-taken": "Bu dil zaten sunuluyor.",
+    "language-name-too-long": "Bu çok uzun: en fazla 50 karakter.",
+    "translation-too-long": "Bu çok uzun: en fazla 1000 karakter.",
+    "placeholders": "İngilizce metindeki yer tutucuları aynen koruyun: çift süslü parantez içindeki adlar."
   },
   "secondFactor": {
     "codeLabel": "Doğrulama uygulamanızdaki kod",
@@ -237,5 +244,67 @@
     "invalid": "Bu bağlantı artık geçerli değil. Yöneticinizden yeni bir bağlantı isteyin.",
     "serverError": "Parola belirlenemedi. Lütfen yeniden deneyin.",
     "signedIn": "{{name}} olarak oturum açtınız. Bu bağlantıyı kullanmak için çıkış yapın."
+  },
+  "languages": {
+    "heading": "Diller",
+    "loading": "Diller yükleniyor…",
+    "error": "Diller yüklenemedi.",
+    "retry": "Tekrar dene",
+    "noPermission": "Dilleri yönetme yetkiniz yok.",
+    "caption": "{{organization}} dilleri",
+    "name": "Dil",
+    "tag": "Etiket",
+    "translated": "Çevrilen",
+    "actions": "İşlemler",
+    "default": "Varsayılan",
+    "builtIn": "Yerleşik",
+    "progress": "{{total}} metnin {{translated}} tanesi",
+    "add": "Dil ekle",
+    "translate": "Çevir",
+    "translateLabel": "{{name}} dilini çevir",
+    "makeDefault": "Varsayılan yap",
+    "makeDefaultLabel": "{{name}} dilini varsayılan yap",
+    "remove": "Kaldır",
+    "removeLabel": "{{name}} dilini kaldır",
+    "madeDefault": "{{name}} artık varsayılan dil.",
+    "added": "{{name}} eklendi.",
+    "removed": "{{name}} kaldırıldı.",
+    "actionError": "Değişiklik kaydedilemedi. Lütfen tekrar deneyin."
+  },
+  "addLanguage": {
+    "heading": "Dil ekle",
+    "tag": "Dil etiketi",
+    "tagHint": "Örneğin de, fr veya pt-BR.",
+    "name": "Dilin kendi dilindeki adı",
+    "nameHint": "Örneğin Deutsch.",
+    "save": "Dil ekle",
+    "saving": "Ekleniyor…",
+    "serverError": "Dil eklenemedi. Lütfen tekrar deneyin."
+  },
+  "removeLanguage": {
+    "heading": "{{name}} kaldırılsın mı?",
+    "body": "{{name}} tüm dil seçicilerden çıkar. Bu dili seçmiş kişiler bir sonraki ekrandan itibaren {{default}} görür. Çevirileri saklanır ve {{tag}} yeniden eklenirse geri gelir.",
+    "confirm": "Kaldır",
+    "removing": "Kaldırılıyor…",
+    "serverError": "Dil kaldırılamadı. Lütfen tekrar deneyin."
+  },
+  "translate": {
+    "heading": "{{name}} çevirisi",
+    "back": "Dillere dön",
+    "loading": "Metinler yükleniyor…",
+    "error": "Metinler yüklenemedi.",
+    "retry": "Tekrar dene",
+    "notFound": "Bu dil sunulmuyor.",
+    "progress": "{{total}} metnin {{translated}} tanesi çevrildi",
+    "search": "Metinlerde ara",
+    "untranslatedOnly": "Yalnızca çevrilmemişler",
+    "nothingMatches": "Aramaya veya filtreye uyan metin yok.",
+    "listLabel": "{{name}} metinleri",
+    "save": "Kaydet",
+    "saving": "Kaydediliyor…",
+    "savedMark": "Kaydedildi",
+    "saved": "Çeviri kaydedildi: {{text}}",
+    "cleared": "Çeviri temizlendi: {{text}}",
+    "serverError": "Bu çeviri kaydedilemedi. Lütfen tekrar deneyin."
   }
 }
