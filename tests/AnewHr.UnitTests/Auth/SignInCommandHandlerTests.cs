@@ -178,4 +178,39 @@ public sealed class SignInCommandHandlerTests
 
         _store.Throttles.ShouldHaveSingleItem().ConsecutiveFailures.ShouldBe(4);
     }
+
+    [Fact]
+    public async Task Invited_user_gets_the_wrong_password_answer_and_the_same_work()
+    {
+        // Spec 0005, AC-5: no password yet, so sign-in is refused exactly like an unknown e-mail.
+        _store.Users.Add(User.Invite(Guid.NewGuid(), _user.TenantId, "Ines Invited", "ines@acme.test", Role.Employee, _time.GetUtcNow()));
+
+        (await FailureCode("ines@acme.test", Password)).ShouldBe(AuthenticationFailedException.InvalidCredentials);
+
+        _hasher.NothingVerifications.ShouldBe(1);
+        _store.Throttles.ShouldHaveSingleItem().ConsecutiveFailures.ShouldBe(1);
+        _store.Sessions.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Deactivated_user_with_the_correct_password_gets_the_wrong_password_answer_and_counts_toward_the_lock()
+    {
+        // Spec 0005, AC-5.
+        _user.Deactivate();
+
+        await FailTimes("ada@acme.test", 5);
+
+        (await FailureCode("ada@acme.test", Password)).ShouldBe(AuthenticationFailedException.Locked);
+        _hasher.NothingVerifications.ShouldBe(5);
+        _store.Sessions.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Deactivated_user_with_the_correct_password_is_refused()
+    {
+        _user.Deactivate();
+
+        (await FailureCode("ada@acme.test", Password)).ShouldBe(AuthenticationFailedException.InvalidCredentials);
+        _store.Sessions.ShouldBeEmpty();
+    }
 }

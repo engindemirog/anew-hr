@@ -51,7 +51,7 @@ export function SignInPage({ notice }: { notice: SignInNotice }) {
       <h2 id="sign-in-heading">{t('signIn.heading')}</h2>
       {notice && !failure && (
         <p role="status" className="form-message form-message-info">
-          {notice === 'setup-done' ? t('signIn.setupDone') : t('signIn.sessionEnded')}
+          {notice === 'setup-done' ? t('signIn.setupDone') : notice === 'account-ready' ? t('signIn.accountReady') : t('signIn.sessionEnded')}
         </p>
       )}
       {failure && (

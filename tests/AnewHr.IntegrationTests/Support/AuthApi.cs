@@ -6,7 +6,7 @@ using AnewHr.WebAPI.Security;
 
 namespace AnewHr.IntegrationTests.Support;
 
-public sealed record ApiResult(HttpStatusCode Status, string Body, string? SessionCookie)
+public sealed record ApiResult(HttpStatusCode Status, string Body, string? SessionCookie, string? CacheControl = null)
 {
     public JsonElement Json => JsonDocument.Parse(Body).RootElement;
 
@@ -37,6 +37,26 @@ public sealed class AuthApi(HttpClient client)
     public Task<ApiResult> MeAsync(string? accessToken) => SendAsync(HttpMethod.Get, "/api/v1/auth/me", accessToken: accessToken);
 
     public Task<ApiResult> UsersAsync(string? accessToken) => SendAsync(HttpMethod.Get, "/api/v1/users", accessToken: accessToken);
+
+    public Task<ApiResult> UserAsync(string accessToken, Guid userId) => SendAsync(HttpMethod.Get, $"/api/v1/users/{userId}", accessToken: accessToken);
+
+    public Task<ApiResult> AddUserAsync(string accessToken, string fullName, string email, string role = "Employee") =>
+        SendAsync(HttpMethod.Post, "/api/v1/users", new { fullName, email, role }, accessToken);
+
+    public Task<ApiResult> IssueSetupLinkAsync(string accessToken, Guid userId) =>
+        SendAsync(HttpMethod.Post, $"/api/v1/users/{userId}/setup-link", accessToken: accessToken);
+
+    public Task<ApiResult> ChangeRoleAsync(string accessToken, Guid userId, string role) =>
+        SendAsync(HttpMethod.Put, $"/api/v1/users/{userId}/role", new { role }, accessToken);
+
+    public Task<ApiResult> DeactivateAsync(string accessToken, Guid userId) =>
+        SendAsync(HttpMethod.Post, $"/api/v1/users/{userId}/deactivate", accessToken: accessToken);
+
+    public Task<ApiResult> ReactivateAsync(string accessToken, Guid userId) =>
+        SendAsync(HttpMethod.Post, $"/api/v1/users/{userId}/reactivate", accessToken: accessToken);
+
+    public Task<ApiResult> SetPasswordAsync(string token, string password = StrongPassword, string? repeatPassword = null) =>
+        SendAsync(HttpMethod.Post, "/api/v1/setup-links/password", new { token, password, repeatPassword = repeatPassword ?? password });
 
     public Task<ApiResult> VerifyCodeAsync(string accessToken, string? code = null, string? recoveryCode = null) =>
         SendAsync(HttpMethod.Post, "/api/v1/auth/second-factor", new { code, recoveryCode }, accessToken);
@@ -117,7 +137,7 @@ public sealed class AuthApi(HttpClient client)
 
         using HttpResponseMessage response = await client.SendAsync(request, Ct);
         string text = await response.Content.ReadAsStringAsync(Ct);
-        return new ApiResult(response.StatusCode, text, ReadSessionCookie(response));
+        return new ApiResult(response.StatusCode, text, ReadSessionCookie(response), response.Headers.CacheControl?.ToString());
     }
 
     private static string? ReadSessionCookie(HttpResponseMessage response)

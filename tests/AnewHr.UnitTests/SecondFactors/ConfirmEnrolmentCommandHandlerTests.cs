@@ -84,6 +84,19 @@ public sealed class ConfirmEnrolmentCommandHandlerTests
     }
 
     [Fact]
+    public async Task A_user_deactivated_while_enrolling_is_refused_and_the_session_ends()
+    {
+        // Spec 0005, review round 1, H-1: a race with the deactivation can leave this pending session alive.
+        FakeCurrentUser user = _bed.StartSession(SessionStage.PendingEnrolment);
+        StartEnrolmentResponse started = await Start(user);
+        _bed.User.Deactivate();
+
+        (await Should.ThrowAsync<AuthenticationFailedException>(() => Confirm(user, CodeFor(started)))).Code.ShouldBe(AuthenticationFailedException.SessionEnded);
+        _bed.SessionOf(user).EndedAt.ShouldNotBeNull();
+        _bed.Store.SecondFactors.ShouldAllBe(f => !f.IsEnabled);
+    }
+
+    [Fact]
     public async Task Completing_an_enrolment_sign_in_ends_the_failure_series()
     {
         // The sign-in is complete only now; the password step left the series running (Amendment A-4).

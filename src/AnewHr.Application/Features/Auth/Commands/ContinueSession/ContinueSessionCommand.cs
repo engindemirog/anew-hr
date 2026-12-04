@@ -48,6 +48,13 @@ public sealed class ContinueSessionCommandHandler(
 
         User user = await directory.FindUserAsync(session.UserId, cancellationToken)
             ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        if (!user.CanSignIn)
+        {
+            // Deactivated after this session began (a race with the deactivation's ending of sessions):
+            // the session ends here rather than living on (spec 0005, review round 1, H-1).
+            await directory.EndSessionAsync(session.Id, now, cancellationToken);
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        }
 
         SessionToken next = sessionTokens.Create();
         if (!await directory.RotateSessionAsync(session.Id, presentedHash, next.Hash, now, cancellationToken))

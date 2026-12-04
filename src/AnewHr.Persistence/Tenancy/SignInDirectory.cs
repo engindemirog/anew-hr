@@ -20,6 +20,22 @@ internal sealed class SignInDirectory(AnewHrDbContext context) : ISignInDirector
         // Rationale (A7): the session's own user, found through a session that was itself found by its token.
         context.Users.IgnoreQueryFilters().SingleOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
+    public Task<User?> ReadUserForSessionAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("The user is read for a session only inside a transaction.");
+        }
+
+        // Rationale (A7): the user the e-mail and password just identified. Not tracked: the values
+        // must be the stored ones, not those read before the password check.
+        return context.Users
+            .FromSqlInterpolated($"SELECT * FROM users WHERE id = {userId} FOR SHARE")
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public Task<bool> HasEnabledSecondFactorAsync(Guid userId, CancellationToken cancellationToken) =>
         // Rationale (A7): the user the e-mail and password just identified; the tenant is not known yet.
         context.SecondFactors.IgnoreQueryFilters().AnyAsync(f => f.UserId == userId && f.EnabledAt != null, cancellationToken);

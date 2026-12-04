@@ -46,6 +46,8 @@ Code, database and API use the **English** term. Turkish is the UI translation (
 | Tenant | An organization using the system; the isolation boundary (BR-09). | TR: Kiracı |
 | Unit | An organizational unit inside a tenant. | TR: Birim |
 | User / Role | A login; roles: `HrSpecialist`, `HrManager`, `HiringManager`, `Employee`, `Admin`. | A Candidate is not a User. |
+| User status | `Invited` (added by an Administrator, no password yet) → `Active` (set their password through a setup link) ↔ `Deactivated` (cannot sign in; reactivation restores `Active`, or `Invited` if no password was ever set). Spec 0005. | TR: Davet edildi · Etkin · Devre dışı |
+| Setup link | A one-time link (72 hours, single use) with which an invited person sets their own password. | TR: Kurulum bağlantısı. Not a password reset (backlog B-25). |
 | Position | An open job, business id `POZ-YYYY-NNN`, with title, unit, status, posting text. | TR: Pozisyon |
 | Posting-to-criteria converter | Engine step that turns posting text into verifiable Criteria. | TR: İlan→kriter dönüştürücü |
 | Criterion | A verifiable requirement of a Position; type `Required` or `Preferred`, with a verifiability note. | TR: Kriter (zorunlu/tercih) |
@@ -94,6 +96,7 @@ Code, database and API use the **English** term. Turkish is the UI translation (
 - Every Label shown has its evidence (BR-02); `Uncertain` is asked, never guessed (BR-03, BR-05).
 - Engine output and human overrides never overwrite each other (BR-10).
 - The audit log only grows (BR-08). Tenants never see each other (BR-09).
+- An organization always keeps at least one active Administrator; Administrators neither change their own role nor deactivate themselves (spec 0005).
 - No national ID, health data or raw photos are stored (data minimization, `docs/conventions.md`).
 
 ## Sensitive areas

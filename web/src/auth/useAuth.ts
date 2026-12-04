@@ -10,8 +10,11 @@ export interface CurrentUser {
   organizationName: string;
 }
 
-/** Why the Sign in screen shows a message: the organization was just set up, or the session ended. */
-export type SignInNotice = 'setup-done' | 'session-ended' | undefined;
+/**
+ * Why the Sign in screen shows a message: the organization was just set up, the session ended, or an
+ * invited person just set their password (spec 0005).
+ */
+export type SignInNotice = 'setup-done' | 'session-ended' | 'account-ready' | undefined;
 
 /** A code step answer: a one-time code from the app, or one recovery code (spec 0004). */
 export type SecondFactorAnswer = { code: string } | { recoveryCode: string };
@@ -49,6 +52,8 @@ export interface Auth {
   recoveryCodesSaved(): Promise<void>;
   signOut(): Promise<void>;
   setupCompleted(): void;
+  /** An invited person set their password through their setup link: on to Sign in (spec 0005). */
+  accountReady(): void;
   retry(): void;
 }
 

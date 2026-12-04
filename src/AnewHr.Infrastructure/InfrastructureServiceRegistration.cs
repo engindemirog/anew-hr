@@ -15,6 +15,7 @@ public static class InfrastructureServiceRegistration
     {
         services.AddSingleton(AuthSettings.From(configuration));
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
+        services.AddSingleton<ISetupLinkTokenFactory, SetupLinkTokenFactory>();
         services.AddSingleton<ISessionTokenFactory, SessionTokenFactory>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<ITotp, Rfc6238Totp>();

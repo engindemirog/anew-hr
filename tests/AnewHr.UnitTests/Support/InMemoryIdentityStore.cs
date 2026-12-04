@@ -1,6 +1,7 @@
 using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Security;
+using AnewHr.Domain.Audit;
 using AnewHr.Domain.Identity;
 using AnewHr.Domain.Tenancy;
 
@@ -9,7 +10,7 @@ namespace AnewHr.UnitTests.Support;
 /// <summary>An in-memory stand-in for the persistence ports; changes become visible on save, as with EF.</summary>
 public sealed class InMemoryIdentityStore :
     ITenantRepository, IUserRepository, ISessionRepository, ISignInThrottleRepository, ISignInDirectory, IUnitOfWork,
-    ISecondFactorRepository
+    ISecondFactorRepository, ISetupLinkRepository, ISetupLinkDirectory, IUserChangeLog, IAdministratorGuard
 {
     private readonly List<object> _pending = [];
 
@@ -25,7 +26,51 @@ public sealed class InMemoryIdentityStore :
 
     public List<RecoveryCode> RecoveryCodes { get; } = [];
 
+    public List<SetupLink> SetupLinks { get; } = [];
+
+    public List<UserChangeRecord> ChangeRecords { get; } = [];
+
+    /// <summary>The organizations whose lock was taken, in order (spec 0005, AC-8).</summary>
+    public List<Guid> OrganizationLocks { get; } = [];
+
     public int Saves { get; private set; }
+
+    public void Add(SetupLink link) => _pending.Add(link);
+
+    public Task ReplaceUnusedAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        SetupLinks.FindAll(l => l.UserId == userId && l.UsedAt is null && l.ReplacedAt is null).ForEach(l => l.Replace(now));
+        return Task.CompletedTask;
+    }
+
+    public Task<SetupLink?> TryUseAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        SetupLink? link = SetupLinks.Find(l => l.TokenHash == tokenHash);
+        bool invited = link is not null && Users.Exists(u => u.Id == link.UserId && u.Status == UserStatus.Invited);
+        return Task.FromResult(invited && link!.TryUse(now) ? link : null);
+    }
+
+    public void Append(UserChangeRecord record) => _pending.Add(record);
+
+    public Task LockOrganizationAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        OrganizationLocks.Add(tenantId);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The users whose row was locked for update, in order (review round 1, H-1).</summary>
+    public List<Guid> UserLocks { get; } = [];
+
+    public Task LockUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        UserLocks.Add(userId);
+        return Task.CompletedTask;
+    }
+
+    public Task<User?> ReadUserForSessionAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Users.Find(u => u.Id == userId));
+
+    public Task<bool> HasAnotherActiveAdministratorAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(Users.Exists(u => u.Id != userId && u.IsActiveAdministrator));
 
     public Task<bool> AnyAsync(CancellationToken cancellationToken) => Task.FromResult(Tenants.Count > 0);
 
@@ -42,6 +87,13 @@ public sealed class InMemoryIdentityStore :
     public void Add(Session session) => _pending.Add(session);
 
     Task<Session?> ISessionRepository.FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Sessions.Find(s => s.Id == id));
+
+    public Task<int> EndAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        List<Session> live = Sessions.FindAll(s => s.UserId == userId && s.EndedAt is null);
+        live.ForEach(s => s.End(now));
+        return Task.FromResult(live.Count);
+    }
 
     public Task<int> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -137,6 +189,8 @@ public sealed class InMemoryIdentityStore :
         return Task.FromResult(session is not null);
     }
 
+    public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken) => work(cancellationToken);
+
     /// <summary>Set to make the next save collide, as a concurrent setup would.</summary>
     public bool CollideOnNextSave { get; set; }
 
@@ -158,6 +212,8 @@ public sealed class InMemoryIdentityStore :
                 case Session s: Sessions.Add(s); break;
                 case SecondFactor f: SecondFactors.Add(f); break;
                 case RecoveryCode c: RecoveryCodes.Add(c); break;
+                case SetupLink l: SetupLinks.Add(l); break;
+                case UserChangeRecord r: ChangeRecords.Add(r); break;
             }
         }
 
