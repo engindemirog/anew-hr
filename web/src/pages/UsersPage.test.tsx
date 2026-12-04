@@ -13,7 +13,7 @@ const acmeUsers = [
 ];
 
 describe('Users screen (spec 0002, AC-8, AC-10)', () => {
-  // Spec 0005 adds the status column (plan 0005, A-5); name, e-mail and role are checked as before.
+  // Spec 0005 adds the status column (plan 0005, A-6); name, e-mail and role are checked as before.
   it('lists the organization users with name, e-mail, role and status', async () => {
     server.use(sessionContinues(), meReturns(ada), usersReturn(acmeUsers));
     renderApp(undefined, { route: '/users' });

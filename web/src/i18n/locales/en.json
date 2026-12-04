@@ -222,7 +222,7 @@
       },
       "reactivate": {
         "title": "Reactivate user",
-        "body": "Reactivate {{name}}? They can sign in again with their existing password, or set one if they never did.",
+        "body": "Reactivate {{name}}? They can sign in again with their existing password. If they never set one, an Administrator must issue a new setup link.",
         "confirm": "Reactivate"
       }
     }

@@ -222,7 +222,7 @@
       },
       "reactivate": {
         "title": "Kullanıcıyı yeniden etkinleştir",
-        "body": "{{name}} yeniden etkinleştirilsin mi? Mevcut parolasıyla yeniden oturum açabilir; hiç belirlemediyse bir parola belirler.",
+        "body": "{{name}} yeniden etkinleştirilsin mi? Mevcut parolasıyla yeniden oturum açabilir. Hiç parola belirlemediyse bir Yöneticinin yeni bir kurulum bağlantısı vermesi gerekir.",
         "confirm": "Yeniden etkinleştir"
       }
     }
