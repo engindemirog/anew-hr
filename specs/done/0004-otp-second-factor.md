@@ -1,6 +1,6 @@
 # Spec 0004 — One-time-code second factor
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0004-plan.md`
 - Self-critique: done
@@ -88,28 +88,28 @@ Clarify decisions — agent (delegated, ADR-0001), 2026-12-04:
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An Administrator or HR Manager without the second factor who signs in with the correct password reaches only Enrol. Every other operation is refused until enrolment completes.
-- [ ] AC-2 — Enrolment completes only with a current code from the shown key. It then shows exactly 10 distinct recovery codes once; a second look never shows them again.
-- [ ] AC-3 — A person with the second factor switched on is signed in only after a correct code. Before that, any operation other than the code step and sign-out is refused.
-- [ ] AC-4 — Codes are accepted at the current time step and one step either side, and refused two steps away. An accepted code is refused if used again.
-- [ ] AC-5 — A recovery code signs the person in once and is then refused. The remaining count drops by one.
-- [ ] AC-6 — 5 consecutive wrong codes, or wrong passwords and codes mixed, lock the login for 15 minutes with spec 0002's locked message.
-- [ ] AC-7 — A role other than Administrator or HR Manager can switch the second factor on through enrolment and off with a current code. After switching off, sign-in needs only the password.
-- [ ] AC-8 — No response after enrolment, no log entry and no stored value contains the authenticator secret or a recovery code in readable form.
-- [ ] AC-9 — Code, Enrol, Recovery codes and My security show every state listed in User experience, in English and Turkish. Fields are labelled, messages are announced, and every action works from the keyboard.
+- [x] AC-1 — An Administrator or HR Manager without the second factor who signs in with the correct password reaches only Enrol. Every other operation is refused until enrolment completes.
+- [x] AC-2 — Enrolment completes only with a current code from the shown key. It then shows exactly 10 distinct recovery codes once; a second look never shows them again.
+- [x] AC-3 — A person with the second factor switched on is signed in only after a correct code. Before that, any operation other than the code step and sign-out is refused.
+- [x] AC-4 — Codes are accepted at the current time step and one step either side, and refused two steps away. An accepted code is refused if used again.
+- [x] AC-5 — A recovery code signs the person in once and is then refused. The remaining count drops by one.
+- [x] AC-6 — 5 consecutive wrong codes, or wrong passwords and codes mixed, lock the login for 15 minutes with spec 0002's locked message.
+- [x] AC-7 — A role other than Administrator or HR Manager can switch the second factor on through enrolment and off with a current code. After switching off, sign-in needs only the password.
+- [x] AC-8 — No response after enrolment, no log entry and no stored value contains the authenticator secret or a recovery code in readable form.
+- [x] AC-9 — Code, Enrol, Recovery codes and My security show every state listed in User experience, in English and Turkish. Fields are labelled, messages are announced, and every action works from the keyboard.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 4 (each re-reviewed: rounds 2–5) |
+| Review findings: real / noise / deferred | 10 / 9 / 7 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |

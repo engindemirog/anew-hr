@@ -58,3 +58,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: `.app-main.auth-main { padding: 0 }` or repeat the rule in the media block; Known-traps line on same-specificity media overrides — Deferred by: agent (delegated, ADR-0001), 2026-12-04, trivial change on main after 0004 ships
 - **B-27** — `.recovery-code-list` uses `list-style: none`, which drops the list role in WebKit/VoiceOver — Source: spec 0004, review round 5 (I-1) — Severity: Info
   — Recommendation: `role="list"` on the `<ol>` — Deferred by: agent (delegated, ADR-0001), 2026-12-04, label and codes are still read
+- **B-28** — A disabled primary button looks identical to an enabled one: `.button-primary:disabled` only sets the busy cursor — Source: spec 0004, VERIFY round 2 (F-2; defect from spec 0003) — Severity: Low
+  — Recommendation: a distinct disabled style (muted fill, default cursor) that keeps the `aria-busy` spinner variant — Deferred by: agent (delegated, ADR-0001), 2026-12-04, trivial change on main with B-26
