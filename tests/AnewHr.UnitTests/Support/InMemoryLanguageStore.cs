@@ -46,7 +46,7 @@ public sealed class InMemoryLanguageStore : ILanguageRepository, ITranslationRep
 
     public Task<Language?> FindDefaultAsync(CancellationToken cancellationToken) => Task.FromResult(Languages.Find(l => l.IsDefault && l.IsActive));
 
-    public Task<bool> HoldActiveAsync(string tag, CancellationToken cancellationToken)
+    public Task<bool> HoldActiveAsync(Guid tenantId, string tag, CancellationToken cancellationToken)
     {
         if (!InTransaction)
         {

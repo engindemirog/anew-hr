@@ -22,6 +22,7 @@ public sealed class SetMyLanguageCommandHandler(ICurrentUser currentUser, IUserR
     public Task<SetMyLanguageResponse> Handle(SetMyLanguageCommand request, CancellationToken cancellationToken)
     {
         Guid userId = currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
+        Guid tenantId = currentUser.TenantId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
         if (!LanguageTag.TryNormalize(request.Tag, out string tag))
         {
             throw new ConflictException(ConflictException.LanguageNotFound);
@@ -31,7 +32,7 @@ public sealed class SetMyLanguageCommandHandler(ICurrentUser currentUser, IUserR
         {
             // The language row, then the user (plan A-1): a removal in progress is waited for and then seen;
             // a removal that starts now waits for this choice and moves it with the others (AC-8).
-            if (!await languages.HoldActiveAsync(tag, ct))
+            if (!await languages.HoldActiveAsync(tenantId, tag, ct))
             {
                 throw new ConflictException(ConflictException.LanguageNotFound);
             }

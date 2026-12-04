@@ -107,13 +107,13 @@ public sealed class LanguageRepositoryTests(PostgresFixture postgres) : IClassFi
         await bed.StoreAsync(Language.Add(Guid.CreateVersion7(), bed.Administrator.TenantId, "de", "Deutsch", DateTimeOffset.UtcNow));
         using IServiceScope removal = bed.Services.CreateScope();
         using IServiceScope choice = bed.Services.CreateScope();
-        await Should.ThrowAsync<InvalidOperationException>(() => choice.ServiceProvider.GetRequiredService<ILanguageRepository>().HoldActiveAsync("de", Ct));
+        await Should.ThrowAsync<InvalidOperationException>(() => choice.ServiceProvider.GetRequiredService<ILanguageRepository>().HoldActiveAsync(bed.Administrator.TenantId, "de", Ct));
 
         AnewHrDbContext removalContext = removal.ServiceProvider.GetRequiredService<AnewHrDbContext>();
         await using IDbContextTransaction removing = await removalContext.Database.BeginTransactionAsync(Ct);
         await removalContext.Database.ExecuteSqlRawAsync("UPDATE languages SET removed_at = now() WHERE tag = 'de'", Ct);
         await using IDbContextTransaction choosing = await choice.ServiceProvider.GetRequiredService<AnewHrDbContext>().Database.BeginTransactionAsync(Ct);
-        Task<bool> held = choice.ServiceProvider.GetRequiredService<ILanguageRepository>().HoldActiveAsync("de", Ct);
+        Task<bool> held = choice.ServiceProvider.GetRequiredService<ILanguageRepository>().HoldActiveAsync(bed.Administrator.TenantId, "de", Ct);
         await Task.WhenAny(held, Task.Delay(TimeSpan.FromMilliseconds(500), Ct));
         held.IsCompleted.ShouldBeFalse("the choice must wait for the removal in progress");
 
@@ -130,7 +130,7 @@ public sealed class LanguageRepositoryTests(PostgresFixture postgres) : IClassFi
         using IServiceScope removal = bed.Services.CreateScope();
 
         await using IDbContextTransaction choosing = await choice.ServiceProvider.GetRequiredService<AnewHrDbContext>().Database.BeginTransactionAsync(Ct);
-        (await choice.ServiceProvider.GetRequiredService<ILanguageRepository>().HoldActiveAsync("de", Ct)).ShouldBeTrue();
+        (await choice.ServiceProvider.GetRequiredService<ILanguageRepository>().HoldActiveAsync(bed.Administrator.TenantId, "de", Ct)).ShouldBeTrue();
         AnewHrDbContext removalContext = removal.ServiceProvider.GetRequiredService<AnewHrDbContext>();
         await using IDbContextTransaction removing = await removalContext.Database.BeginTransactionAsync(Ct);
         Task<int> removed = removalContext.Database.ExecuteSqlRawAsync("UPDATE languages SET removed_at = now() WHERE tag = 'de'", Ct);
@@ -139,6 +139,30 @@ public sealed class LanguageRepositoryTests(PostgresFixture postgres) : IClassFi
 
         await choosing.CommitAsync(Ct);
         (await removed.WaitAsync(TimeSpan.FromSeconds(10), Ct)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Holding_a_language_does_not_make_another_organizations_removal_wait()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        await bed.StoreAsync(Language.Add(Guid.CreateVersion7(), bed.Administrator.TenantId, "de", "Deutsch", DateTimeOffset.UtcNow));
+        Tenant globex = await TestTenants.AddTenantAsync(bed.Factory, "Globex");
+        await TestTenants.QueryAsync(bed.Factory, c =>
+        {
+            c.Languages.Add(Language.Add(Guid.CreateVersion7(), globex.Id, "de", "Deutsch", DateTimeOffset.UtcNow));
+            return c.SaveChangesAsync(Ct);
+        });
+        using IServiceScope choice = bed.Services.CreateScope();
+
+        await using IDbContextTransaction choosing = await choice.ServiceProvider.GetRequiredService<AnewHrDbContext>().Database.BeginTransactionAsync(Ct);
+        (await choice.ServiceProvider.GetRequiredService<ILanguageRepository>().HoldActiveAsync(bed.Administrator.TenantId, "de", Ct)).ShouldBeTrue();
+        Task<int> removed = TestTenants.QueryAsync(bed.Factory, c => c.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE languages SET removed_at = now() WHERE tenant_id = {globex.Id} AND tag = 'de'", Ct));
+        await Task.WhenAny(removed, Task.Delay(TimeSpan.FromSeconds(5), Ct));
+
+        removed.IsCompleted.ShouldBeTrue("Acme's choice of de must not hold Globex's de");
+        (await removed).ShouldBe(1);
+        await choosing.CommitAsync(Ct);
     }
 
     [Fact]

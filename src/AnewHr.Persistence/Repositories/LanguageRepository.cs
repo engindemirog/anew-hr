@@ -25,14 +25,16 @@ internal sealed class LanguageRepository(AnewHrDbContext context) : ILanguageRep
     public Task<Language?> FindDefaultAsync(CancellationToken cancellationToken) =>
         context.Languages.SingleOrDefaultAsync(l => l.IsDefault && l.RemovedAt == null, cancellationToken);
 
-    public async Task<bool> HoldActiveAsync(string tag, CancellationToken cancellationToken)
+    public async Task<bool> HoldActiveAsync(Guid tenantId, string tag, CancellationToken cancellationToken)
     {
         RequireTransaction();
 
-        // The tenant filter applies on top of the raw statement (A7). FOR SHARE waits for a removal in
-        // progress; READ COMMITTED then re-checks removed_at on the row it committed.
+        // The tenant is written into the locking statement itself (review round 1, L-1): the tenant filter
+        // wraps the raw statement from outside, and FOR SHARE in a sub-select may lock every row the inner
+        // statement reads, so without it one organization's choice could hold another's removal. FOR SHARE
+        // waits for a removal in progress; READ COMMITTED then re-checks removed_at on the row it committed.
         List<Language> held = await context.Languages
-            .FromSqlInterpolated($"SELECT * FROM languages WHERE tag = {tag} AND removed_at IS NULL FOR SHARE")
+            .FromSqlInterpolated($"SELECT * FROM languages WHERE tenant_id = {tenantId} AND tag = {tag} AND removed_at IS NULL FOR SHARE")
             .AsNoTracking()
             .ToListAsync(cancellationToken);
         return held.Count == 1;

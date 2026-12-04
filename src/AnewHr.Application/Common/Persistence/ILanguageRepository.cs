@@ -23,9 +23,9 @@ public interface ILanguageRepository
     /// <summary>
     /// Whether the language is offered, holding its row <c>FOR SHARE</c> until the transaction ends: a
     /// removal waits for the person's choice, or the choice waits for the removal and then sees it gone
-    /// (plan 0006, A-1).
+    /// (plan 0006, A-1). Only this organization's row is held (review round 1, L-1).
     /// </summary>
-    Task<bool> HoldActiveAsync(string tag, CancellationToken cancellationToken);
+    Task<bool> HoldActiveAsync(Guid tenantId, string tag, CancellationToken cancellationToken);
 
     void Add(Language language);
 
