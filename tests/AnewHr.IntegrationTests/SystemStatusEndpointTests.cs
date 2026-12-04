@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
+using AnewHr.Application.Features.SystemStatus.Queries.GetSystemStatus;
 using Shouldly;
 
 namespace AnewHr.IntegrationTests;
@@ -57,13 +59,18 @@ public sealed class SystemStatusEndpointTests(PostgresFixture postgres) : IClass
     [Fact]
     public async Task Degraded_within_five_seconds_when_database_does_not_answer()
     {
-        // A non-routable address: the TCP connect hangs instead of being refused.
-        const string blackHole = "Host=10.255.255.1;Port=5432;Database=anewhr;Username=u;Password=p;Timeout=30";
+        // A local listener that accepts the TCP connection (the OS completes the handshake from the
+        // backlog) but never answers the PostgreSQL startup message: the probe must hit its limit.
+        using var silentServer = new TcpListener(IPAddress.Loopback, 0);
+        silentServer.Start();
+        int port = ((IPEndPoint)silentServer.LocalEndpoint).Port;
+        string silent = $"Host=127.0.0.1;Port={port};Database=anewhr;Username=u;Password=p;Timeout=30";
 
-        (HttpStatusCode code, string body, TimeSpan elapsed) = await GetStatusAsync(blackHole);
+        (HttpStatusCode code, string body, TimeSpan elapsed) = await GetStatusAsync(silent);
 
         code.ShouldBe(HttpStatusCode.OK);
         Parse(body).GetProperty("database").GetString().ShouldBe("Unreachable");
+        elapsed.ShouldBeGreaterThanOrEqualTo(GetSystemStatusQueryHandler.DatabaseProbeLimit, "the timeout path was taken, not a refusal");
         elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
     }
 }
