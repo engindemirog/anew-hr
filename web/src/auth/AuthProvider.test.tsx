@@ -53,4 +53,17 @@ describe('session (spec 0002, AC-6)', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     server.use(usersReturn([]));
   });
+
+  it('returns to Sign in when a call finds the session ended on the server', async () => {
+    // Review round 1, M-3: an access token is refused once its session has ended.
+    server.use(
+      http.post(SESSION_URL, () => HttpResponse.json({ accessToken: 'access-1' }), { once: true }),
+      meReturns(ada),
+      http.get(USERS_URL, () => problem(401, 'auth.session-ended')),
+    );
+    renderApp(undefined, { route: '/users' });
+
+    expect(await screen.findByText('Your session has ended. Please sign in again.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  });
 });

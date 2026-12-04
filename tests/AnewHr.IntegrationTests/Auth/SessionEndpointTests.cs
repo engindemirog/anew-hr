@@ -94,4 +94,20 @@ public sealed class SessionEndpointTests(PostgresFixture postgres) : IClassFixtu
         answers.Count(a => a.Status == HttpStatusCode.OK).ShouldBe(1);
         answers.Where(a => a.Status != HttpStatusCode.OK).ShouldAllBe(a => a.Status == HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task Access_token_is_refused_after_sign_out()
+    {
+        // Review round 1, M-3 (AC-7): signing out ends the session for its access token too.
+        (AnewHrApiFactory factory, AuthApi api, ApiResult signedIn) = await SignedInAsync();
+        await using AnewHrApiFactory _ = factory;
+
+        (await api.SignOutAsync(signedIn.AccessToken)).Status.ShouldBe(HttpStatusCode.NoContent);
+
+        foreach (ApiResult refused in new[] { await api.MeAsync(signedIn.AccessToken), await api.UsersAsync(signedIn.AccessToken) })
+        {
+            refused.Status.ShouldBe(HttpStatusCode.Unauthorized);
+            refused.Code.ShouldBe("auth.session-ended");
+        }
+    }
 }

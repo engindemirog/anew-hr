@@ -20,11 +20,29 @@ public sealed class SecuredRequestAuthorizationBehaviorTests
 
     public sealed record UndeclaredRequest : IRequest<string>;
 
-    private static async Task<(bool Reached, Exception? Error)> SendAsync<TRequest>(TRequest request, ICurrentUser user)
+    private static readonly TimeProvider Clock = TimeProvider.System;
+
+    /// <summary>A store holding a live session for the signed-in user, as after a real sign-in.</summary>
+    private static InMemoryIdentityStore StoreWithLiveSessionOf(ICurrentUser user)
+    {
+        var store = new InMemoryIdentityStore();
+        if (user is { SessionId: { } sessionId, TenantId: { } tenantId, UserId: { } userId })
+        {
+            store.Sessions.Add(new Session(sessionId, tenantId, userId, "hash", Clock.GetUtcNow()));
+        }
+
+        return store;
+    }
+
+    private static Task<(bool Reached, Exception? Error)> SendAsync<TRequest>(TRequest request, ICurrentUser user)
+        where TRequest : IRequest<string> =>
+        SendAsync(request, user, StoreWithLiveSessionOf(user));
+
+    private static async Task<(bool Reached, Exception? Error)> SendAsync<TRequest>(TRequest request, ICurrentUser user, InMemoryIdentityStore store)
         where TRequest : IRequest<string>
     {
         bool reached = false;
-        var behavior = new SecuredRequestAuthorizationBehavior<TRequest, string>(user);
+        var behavior = new SecuredRequestAuthorizationBehavior<TRequest, string>(user, store, Clock);
         try
         {
             await behavior.Handle(request, _ => { reached = true; return Task.FromResult("handled"); }, TestContext.Current.CancellationToken);
@@ -82,6 +100,31 @@ public sealed class SecuredRequestAuthorizationBehaviorTests
     {
         (bool reached, Exception? error) = await SendAsync(new UndeclaredRequest(), FakeCurrentUser.As(Role.Admin));
         error.ShouldBeOfType<AccessDeniedException>();
+        reached.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Ended_session_is_refused_even_with_a_valid_role()
+    {
+        // Review round 1, M-3: an access token must not outlive sign-out.
+        FakeCurrentUser user = FakeCurrentUser.As(Role.HrManager);
+        InMemoryIdentityStore store = StoreWithLiveSessionOf(user);
+        store.Sessions.Single().End(Clock.GetUtcNow());
+
+        (bool reached, Exception? error) = await SendAsync(new HrOnlyRequest(), user, store);
+
+        error.ShouldBeOfType<AuthenticationFailedException>().Code.ShouldBe(AuthenticationFailedException.SessionEnded);
+        reached.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Unknown_session_is_refused()
+    {
+        FakeCurrentUser user = FakeCurrentUser.As(Role.HrManager);
+
+        (bool reached, Exception? error) = await SendAsync(new HrOnlyRequest(), user, new InMemoryIdentityStore());
+
+        error.ShouldBeOfType<AuthenticationFailedException>().Code.ShouldBe(AuthenticationFailedException.SessionEnded);
         reached.ShouldBeFalse();
     }
 }

@@ -92,6 +92,12 @@ export function createApiClient(): ApiClient {
       let response = await send(path, method, init.body);
       if (response.status === 401 && hadToken) {
         const problem = await problemOf(response);
+        if (problem.code === 'auth.session-ended') {
+          // The server ended the session (signed out elsewhere, or reused token): back to Sign in (M-3).
+          accessToken = null;
+          endedListeners.forEach((listener) => listener());
+          throw problem;
+        }
         if (problem.code !== 'auth.session-required') throw problem;
         const result = await client.continueSession();
         if (result.kind !== 'continued') {
