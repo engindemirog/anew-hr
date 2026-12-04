@@ -1,6 +1,6 @@
 # Spec 0006 — Language management
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0006-plan.md`
@@ -168,30 +168,30 @@ Clarify decisions — agent (delegated, ADR-0001), 2026-12-04:
 
 ## Acceptance criteria
 
-- [ ] AC-1 — A new organization lists English (default) and Türkçe on the Languages screen. Only an Administrator sees the Languages item and screen. Any other role is refused every language-management operation and sees the no-permission state.
-- [ ] AC-2 — Adding `de` / "Deutsch" shows it with 0 translated and offers it in every language switch, including Setup and Sign in. `de-at` is stored as `de-AT`. Each of these is refused at its field with nothing created: an invalid tag (`d`, `deutsch`, `de_DE`, `x-private`), a present tag in any case (`EN`, `tr`), a right-to-left tag (`ar`, `he`), and an empty or 51-character name.
-- [ ] AC-3 — The translation screen lists every product text with its English original and a translated count ("n of m"). The untranslated filter and the search narrow the list, and an empty result shows the "nothing matches" state. A saved translation raises the count and is used the next time a person of that language opens a screen. A cleared translation lowers it.
-- [ ] AC-4 — A translation of 1000 characters is saved and one of 1001 is refused. A translation missing or adding a placeholder of the English original is refused. A translation containing `<b>` or `<script>` is shown as those literal characters everywhere it appears.
-- [ ] AC-5 — With Deutsch partly translated and Türkçe as the default, a Deutsch user sees Deutsch where it is translated, Turkish where it is not, and English only where Turkish is also missing. No screen ever shows a raw key.
-- [ ] AC-6 — Any language can be made the default. English and the current default offer no Remove, and the operation is refused if attempted. When one Administrator makes Deutsch the default while another removes Türkçe (the old default) at the same moment, the organization still has exactly one default that was never removed.
-- [ ] AC-7 — A signed-in person who switches to Deutsch sees Deutsch after signing in on another browser. Before sign-in, a browser's stored choice is used if that language exists; otherwise the organization's default is used.
-- [ ] AC-8 — Removing Deutsch takes it out of every switch. A person who chose it sees the default from their next screen on, without signing out. Adding `de` again brings back every Deutsch translation saved before.
-- [ ] AC-9 — With two languages the switch is the two-option control of specs 0001 and 0003, unchanged. With three or more it is a list control in the top bar and in the Setup and Sign in card. It shows each language's own name, marks the selected one by more than colour, and works from the keyboard.
-- [ ] AC-10 — A language or translation of one organization is neither listed nor changeable from another. Addressing it from another organization answers "not found".
-- [ ] AC-11 — Languages, the Add language dialog, the Remove dialog and the translation screen show every state listed in User experience, in English and Turkish. Fields are labelled, dialogs trap and return focus, saves and errors are announced, and every action works from the keyboard.
+- [x] AC-1 — A new organization lists English (default) and Türkçe on the Languages screen. Only an Administrator sees the Languages item and screen. Any other role is refused every language-management operation and sees the no-permission state.
+- [x] AC-2 — Adding `de` / "Deutsch" shows it with 0 translated and offers it in every language switch, including Setup and Sign in. `de-at` is stored as `de-AT`. Each of these is refused at its field with nothing created: an invalid tag (`d`, `deutsch`, `de_DE`, `x-private`), a present tag in any case (`EN`, `tr`), a right-to-left tag (`ar`, `he`), and an empty or 51-character name.
+- [x] AC-3 — The translation screen lists every product text with its English original and a translated count ("n of m"). The untranslated filter and the search narrow the list, and an empty result shows the "nothing matches" state. A saved translation raises the count and is used the next time a person of that language opens a screen. A cleared translation lowers it.
+- [x] AC-4 — A translation of 1000 characters is saved and one of 1001 is refused. A translation missing or adding a placeholder of the English original is refused. A translation containing `<b>` or `<script>` is shown as those literal characters everywhere it appears.
+- [x] AC-5 — With Deutsch partly translated and Türkçe as the default, a Deutsch user sees Deutsch where it is translated, Turkish where it is not, and English only where Turkish is also missing. No screen ever shows a raw key.
+- [x] AC-6 — Any language can be made the default. English and the current default offer no Remove, and the operation is refused if attempted. When one Administrator makes Deutsch the default while another removes Türkçe (the old default) at the same moment, the organization still has exactly one default that was never removed.
+- [x] AC-7 — A signed-in person who switches to Deutsch sees Deutsch after signing in on another browser. Before sign-in, a browser's stored choice is used if that language exists; otherwise the organization's default is used.
+- [x] AC-8 — Removing Deutsch takes it out of every switch. A person who chose it sees the default from their next screen on, without signing out. Adding `de` again brings back every Deutsch translation saved before.
+- [x] AC-9 — With two languages the switch is the two-option control of specs 0001 and 0003, unchanged. With three or more it is a list control in the top bar and in the Setup and Sign in card. It shows each language's own name, marks the selected one by more than colour, and works from the keyboard.
+- [x] AC-10 — A language or translation of one organization is neither listed nor changeable from another. Addressing it from another organization answers "not found".
+- [x] AC-11 — Languages, the Add language dialog, the Remove dialog and the translation screen show every state listed in User experience, in English and Turkish. Fields are labelled, dialogs trap and return focus, saves and errors are announced, and every action works from the keyboard.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 3 (each re-reviewed: rounds 2–4); VERIFY 3 rounds |
+| Review findings: real / noise / deferred | 17 / 11 / 7 (review and VERIFY; B-39, B-43, B-44, B-45, notes on B-13, B-31, B-40) |
+| Regressions introduced | 1 — fix-2 sign-in adoption saved languages nobody picked (review round 3, M-1), fixed before merge |
+| Bugs escaped to production | 0 (not deployed yet) |
