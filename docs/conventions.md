@@ -73,6 +73,29 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
 8. **No money fields** in v1 (payroll is out of scope). Introducing one requires an ADR
    (`decimal` + currency).
 
+## Visual design
+The reference is the domain brief's mockups: `docs/brief/anew-hr-domain-brief.pdf` v1.0, §6
+(pp. 4–5). Every screen looks like it belongs there; a screen nobody has drawn follows the same
+frame, cards and badges. Visuals are never invented apart from the reference.
+- **Tokens.** Colours, type, spacing, radius and the focus ring are CSS custom properties in
+  `web/src/styles/tokens.css`. Components use tokens, never literal colours.
+- **Styling.** Plain CSS in `web/src/styles/app.css` over stable, semantic class names in the
+  markup. No CSS framework, no component library, no icon package (icons are our own inline SVGs
+  in `web/src/shell/icons.tsx`, `aria-hidden`).
+- **Frame.** Signed-in screens use `AppFrame`: skip link, dark sidebar (mark, navigation by role,
+  footer with version and organization), white top bar (screen title, language, the person, sign
+  out). Setup and Sign in use `AuthLayout`, the centred card. Below 768 px the sidebar sits behind
+  the menu button.
+- **Badges.** Pill badges by meaning: green met / healthy, amber uncertain / degraded, red not
+  met / error, violet the Administrator role and process states. Status badges keep sentence
+  case; role and verdict badges are upper case (`text-transform`, so Turkish "i" becomes "İ").
+- **Contrast.** Every text colour token `app.css` uses is a declared pair in
+  `web/src/styles/contrast.ts` and meets WCAG AA (4.5:1, large text 3:1);
+  `contrast.test.ts` fails otherwise. Where a reference colour falls short on its background,
+  use the nearest compliant shade and say so in `tokens.css`.
+- **State never by colour alone.** The selected language is bold and filled, the other outlined;
+  a badge always carries its text.
+
 ## Known traps
 <!-- "<trap> — <what to do instead> — from <spec/finding>". Builders read this section before the
      first plan step. A trap that tooling can catch moves to "Enforced by tooling". -->

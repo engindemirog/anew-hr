@@ -105,6 +105,9 @@ human's visual sign-off.
 
 A screenshot proves a criterion only against the spec's "User experience": every state it lists
 (empty, loading, error, success, no permission), compared with the linked design if there is one.
+Until a spec links its own design, the linked design is the brief's §6 mockups (conventions,
+Visual design): a screenshot that does not look like it belongs there is a finding, not a pass.
+Narrow navigation is also captured at 360 px wide.
 
 ## Evidence policy
 1. **Evidence is referenced, not stored.** Each acceptance criterion's evidence is a pointer: the
