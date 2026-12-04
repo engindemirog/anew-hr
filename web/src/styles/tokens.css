@@ -62,6 +62,8 @@
   --radius: 0.625rem;
   --radius-pill: 999px;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06);
+  /* behind the open narrow menu: the sidebar colour at 40 % */
+  --color-backdrop: rgb(15 23 42 / 0.4);
 
   /* frame sizes */
   --sidebar-width: 15rem;

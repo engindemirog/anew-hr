@@ -89,10 +89,16 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - **Badges.** Pill badges by meaning: green met / healthy, amber uncertain / degraded, red not
   met / error, violet the Administrator role and process states. Status badges keep sentence
   case; role and verdict badges are upper case (`text-transform`, so Turkish "i" becomes "İ").
-- **Contrast.** Every text colour token `app.css` uses is a declared pair in
-  `web/src/styles/contrast.ts` and meets WCAG AA (4.5:1, large text 3:1);
-  `contrast.test.ts` fails otherwise. Where a reference colour falls short on its background,
-  use the nearest compliant shade and say so in `tokens.css`.
+- **Contrast.** `contrast.test.ts` proves three things:
+  - every pair declared in `web/src/styles/contrast.ts` meets WCAG AA (4.5:1, large text 3:1);
+  - every text colour token `app.css` uses appears in at least one declared pair;
+  - `app.css` holds no literal colour (hex, `rgb()`, `hsl()`, named): only `var(--…)`,
+    `transparent`, `currentColor` and `inherit`.
+
+  It does not see which background a rule actually paints a text on. Declaring a token with every
+  background it is drawn on is a hand-made list, checked in review, and the real combinations are
+  proved by the VERIFY screenshots. Where a reference colour falls short on its background, use
+  the nearest compliant shade and say so in `tokens.css`.
 - **State never by colour alone.** The selected language is bold and filled, the other outlined;
   a badge always carries its text.
 

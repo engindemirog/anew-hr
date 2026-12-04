@@ -26,6 +26,16 @@ describe('colour contrast (spec 0003, AC-7)', () => {
     expect(used.size).toBeGreaterThan(0);
   });
 
+  it('uses no literal colour in app.css: every colour is a token', () => {
+    // Allowed values are var(--…), transparent, currentColor, inherit and non-colour keywords.
+    const colourProperty = /^\s*(color|background[\w-]*|border[\w-]*|outline[\w-]*|box-shadow)\s*:\s*([^;]+);/gm;
+    const literal = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black|red|green|blue|gray|grey)\b/;
+    const offending = [...read('app.css').matchAll(colourProperty)]
+      .filter(([, , value]) => literal.test(value))
+      .map(([declaration]) => declaration.trim());
+    expect(offending).toEqual([]);
+  });
+
   it('keeps the reference values of the brief mockups', () => {
     expect(tokens['--color-sidebar']).toBe('#0f172a');
     expect(tokens['--color-accent']).toBe('#7c3aed');

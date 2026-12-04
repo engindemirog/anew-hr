@@ -695,7 +695,7 @@ button:hover {
     position: fixed;
     inset: 0;
     z-index: 15;
-    background: rgb(15 23 42 / 0.4);
+    background: var(--color-backdrop);
   }
 
   .menu-button {
