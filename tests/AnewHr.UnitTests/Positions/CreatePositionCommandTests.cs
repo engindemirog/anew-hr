@@ -107,11 +107,25 @@ public sealed class CreatePositionCommandTests
         var bed = new PositionTestBed();
         bed.Store.ChangedOnNextSave = true; // the save fails after the number was taken
 
-        await Should.ThrowAsync<ConflictException>(() => bed.CreateAsync());
+        await Should.ThrowAsync<InvalidOperationException>(() => bed.CreateAsync()); // a defect, not a conflict (I-2)
 
         bed.Store.Positions.ShouldBeEmpty();
         bed.Store.ChangeRecords.ShouldBeEmpty();
         (await bed.CreateAsync()).BusinessId.ShouldBe("POZ-2026-001");
+    }
+
+    [Fact]
+    public async Task AC2_a_collision_at_save_is_a_defect_not_changed_meanwhile()
+    {
+        // A new position has no earlier version anyone could have changed: a save conflict here means the
+        // counter and the table disagree (review round 1, I-2).
+        var bed = new PositionTestBed();
+        bed.Store.ChangedOnNextSave = true;
+
+        InvalidOperationException defect = await Should.ThrowAsync<InvalidOperationException>(() => bed.CreateAsync());
+
+        defect.InnerException.ShouldBeOfType<ConflictException>().Code.ShouldBe(ConflictException.Concurrent);
+        bed.Store.Positions.ShouldBeEmpty();
     }
 
     [Fact]

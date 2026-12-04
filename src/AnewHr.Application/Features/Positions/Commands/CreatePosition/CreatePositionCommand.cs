@@ -1,3 +1,4 @@
+using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
@@ -47,7 +48,17 @@ public sealed class CreatePositionCommandHandler(
                 Guid.CreateVersion7(now), tenantId, year, number, request.Title, request.Unit, request.HiringManagerId, request.PostingText ?? string.Empty, actorId, now);
             positions.Add(position);
             management.Record(position, PositionChangeKind.Created, now, oldStatus: null);
-            await management.SaveAsync(position, ct);
+            try
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+            catch (ConflictException exception) when (exception.Code == ConflictException.Concurrent)
+            {
+                // Not "changed meanwhile": a new position has no version anyone else changed. A collision here
+                // means the counter and the table disagree, a defect answered as a server error (review I-2).
+                throw new InvalidOperationException($"Business id {position.BusinessId} is already taken: the position number counter and the positions disagree.", exception);
+            }
+
             return new CreatedPosition(position.Id, position.BusinessId);
         }, cancellationToken);
     }

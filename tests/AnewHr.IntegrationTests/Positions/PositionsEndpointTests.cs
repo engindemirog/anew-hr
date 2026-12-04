@@ -52,6 +52,29 @@ public sealed class PositionsEndpointTests(PostgresFixture postgres) : IClassFix
         (await install.RecordsAsync()).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task AC2_a_business_id_collision_at_creation_is_a_server_error_not_changed_meanwhile()
+    {
+        // The counter and the table disagree (a position numbered outside the counter): a defect, not a user
+        // conflict (review round 1, I-2). Nothing is created and nobody is told to reload.
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        string sena = await install.TokenAsync("sena@acme.test");
+        var outsideTheCounter = Position.Create(
+            Guid.CreateVersion7(), install.AcmeId, install.Year, 1, "Numbered elsewhere", "Engineering", null, string.Empty, install.Specialist.Id, install.Clock.GetUtcNow());
+        await TestTenants.QueryAsync(install.Factory, c =>
+        {
+            c.Positions.Add(outsideTheCounter);
+            return c.SaveChangesAsync(TestContext.Current.CancellationToken);
+        });
+
+        ApiResult collided = await install.Positions.CreateAsync(sena);
+
+        collided.Status.ShouldBe(HttpStatusCode.InternalServerError, collided.Body);
+        collided.Body.ShouldNotContain("positions.changed");
+        (await install.PositionCountAsync()).ShouldBe(1);
+        (await install.RecordsAsync()).ShouldBe(0);
+    }
+
     public static TheoryData<string, string, string> FieldLimits => new()
     {
         { "title", "", "validation.required" },
