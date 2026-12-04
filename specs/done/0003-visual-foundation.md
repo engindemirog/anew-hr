@@ -1,6 +1,6 @@
 # Spec 0003 — Visual design foundation
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0003-plan.md`
 - Self-critique: done
@@ -103,30 +103,30 @@ like the mockups", 2026-12-04:
 
 ## Acceptance criteria
 
-- [ ] AC-1 — Every signed-in screen shows the sidebar (mark with accented "HR", navigation, footer with version and organization name) and the top bar (screen title; name, role and initials circle), matching the reference layout.
-- [ ] AC-2 — An Administrator sees Dashboard and Users in the navigation. Any other role sees only Dashboard. The current item is highlighted and carries `aria-current="page"`.
-- [ ] AC-3 — The Dashboard status card shows loading, healthy (green badge), degraded (amber badge) and error (red badge, with a retry that asks again).
-- [ ] AC-4 — The Users screen shows the list as a table in a card with role badges. Loading, error with retry and no-permission each appear as a card.
-- [ ] AC-5 — Setup and Sign in show the centred card with the mark, labelled fields and a full-width primary button. Each field error sits under its field. Invalid credentials, locked, session ended and organization ready each appear as a tinted panel.
-- [ ] AC-6 — The language switch shows the selected language by weight or shape as well as colour, in the top bar and on Setup and Sign in. Switching keeps every behaviour from spec 0001 AC-4.
-- [ ] AC-7 — Every text and badge colour pair used meets WCAG AA (4.5:1 for normal text, 3:1 for large text). The page, sidebar, accent and badge colours are the reference values or their nearest compliant shade.
-- [ ] AC-8 — Every interactive element shows a visible accent focus ring. On every signed-in screen the first Tab reaches "Skip to content", which moves focus to the main content.
-- [ ] AC-9 — At 1280 px and 1440 px wide the frame matches the reference. Below 768 px the navigation sits behind a menu button that opens, closes with Escape and returns focus. At 360 px wide and at 200 % zoom nothing scrolls sideways.
-- [ ] AC-10 — Every state listed in User experience is captured in English and Turkish, at 1440 px, and compared with the reference. Narrow navigation is also captured at 360 px. The screenshots are published on the delivery dashboard.
-- [ ] AC-11 — The behaviour tests of specs 0001 and 0002 pass with unchanged assertions.
+- [x] AC-1 — Every signed-in screen shows the sidebar (mark with accented "HR", navigation, footer with version and organization name) and the top bar (screen title; name, role and initials circle), matching the reference layout.
+- [x] AC-2 — An Administrator sees Dashboard and Users in the navigation. Any other role sees only Dashboard. The current item is highlighted and carries `aria-current="page"`.
+- [x] AC-3 — The Dashboard status card shows loading, healthy (green badge), degraded (amber badge) and error (red badge, with a retry that asks again).
+- [x] AC-4 — The Users screen shows the list as a table in a card with role badges. Loading, error with retry and no-permission each appear as a card.
+- [x] AC-5 — Setup and Sign in show the centred card with the mark, labelled fields and a full-width primary button. Each field error sits under its field. Invalid credentials, locked, session ended and organization ready each appear as a tinted panel.
+- [x] AC-6 — The language switch shows the selected language by weight or shape as well as colour, in the top bar and on Setup and Sign in. Switching keeps every behaviour from spec 0001 AC-4.
+- [x] AC-7 — Every text and badge colour pair used meets WCAG AA (4.5:1 for normal text, 3:1 for large text). The page, sidebar, accent and badge colours are the reference values or their nearest compliant shade.
+- [x] AC-8 — Every interactive element shows a visible accent focus ring. On every signed-in screen the first Tab reaches "Skip to content", which moves focus to the main content.
+- [x] AC-9 — At 1280 px and 1440 px wide the frame matches the reference. Below 768 px the navigation sits behind a menu button that opens, closes with Escape and returns focus. At 360 px wide and at 200 % zoom nothing scrolls sideways.
+- [x] AC-10 — Every state listed in User experience is captured in English and Turkish, at 1440 px, and compared with the reference. Narrow navigation is also captured at 360 px. The screenshots are published on the delivery dashboard.
+- [x] AC-11 — The behaviour tests of specs 0001 and 0002 pass with unchanged assertions.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 (AC-8 clarified at plan approval, R-10) |
+| Fix rounds | 2 (review round 1; VERIFY round 1) |
+| Review findings: real / noise / deferred | 7 / 4 / 1 |
+| Regressions introduced | 0 (spec 0001/0002 tests unchanged and green) |
+| Bugs escaped to production | 0 (not deployed; waits for spec 0004) |
