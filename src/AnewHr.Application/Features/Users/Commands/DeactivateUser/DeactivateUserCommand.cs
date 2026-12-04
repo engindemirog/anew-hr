@@ -47,11 +47,15 @@ public sealed class DeactivateUserCommandHandler(
             }
 
             await administration.RequireActorStillAdministratorAsync(ct);
-            await guard.LockUserAsync(user.Id, ct); // before the sessions end: a sign-in in flight serializes here (H-1)
             DateTimeOffset now = timeProvider.GetUtcNow();
+
+            // One lock order on every path: organization, then the user's link rows, then the user row.
+            // Setting a password through a link holds its link and then updates the user, so the links
+            // are taken before the user here, or the two deadlock (review round 2, M-1).
+            await setupLinks.ReplaceUnusedAsync(user.Id, now, ct);
+            await guard.LockUserAsync(user.Id, ct); // before the sessions end: a sign-in in flight serializes here (H-1)
             user.Deactivate();
             await sessions.EndAllForUserAsync(user.Id, now, ct);
-            await setupLinks.ReplaceUnusedAsync(user.Id, now, ct);
             administration.Record(user, UserChangeKind.Deactivated, now);
             await unitOfWork.SaveChangesAsync(ct);
             return new DeactivateUserResponse();
