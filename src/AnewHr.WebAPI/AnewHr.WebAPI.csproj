@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\AnewHr.Application\AnewHr.Application.csproj" />
+    <ProjectReference Include="..\AnewHr.Persistence\AnewHr.Persistence.csproj" />
+    <ProjectReference Include="..\AnewHr.Infrastructure\AnewHr.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnewHr.IntegrationTests" />
+  </ItemGroup>
+</Project>
