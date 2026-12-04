@@ -1010,6 +1010,17 @@ button:hover {
   color: var(--color-text-muted-page);
 }
 
+/* Second factor on User details (spec 0007): on green, off grey, the same pairs as Active and Deactivated. */
+.second-factor-On {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.second-factor-Off {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
 .page-heading-row {
   display: flex;
   flex-wrap: wrap;
