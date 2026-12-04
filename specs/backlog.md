@@ -52,7 +52,13 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: complete the session first, or run the three statements in one transaction — Deferred by: agent (delegated, ADR-0001), 2026-12-04, needs a parallel request on the same pending token
 - **B-23** — After a parallel enrolment restart, confirming answers `second-factor.already-on` although the factor is still pending, and the web shows a generic error — Source: spec 0004, review round 2 (I-a) — Severity: Info
   — Recommendation: a distinct `second-factor.enrolment-restarted` code that the web answers by restarting enrolment — Deferred by: agent (delegated, ADR-0001), 2026-12-04, needs two enrolment screens of one person at once; never enables a wrong secret
-- **B-24** — At 360 px the Users e-mail column breaks addresses mid-word — Source: spec 0003, VERIFY (I-b) — Severity: Info
-  — Recommendation: stack name, e-mail and role as a card per user below 480 px — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no scroll and no content loss; user management (spec 0005) redesigns this table
+- **B-25** — No forgotten-password flow for active users; an Administrator's deactivate and reactivate keeps the old password — Source: spec 0005, ANALYZE (Out of scope) — Severity: open decision
+  — Recommendation: an Administrator-issued reset link reusing the setup link (single use, 72 h, hash at rest), which also ends the user's sessions; self-service reset by e-mail once e-mail sending exists — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no e-mail sending in v1; spec 0005 covers invited users only
 - **B-27** — `.recovery-code-list` uses `list-style: none`, which drops the list role in WebKit/VoiceOver — Source: spec 0004, review round 5 (I-1) — Severity: Info
   — Recommendation: `role="list"` on the `<ol>` — Deferred by: agent (delegated, ADR-0001), 2026-12-04, label and codes are still read
+- **B-34** — Change records written in the same instant have no total order (`Guid.CreateVersion7` is random within a millisecond) — Source: spec 0005, review round 1 (I-1) — Severity: Info
+  — Recommendation: a `bigint` identity sequence column for order, when the record screens are built — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no screen reads the order yet
+- **B-35** — The app connects as the table owner, which can disable the append-only trigger — Source: spec 0005, review round 1 (I-2) — Severity: Low
+  — Recommendation: a least-privilege application role (DML only), migrations under the owner — Deferred by: agent (delegated, ADR-0001), 2026-12-04, needs deployment-time role setup
+- **B-36** — At 360 px the Users table caption sits inside the scroll region and scrolls out of view when the table is scrolled right — Source: spec 0005, VERIFY round 2 — Severity: Low
+  — Recommendation: move the caption text to the card heading outside `.table-scroll`, keeping the region's accessible name — Deferred by: agent (delegated, ADR-0001), 2026-12-04, cosmetic, no content lost

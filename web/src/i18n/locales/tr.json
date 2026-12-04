@@ -64,7 +64,8 @@
     "locked": "Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.",
     "serverError": "Giriş yapılamadı. Lütfen tekrar deneyin.",
     "sessionEnded": "Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
-    "setupDone": "Kurumunuz hazır. Devam etmek için giriş yapın."
+    "setupDone": "Kurumunuz hazır. Devam etmek için giriş yapın.",
+    "accountReady": "Hesabınız hazır. Yeni parolanızla oturum açın."
   },
   "home": {
     "heading": "Hoş geldiniz, {{name}}",
@@ -80,7 +81,9 @@
     "caption": "{{organization}} kullanıcıları",
     "name": "Ad",
     "email": "E-posta adresi",
-    "role": "Rol"
+    "role": "Rol",
+    "add": "Kullanıcı ekle",
+    "status": "Durum"
   },
   "roles": {
     "Admin": "Yönetici",
@@ -94,7 +97,9 @@
     "too-long": "Bu çok uzun: en fazla 100 karakter.",
     "email": "Geçerli bir e-posta adresi girin.",
     "password-length": "Parola 12 ile 128 karakter arasında olmalıdır.",
-    "invalid": "Bu değer geçerli değil."
+    "invalid": "Bu değer geçerli değil.",
+    "email-taken": "Bu e-posta adresi zaten kullanılıyor.",
+    "passwords-differ": "İki parola birbirinden farklı."
   },
   "secondFactor": {
     "codeLabel": "Doğrulama uygulamanızdaki kod",
@@ -152,5 +157,85 @@
       "switchedOn": "İkinci adım açık.",
       "switchedOff": "İkinci adım kapalı."
     }
+  },
+  "userStatus": {
+    "Invited": "Davet edildi",
+    "Active": "Etkin",
+    "Deactivated": "Devre dışı"
+  },
+  "dialog": {
+    "cancel": "Vazgeç"
+  },
+  "addUser": {
+    "heading": "Kullanıcı ekle",
+    "fullName": "Ad soyad",
+    "email": "E-posta adresi",
+    "role": "Rol",
+    "save": "Kullanıcı ekle",
+    "saving": "Ekleniyor…",
+    "serverError": "Kullanıcı eklenemedi. Lütfen yeniden deneyin."
+  },
+  "setupLink": {
+    "heading": "Kurulum bağlantısı",
+    "intro": "Bu bağlantıyı {{name}} adlı kişiye gönderin. Yalnızca şimdi gösterilir: kişi kendi parolasını bir kez belirler.",
+    "label": "Kurulum bağlantısı",
+    "hint": "{{validUntil}} tarihine kadar, bir kez geçerli.",
+    "copy": "Bağlantıyı kopyala",
+    "copied": "Bağlantı kopyalandı.",
+    "copyFailed": "Bağlantı kopyalanamadı. Seçip kendiniz kopyalayın.",
+    "done": "Tamam"
+  },
+  "userDetails": {
+    "heading": "Kullanıcı ayrıntıları",
+    "back": "Kullanıcılara dön",
+    "loading": "Kullanıcı yükleniyor…",
+    "error": "Kullanıcı yüklenemedi.",
+    "notFound": "Bu kullanıcı bulunamadı.",
+    "serverError": "Değişiklik kaydedilemedi. Lütfen yeniden deneyin.",
+    "saving": "Kaydediliyor…",
+    "self": "Kendi rolünüzü değiştiremez, kendinizi devre dışı bırakamazsınız. Başka bir Yönetici yapabilir.",
+    "newRole": "Yeni rol",
+    "changeRole": "Rolü değiştir",
+    "newLink": "Yeni kurulum bağlantısı",
+    "deactivate": "Devre dışı bırak",
+    "reactivate": "Yeniden etkinleştir",
+    "done": {
+      "role": "{{name}} için rol değiştirildi.",
+      "deactivate": "{{name}} devre dışı bırakıldı.",
+      "reactivate": "{{name}} yeniden etkinleştirildi."
+    },
+    "refused": {
+      "lastAdministrator": "Reddedildi: kuruluşta en az bir etkin Yönetici kalmalıdır.",
+      "selfChange": "Reddedildi: kendi rolünüzü değiştiremez, kendinizi devre dışı bırakamazsınız.",
+      "changed": "Reddedildi: bu kullanıcı bu arada değiştirildi. Ayrıntılar artık güncel."
+    },
+    "confirm": {
+      "role": {
+        "title": "Rolü değiştir",
+        "body": "{{name}} için rol {{role}} olarak değiştirilsin mi? Oturumları sona erer ve yeni rolle yeniden oturum açar.",
+        "confirm": "Rolü değiştir"
+      },
+      "deactivate": {
+        "title": "Kullanıcıyı devre dışı bırak",
+        "body": "{{name}} devre dışı bırakılsın mı? Oturumları hemen sona erer ve artık oturum açamaz.",
+        "confirm": "Devre dışı bırak"
+      },
+      "reactivate": {
+        "title": "Kullanıcıyı yeniden etkinleştir",
+        "body": "{{name}} yeniden etkinleştirilsin mi? Mevcut parolasıyla yeniden oturum açabilir. Hiç parola belirlemediyse bir Yöneticinin yeni bir kurulum bağlantısı vermesi gerekir.",
+        "confirm": "Yeniden etkinleştir"
+      }
+    }
+  },
+  "setPassword": {
+    "heading": "Parolanızı belirleyin",
+    "intro": "Oturum açarken kullanacağınız parolayı seçin.",
+    "password": "Parola",
+    "repeat": "Parolayı tekrarlayın",
+    "submit": "Parolayı belirle",
+    "saving": "Kaydediliyor…",
+    "invalid": "Bu bağlantı artık geçerli değil. Yöneticinizden yeni bir bağlantı isteyin.",
+    "serverError": "Parola belirlenemedi. Lütfen yeniden deneyin.",
+    "signedIn": "{{name}} olarak oturum açtınız. Bu bağlantıyı kullanmak için çıkış yapın."
   }
 }

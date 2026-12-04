@@ -6,7 +6,10 @@ using Shouldly;
 
 namespace AnewHr.IntegrationTests.Auth;
 
-/// <summary>Spec 0002, AC-9: every route except the anonymous four refuses a caller without a session.</summary>
+/// <summary>
+/// Spec 0002, AC-9: every route except the anonymous ones refuses a caller without a session. Spec 0005 adds
+/// one anonymous route, the invited person's set-password, and routes with an id, which are called with one.
+/// </summary>
 [Trait("Category", "Integration")]
 public sealed class DefaultDenyEndpointTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
@@ -17,6 +20,7 @@ public sealed class DefaultDenyEndpointTests(PostgresFixture postgres) : IClassF
         "POST api/v1/setup",
         "POST api/v1/auth/sign-in",
         "POST api/v1/auth/session",
+        "POST api/v1/setup-links/password",
     ];
 
     [Fact]
@@ -36,7 +40,8 @@ public sealed class DefaultDenyEndpointTests(PostgresFixture postgres) : IClassF
         new[] { "GET api/v1/auth/me", "POST api/v1/auth/sign-out", "GET api/v1/users" }.ShouldBeSubsetOf(secured.Select(r => $"{r.Method} {r.Route}"));
         foreach ((string method, string route) in secured)
         {
-            ApiResult result = await api.SendAsync(new HttpMethod(method), "/" + route, body: method == "GET" ? null : new { });
+            string path = System.Text.RegularExpressions.Regex.Replace(route, @"\{[^}]+\}", Guid.NewGuid().ToString());
+            ApiResult result = await api.SendAsync(new HttpMethod(method), "/" + path, body: method == "GET" ? null : new { });
             result.Status.ShouldBe(HttpStatusCode.Unauthorized, $"{method} /{route}");
         }
     }

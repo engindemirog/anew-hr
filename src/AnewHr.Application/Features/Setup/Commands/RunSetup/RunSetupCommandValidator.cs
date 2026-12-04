@@ -25,7 +25,8 @@ public sealed class RunSetupCommandValidator : AbstractValidator<RunSetupCommand
             .Must(p => p is { Length: >= PasswordMinLength and <= PasswordMaxLength }).WithMessage("validation.password-length");
     }
 
-    private static bool BeAnEmailAddress(string? email)
+    /// <summary>Also used when an Administrator adds a user (spec 0005, AC-2).</summary>
+    internal static bool BeAnEmailAddress(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))
         {

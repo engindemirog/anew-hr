@@ -11,4 +11,10 @@ internal sealed class SessionRepository(AnewHrDbContext context) : ISessionRepos
 
     public Task<Session?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         context.Sessions.SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+    public Task<int> EndAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        // One statement; the named tenant filter still applies (A7).
+        context.Sessions
+            .Where(s => s.UserId == userId && s.EndedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.EndedAt, now), cancellationToken);
 }

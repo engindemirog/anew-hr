@@ -16,11 +16,12 @@ public sealed class TenantFilterTests
     [Fact]
     public void A7_rule_sees_the_sanctioned_bypass_in_tenancy()
     {
-        // Guards against a rule that can never see a call: the sign-in directory does bypass the filter, and only it.
+        // Guards against a rule that can never see a call: the two sanctioned directories do bypass the filter, and only
+        // they — sign-in (spec 0002) and the setup link a person who is not signed in uses (spec 0005).
         Architecture.Types
             .Where(t => t.Namespace.FullName.StartsWith("AnewHr.", StringComparison.Ordinal) && !t.Namespace.FullName.StartsWith("AnewHr.ArchitectureTests", StringComparison.Ordinal))
             .Where(CallsIgnoreQueryFilters)
             .Select(t => t.FullName)
-            .ShouldBe(["AnewHr.Persistence.Tenancy.SignInDirectory"]);
+            .ShouldBe(["AnewHr.Persistence.Tenancy.SetupLinkDirectory", "AnewHr.Persistence.Tenancy.SignInDirectory"], ignoreOrder: true);
     }
 }

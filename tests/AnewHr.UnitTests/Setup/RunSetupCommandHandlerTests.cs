@@ -29,7 +29,7 @@ public sealed class RunSetupCommandHandlerTests
         admin.Role.ShouldBe(Role.Admin);
         admin.NormalizedEmail.ShouldBe("ADA@ACME.TEST");
         admin.PasswordHash.ShouldNotBe("correct horse battery");
-        _hasher.Verify(admin.PasswordHash, "correct horse battery").ShouldBeTrue();
+        _hasher.Verify(admin.PasswordHash!, "correct horse battery").ShouldBeTrue();
     }
 
     [Fact]

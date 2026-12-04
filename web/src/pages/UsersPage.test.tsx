@@ -8,21 +8,37 @@ import { server } from '../test/server';
 import { USERS_URL } from './UsersPage';
 
 const acmeUsers = [
-  { id: '1', fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin' },
-  { id: '2', fullName: 'Hana Hr', email: 'hana@acme.test', role: 'HrManager' },
+  { id: '1', fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', status: 'Active' },
+  { id: '2', fullName: 'Hana Hr', email: 'hana@acme.test', role: 'HrManager', status: 'Invited' },
 ];
 
 describe('Users screen (spec 0002, AC-8, AC-10)', () => {
-  it('lists the organization users with name, e-mail and role', async () => {
+  // Spec 0005 adds the status column (plan 0005, A-6); name, e-mail and role are checked as before.
+  it('lists the organization users with name, e-mail, role and status', async () => {
     server.use(sessionContinues(), meReturns(ada), usersReturn(acmeUsers));
     renderApp(undefined, { route: '/users' });
 
     const table = await screen.findByRole('table', { name: 'Users of Acme' });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
-      ['Ada Admin', 'ada@acme.test', 'Administrator'],
-      ['Hana Hr', 'hana@acme.test', 'HR Manager'],
+      ['Ada Admin', 'ada@acme.test', 'Administrator', 'Active'],
+      ['Hana Hr', 'hana@acme.test', 'HR Manager', 'Invited'],
     ]);
+  });
+
+  it('puts the table in a labelled region the keyboard can focus to scroll it sideways (spec 0005, VERIFY round 1, M-1)', async () => {
+    server.use(sessionContinues(), meReturns(ada), usersReturn(acmeUsers));
+    const { i18n } = renderApp(undefined, { route: '/users' });
+    await screen.findByRole('table', { name: 'Users of Acme' });
+
+    const region = screen.getByRole('region', { name: 'Users of Acme' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toHaveClass('table-scroll');
+    expect(within(region).getByRole('table')).toBeInTheDocument();
+    expect(region.parentElement).toHaveClass('table-card');
+
+    await i18n.changeLanguage('tr');
+    expect(await screen.findByRole('region', { name: i18n.t('users.caption', { organization: 'Acme' }) })).toBe(region);
   });
 
   it('shows the loading state', async () => {

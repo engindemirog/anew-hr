@@ -436,6 +436,8 @@ button:hover {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  /* A badge never wraps: a two-line pill loses its shape ("Davet edildi" at 360 px, VERIFY round 1). */
+  white-space: nowrap;
 }
 
 /* Status badges carry a sentence, so they keep sentence case. */
@@ -443,10 +445,6 @@ button:hover {
   font-size: var(--text-sm);
   letter-spacing: 0;
   text-transform: none;
-}
-
-.role-badge {
-  white-space: nowrap;
 }
 
 .role-badge-Admin {
@@ -554,6 +552,19 @@ button:hover {
   overflow: hidden;
 }
 
+/* The card clips to its rounded corners; the table scrolls sideways inside it on narrow screens
+   (spec 0005, VERIFY round 1, M-1). Focusable, so the keyboard can scroll it. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* The card clips anything outside the region, so its focus ring is drawn inside. */
+.table-scroll:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
 .users-table {
   width: 100%;
   border-collapse: collapse;
@@ -583,9 +594,9 @@ button:hover {
   overflow-wrap: break-word;
 }
 
-/* An e-mail address has no spaces: it may break anywhere, so narrow screens never scroll sideways. */
+/* An e-mail address stays on one line; on a narrow screen the table scrolls instead (B-24). */
 .users-table td:nth-child(2) {
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .users-table tbody tr:last-child td {
@@ -981,4 +992,179 @@ button:hover {
     padding-right: var(--space-3);
     padding-left: var(--space-3);
   }
+}
+
+/* ---------- user management (spec 0005): status badges, Add user, User details, dialogs ---------- */
+.user-status-Invited {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.user-status-Active {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.user-status-Deactivated {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
+.page-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.page-heading-row > h2 {
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.page-heading-row > .button-primary {
+  width: auto;
+}
+
+.users-table td a {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.back-link a {
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+}
+
+.details-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.details-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-4);
+}
+
+.details-list dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.details-list dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text);
+}
+
+.details-note {
+  color: var(--color-text-muted);
+}
+
+.details-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.inline-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+select {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.button-danger {
+  border-color: var(--color-danger-text);
+  background: var(--color-surface);
+  color: var(--color-danger-text);
+}
+
+.button-danger:hover {
+  background: var(--color-danger-bg);
+}
+
+.button-danger-solid {
+  border-color: var(--color-danger-text);
+  background: var(--color-danger-text);
+  color: var(--color-surface);
+}
+
+.button-danger-solid:hover {
+  background: var(--color-danger-text);
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--color-backdrop);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(32rem, 100%);
+  max-height: calc(100vh - 2 * var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-5);
+  box-shadow: var(--shadow-card);
+}
+
+.dialog:focus {
+  outline: none;
+}
+
+.dialog-title {
+  color: var(--color-text);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.dialog-body,
+.dialog-form,
+.setup-link-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.dialog-body > p {
+  color: var(--color-text);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.dialog-actions > .button-primary {
+  width: auto;
+}
+
+.setup-link-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }

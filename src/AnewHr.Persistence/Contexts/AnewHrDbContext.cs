@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using AnewHr.Application.Common.Security;
+using AnewHr.Domain.Audit;
 using AnewHr.Domain.Common;
 using AnewHr.Domain.Identity;
 using AnewHr.Domain.Tenancy;
@@ -21,6 +22,10 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
 
     public DbSet<SignInThrottle> SignInThrottles => Set<SignInThrottle>();
+
+    public DbSet<SetupLink> SetupLinks => Set<SetupLink>();
+
+    public DbSet<UserChangeRecord> UserChangeRecords => Set<UserChangeRecord>();
 
     internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();
 

@@ -64,7 +64,8 @@
     "locked": "Too many failed attempts. Please try again later.",
     "serverError": "Signing in failed. Please try again.",
     "sessionEnded": "Your session has ended. Please sign in again.",
-    "setupDone": "Your organization is ready. Sign in to continue."
+    "setupDone": "Your organization is ready. Sign in to continue.",
+    "accountReady": "Your account is ready. Sign in with your new password."
   },
   "home": {
     "heading": "Welcome, {{name}}",
@@ -80,7 +81,9 @@
     "caption": "Users of {{organization}}",
     "name": "Name",
     "email": "E-mail address",
-    "role": "Role"
+    "role": "Role",
+    "add": "Add user",
+    "status": "Status"
   },
   "roles": {
     "Admin": "Administrator",
@@ -94,7 +97,9 @@
     "too-long": "This is too long: at most 100 characters.",
     "email": "Enter a valid e-mail address.",
     "password-length": "The password must be 12 to 128 characters long.",
-    "invalid": "This value is not valid."
+    "invalid": "This value is not valid.",
+    "email-taken": "This e-mail address is already used.",
+    "passwords-differ": "The two passwords differ."
   },
   "secondFactor": {
     "codeLabel": "Code from your authenticator app",
@@ -152,5 +157,85 @@
       "switchedOn": "The second factor is on.",
       "switchedOff": "The second factor is off."
     }
+  },
+  "userStatus": {
+    "Invited": "Invited",
+    "Active": "Active",
+    "Deactivated": "Deactivated"
+  },
+  "dialog": {
+    "cancel": "Cancel"
+  },
+  "addUser": {
+    "heading": "Add user",
+    "fullName": "Full name",
+    "email": "E-mail address",
+    "role": "Role",
+    "save": "Add user",
+    "saving": "Adding…",
+    "serverError": "The user could not be added. Please try again."
+  },
+  "setupLink": {
+    "heading": "Setup link",
+    "intro": "Send this link to {{name}}. It is shown only now: it lets them set their own password once.",
+    "label": "Setup link",
+    "hint": "Valid until {{validUntil}}, for one use.",
+    "copy": "Copy link",
+    "copied": "The link is copied.",
+    "copyFailed": "The link could not be copied. Select it and copy it yourself.",
+    "done": "Done"
+  },
+  "userDetails": {
+    "heading": "User details",
+    "back": "Back to Users",
+    "loading": "Loading the user…",
+    "error": "The user could not be loaded.",
+    "notFound": "This user was not found.",
+    "serverError": "The change could not be saved. Please try again.",
+    "saving": "Saving…",
+    "self": "You cannot change your own role or deactivate yourself. Another Administrator can.",
+    "newRole": "New role",
+    "changeRole": "Change role",
+    "newLink": "New setup link",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "done": {
+      "role": "{{name}}'s role is changed.",
+      "deactivate": "{{name}} is deactivated.",
+      "reactivate": "{{name}} is reactivated."
+    },
+    "refused": {
+      "lastAdministrator": "Refused: the organization must keep at least one active Administrator.",
+      "selfChange": "Refused: you cannot change your own role or deactivate yourself.",
+      "changed": "Refused: this user was changed meanwhile. The details are up to date now."
+    },
+    "confirm": {
+      "role": {
+        "title": "Change role",
+        "body": "Change {{name}}'s role to {{role}}? Their sessions end, and they sign in again with the new role.",
+        "confirm": "Change role"
+      },
+      "deactivate": {
+        "title": "Deactivate user",
+        "body": "Deactivate {{name}}? Their sessions end at once, and they can no longer sign in.",
+        "confirm": "Deactivate"
+      },
+      "reactivate": {
+        "title": "Reactivate user",
+        "body": "Reactivate {{name}}? They can sign in again with their existing password. If they never set one, an Administrator must issue a new setup link.",
+        "confirm": "Reactivate"
+      }
+    }
+  },
+  "setPassword": {
+    "heading": "Set your password",
+    "intro": "Choose the password you will sign in with.",
+    "password": "Password",
+    "repeat": "Repeat the password",
+    "submit": "Set password",
+    "saving": "Saving…",
+    "invalid": "This link is no longer valid. Ask your Administrator for a new one.",
+    "serverError": "The password could not be set. Please try again.",
+    "signedIn": "You are signed in as {{name}}. Sign out to use this link."
   }
 }

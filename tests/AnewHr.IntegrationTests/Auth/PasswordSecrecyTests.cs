@@ -67,7 +67,7 @@ public sealed class PasswordSecrecyTests(PostgresFixture postgres) : IClassFixtu
             logs.Lines.ShouldAllBe(line => !line.Contains(secret));
         }
 
-        string stored = await TestTenants.QueryAsync(factory, c => c.Users.IgnoreQueryFilters().Select(u => u.PasswordHash).SingleAsync(TestContext.Current.CancellationToken));
+        string stored = await TestTenants.QueryAsync(factory, c => c.Users.IgnoreQueryFilters().Select(u => u.PasswordHash!).SingleAsync(TestContext.Current.CancellationToken));
         stored.ShouldNotContain(Password);
         Convert.FromBase64String(stored)[0].ShouldBe((byte)0x01); // ASP.NET Core v3 format: PBKDF2 with salt
         new PasswordHasher<object>().VerifyHashedPassword(new object(), stored, Password).ShouldNotBe(PasswordVerificationResult.Failed);

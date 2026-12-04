@@ -57,6 +57,12 @@ public sealed class ConfirmEnrolmentCommandHandler(
         DateTimeOffset now = timeProvider.GetUtcNow();
         User user = await users.FindAsync(currentUser.UserId!.Value, cancellationToken)
             ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        if (!user.CanSignIn)
+        {
+            // Deactivated while this sign-in was enrolling (spec 0005, review round 1, H-1).
+            await sessions.EndAllForUserAsync(user.Id, now, cancellationToken);
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        }
         SecondFactor factor = await secondFactors.FindAsync(user.Id, cancellationToken) switch
         {
             null => throw new ConflictException(ConflictException.SecondFactorOff),

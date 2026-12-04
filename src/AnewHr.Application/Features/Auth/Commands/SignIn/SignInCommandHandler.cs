@@ -33,14 +33,16 @@ public sealed class SignInCommandHandler(
 
         User? user = await directory.FindUserByEmailAsync(email, cancellationToken);
         bool passwordMatches;
-        if (user is null)
+        if (user is not { CanSignIn: true, PasswordHash: { } passwordHash })
         {
-            passwordHasher.VerifyAgainstNothing(request.Password); // same work as a wrong password
+            // An unknown e-mail, an invited user without a password, or a deactivated user (spec 0005,
+            // AC-5): the same work and the same answer as a wrong password, so nobody learns which.
+            passwordHasher.VerifyAgainstNothing(request.Password);
             passwordMatches = false;
         }
         else
         {
-            passwordMatches = passwordHasher.Verify(user.PasswordHash, request.Password);
+            passwordMatches = passwordHasher.Verify(passwordHash, request.Password);
         }
 
         if (!passwordMatches || user is null)
@@ -51,6 +53,31 @@ public sealed class SignInCommandHandler(
             }
 
             throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCredentials);
+        }
+
+        // The session is stored in one transaction with a fresh read of the user under a shared row lock:
+        // a deactivation or role change that committed during the password check is seen here, and one
+        // that comes now waits until this session exists, then ends it (spec 0005, review round 1, H-1).
+        SessionStartedResponse? started = await unitOfWork.InTransactionAsync(
+            ct => StartSessionAsync(user.Id, email, now, ct), cancellationToken);
+        if (started is null)
+        {
+            if (attempt >= SignInThrottle.FailureLimit)
+            {
+                await throttles.LockAsync(email, now, cancellationToken);
+            }
+
+            throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCredentials);
+        }
+
+        return started;
+    }
+
+    private async Task<SessionStartedResponse?> StartSessionAsync(Guid userId, string email, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await directory.ReadUserForSessionAsync(userId, cancellationToken) is not { CanSignIn: true } user)
+        {
+            return null; // deactivated meanwhile: the wrong-password answer, as at the password check (AC-5)
         }
 
         SessionStage stage = await directory.HasEnabledSecondFactorAsync(user.Id, cancellationToken)
@@ -72,7 +99,6 @@ public sealed class SignInCommandHandler(
 
         await throttles.ResetAsync(email, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-
         return new SessionStartedResponse(accessTokens.Issue(user, session.Id), sessionToken.Token);
     }
 }

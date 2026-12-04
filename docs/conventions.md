@@ -128,6 +128,8 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - A sign-in step after the password must not end the failure series early: reset the lock count only when the whole sign-in completes, or a guesser re-enters the password to wipe out wrong codes — from spec 0004, BUILD.
 - The secrets scan covers all fetched branches — an allowlist entry must reach every open branch (ADR-0002) — from 0003 A-5.
 - A narrow-screen media rule of the same specificity overrides an earlier modifier class on the same element (`.app-main` beat `.auth-main`): give the modifier two classes — from spec 0004, review round 5 (B-26).
+- Ending a user's sessions with one statement misses a session being created in parallel — the creator re-checks the user's state under a shared lock, and every continuation re-checks it — from spec 0005, review round 1 (H-1).
+- An explicit row lock added at the start of a transaction changes its lock order: every path that updates the same rows takes them in one order (organization, dependent rows, user) or the database answers a deadlock as a 500 — from spec 0005, review round 2.
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->
