@@ -14,7 +14,7 @@ organization (the tenant) and becomes its Administrator. Staff then sign in with
 and the system shows each person only their own organization. This is the first slice where access
 is enforced, so it turns the walking skeleton's default-deny rule into real behaviour. It also makes
 tenant isolation (BR-09) observable. It deliberately leaves out the one-time-code second factor,
-adding and managing users, and managing languages; those follow as specs 0003, 0004 and 0005.
+adding and managing users, and managing languages; those follow as specs 0004, 0005 and 0006 (0003 is the visual design foundation).
 
 Clarify decisions — agent (delegated, ADR-0001), 2026-12-04:
 - **First tenant.** A one-time setup on a fresh installation creates it. Creating further tenants
@@ -82,14 +82,14 @@ Clarify decisions — agent (delegated, ADR-0001), 2026-12-04:
 - Sensitive area: S5 — access control (RBAC) & authentication
 - **Out of scope:**
   - One-time-code second factor. It is mandatory for `Admin` and `HrManager` (docs/security.md) and
-    comes in spec 0003. Until 0003 ships, the product is not deployed to production.
-  - Adding, editing and deactivating users, and changing roles (spec 0004).
+    comes in spec 0004. Until 0004 ships, the product is not deployed to production.
+  - Adding, editing and deactivating users, and changing roles (spec 0005).
   - Password reset and e-mail delivery.
-  - Language management (spec 0005).
+  - Language management (spec 0006).
   - Creating further tenants (B-13).
   - Candidate sign-in (B-1).
 - **Split:** the Tenancy + Identity foundation is split into 0002 (setup, sign-in, isolation),
-  0003 (OTP), 0004 (user management) and 0005 (languages) — agent (delegated, ADR-0001), 2026-12-04.
+  0004 (OTP), 0005 (user management) and 0006 (languages); renumbered when 0003 became the visual design foundation (ADR-0002 era, owner feedback) — agent (delegated, ADR-0001), 2026-12-04.
   Each is one user capability within about 10 criteria.
 
 ## Acceptance criteria
