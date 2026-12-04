@@ -472,12 +472,12 @@ button:hover {
 }
 
 /* ---------- users table (AC-4) ---------- */
-.users-page .page-status:not(:empty),
 .users-page > button {
   align-self: flex-start;
 }
 
-.users-page .page-status > p {
+/* A screen state (loading, error, no permission) shown as a card. */
+.state-card {
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -485,14 +485,13 @@ button:hover {
   color: var(--color-text);
 }
 
-.users-page .page-status > .no-permission {
+.state-card-tinted {
   border-color: var(--color-tint-border);
   background: var(--color-tint);
   color: var(--color-tint-text);
 }
 
-.users-page[data-state='error'] .page-status > p,
-.users-page .page-status[data-state='error'] > p {
+.state-card-error {
   border-color: var(--color-danger-border);
   background: var(--color-danger-bg);
   color: var(--color-danger-text);

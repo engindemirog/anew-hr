@@ -39,9 +39,9 @@ export function UsersPage({ organizationName }: { organizationName: string }) {
     <section aria-labelledby="users-heading" className="page users-page">
       <h2 id="users-heading">{t('users.heading')}</h2>
       <div role="status" aria-live="polite" className="page-status" data-state={state.kind}>
-        {state.kind === 'loading' && <p>{t('users.loading')}</p>}
-        {state.kind === 'error' && <p>{t('users.error')}</p>}
-        {state.kind === 'forbidden' && <p className="no-permission">{t('users.noPermission')}</p>}
+        {state.kind === 'loading' && <p className="state-card">{t('users.loading')}</p>}
+        {state.kind === 'error' && <p className="state-card state-card-error">{t('users.error')}</p>}
+        {state.kind === 'forbidden' && <p className="no-permission state-card state-card-tinted">{t('users.noPermission')}</p>}
       </div>
       {state.kind === 'error' && (
         <button
@@ -55,27 +55,29 @@ export function UsersPage({ organizationName }: { organizationName: string }) {
         </button>
       )}
       {state.kind === 'loaded' && (
-        <table className="users-table">
-          <caption>{t('users.caption', { organization: organizationName })}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t('users.name')}</th>
-              <th scope="col">{t('users.email')}</th>
-              <th scope="col">{t('users.role')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.users.map((user) => (
-              <tr key={user.id}>
-                <td>{user.fullName}</td>
-                <td>{user.email}</td>
-                <td>
-                  <span className={`role-badge role-badge-${user.role}`}>{t(`roles.${user.role}`)}</span>
-                </td>
+        <div className="card table-card">
+          <table className="users-table">
+            <caption>{t('users.caption', { organization: organizationName })}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('users.name')}</th>
+                <th scope="col">{t('users.email')}</th>
+                <th scope="col">{t('users.role')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {state.users.map((user) => (
+                <tr key={user.id}>
+                  <td>{user.fullName}</td>
+                  <td>{user.email}</td>
+                  <td>
+                    <span className={`role-badge role-badge-${user.role}`}>{t(`roles.${user.role}`)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

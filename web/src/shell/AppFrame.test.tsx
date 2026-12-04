@@ -1,9 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { ada, meReturns, sam, sessionContinues, usersReturn } from '../test/handlers';
+import { delay, http, HttpResponse } from 'msw';
+import { USERS_URL } from '../pages/UsersPage';
+import { SYSTEM_STATUS_URL } from '../system/useSystemStatus';
+import { ada, meReturns, problem, sam, sessionContinues, usersReturn } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
-import { server } from '../test/server';
+import { degraded, healthy, server, statusFails, statusReturns } from '../test/server';
 
 async function signedIn(user = ada, route = '/') {
   server.use(sessionContinues(), meReturns(user), usersReturn([]));
@@ -113,5 +116,76 @@ describe('narrow navigation (spec 0003, AC-9)', () => {
     await user.click(button);
     await user.click(screen.getByRole('link', { name: 'Users' }));
     expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('Dashboard status card (spec 0003, AC-3)', () => {
+  const card = () => within(screen.getByRole('main')).getByRole('region', { name: 'System status' });
+
+  it('shows the healthy state as a green badge in a card, from one shared request', async () => {
+    let requests = 0;
+    server.use(http.get(SYSTEM_STATUS_URL, () => (requests++, HttpResponse.json(healthy))));
+    await signedIn();
+    expect(await within(card()).findByText('All systems running')).toHaveClass('status-badge-healthy');
+    expect(card()).toHaveClass('card');
+    expect(within(card()).getByText('Version 0.1.0')).toBeInTheDocument();
+    expect(requests).toBe(1);
+  });
+
+  it('shows loading, then degraded as an amber badge', async () => {
+    server.use(http.get(SYSTEM_STATUS_URL, async () => (await delay(50), HttpResponse.json(degraded))));
+    await signedIn();
+    expect(within(card()).getByText('Checking system status…')).toHaveClass('status-badge-loading');
+    expect(await within(card()).findByText('Running with problems')).toHaveClass('status-badge-degraded');
+  });
+
+  it('shows the error as a red badge with a retry that asks again', async () => {
+    server.use(statusFails());
+    await signedIn();
+    expect(await within(card()).findByText('The system could not be reached.')).toHaveClass('status-badge-error');
+    server.use(statusReturns(healthy));
+    await userEvent.click(within(card()).getByRole('button', { name: 'Try again' }));
+    expect(await within(card()).findByText('All systems running')).toHaveClass('status-badge-healthy');
+  });
+
+  it('is on the Dashboard only', async () => {
+    await signedIn(ada, '/users');
+    await screen.findByRole('table');
+    expect(screen.queryByRole('region', { name: 'System status' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Users screen cards (spec 0003, AC-4)', () => {
+  const users = [
+    { id: '1', fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin' },
+    { id: '2', fullName: 'Sam Staff', email: 'sam@acme.test', role: 'Employee' },
+  ];
+
+  it('shows the list as a table in a card with role badges', async () => {
+    server.use(sessionContinues(), meReturns(ada), usersReturn(users));
+    renderApp(undefined, { route: '/users' });
+    const table = await screen.findByRole('table', { name: 'Users of Acme' });
+    expect(table.closest('.card')).not.toBeNull();
+    expect(within(table).getByText('Administrator')).toHaveClass('role-badge', 'role-badge-Admin');
+    expect(within(table).getByText('Employee')).toHaveClass('role-badge', 'role-badge-Employee');
+  });
+
+  it('shows loading as a card', async () => {
+    server.use(sessionContinues(), meReturns(ada), http.get(USERS_URL, async () => (await delay('infinite'), HttpResponse.json({ users: [] }))));
+    renderApp(undefined, { route: '/users' });
+    expect(await screen.findByText('Loading users…')).toHaveClass('state-card');
+  });
+
+  it('shows the error as an error card with retry', async () => {
+    server.use(sessionContinues(), meReturns(ada), http.get(USERS_URL, () => HttpResponse.error()));
+    renderApp(undefined, { route: '/users' });
+    expect(await screen.findByText('The users could not be loaded.')).toHaveClass('state-card', 'state-card-error');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  });
+
+  it('shows no-permission as a tinted card', async () => {
+    server.use(sessionContinues(), meReturns(sam), http.get(USERS_URL, () => problem(403, 'auth.forbidden')));
+    renderApp(undefined, { route: '/users' });
+    expect(await screen.findByText('You do not have permission to see the users.')).toHaveClass('state-card', 'state-card-tinted');
   });
 });
