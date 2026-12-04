@@ -1,0 +1,64 @@
+using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Persistence;
+using AnewHr.Application.Common.Security;
+using AnewHr.Domain.Identity;
+using NArchitecture.Core.Mediator;
+
+namespace AnewHr.Application.Features.Auth.Commands.SignIn;
+
+public sealed class SignInCommandHandler(
+    ISignInDirectory directory,
+    ISignInThrottleRepository throttles,
+    ISessionRepository sessions,
+    IPasswordHasher passwordHasher,
+    ISessionTokenFactory sessionTokens,
+    IAccessTokenIssuer accessTokens,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+    : IRequestHandler<SignInCommand, SessionStartedResponse>
+{
+    public async Task<SessionStartedResponse> Handle(SignInCommand request, CancellationToken cancellationToken)
+    {
+        string email = User.Normalize(request.Email);
+        DateTimeOffset now = timeProvider.GetUtcNow();
+
+        // Counted per e-mail whether or not it belongs to a login: the lock reveals nothing (Requirement 3).
+        // The attempt is reserved atomically before the password check, so parallel attempts cannot
+        // slip past the limit (review round 1, H-1).
+        int attempt = await throttles.ReserveAttemptAsync(email, now, cancellationToken);
+        if (attempt > SignInThrottle.FailureLimit)
+        {
+            throw new AuthenticationFailedException(AuthenticationFailedException.Locked);
+        }
+
+        User? user = await directory.FindUserByEmailAsync(email, cancellationToken);
+        bool passwordMatches;
+        if (user is null)
+        {
+            passwordHasher.VerifyAgainstNothing(request.Password); // same work as a wrong password
+            passwordMatches = false;
+        }
+        else
+        {
+            passwordMatches = passwordHasher.Verify(user.PasswordHash, request.Password);
+        }
+
+        if (!passwordMatches || user is null)
+        {
+            if (attempt >= SignInThrottle.FailureLimit)
+            {
+                await throttles.LockAsync(email, now, cancellationToken);
+            }
+
+            throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCredentials);
+        }
+
+        await throttles.ResetAsync(email, cancellationToken);
+        SessionToken sessionToken = sessionTokens.Create();
+        var session = new Session(Guid.CreateVersion7(now), user.TenantId, user.Id, sessionToken.Hash, now);
+        sessions.Add(session);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return new SessionStartedResponse(accessTokens.Issue(user, session.Id), sessionToken.Token);
+    }
+}

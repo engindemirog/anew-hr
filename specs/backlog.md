@@ -36,3 +36,11 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: include value types and plant a struct request in the self-test — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no struct request exists
 - **B-12** — The language switch shows its selected language only through `aria-pressed`, not visually — Source: spec 0001, VERIFY (QA finding 4, `web/src/shell/LanguageSwitch.tsx`) — Severity: Info
   — Recommendation: a visible selected state in the first design-system spec — Deferred by: agent (delegated, ADR-0001), 2026-12-04, visual polish is out of scope for 0001
+- **B-13** — Creating further tenants on one installation (SaaS operator onboarding); spec 0002 only creates the first tenant by one-time setup — Source: spec 0002, clarify — Severity: open decision
+  — Recommendation: an operator-only flow, decided together with B-5 (self-host vs SaaS) — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no SaaS operator in v1 yet
+- **B-16** — A start-up migration that fails (database down) heals only on restart; status then reports healthy while setup/sign-in fail — Source: spec 0002, review round 1 (L-1, `src/AnewHr.WebAPI/Program.cs`) — Severity: Low
+  — Recommendation: retry the migration in a background service, or report pending migrations in status — Deferred by: agent (delegated, ADR-0001), 2026-12-04, self-host operators restart after an outage today
+- **B-17** — `sign_in_throttles` keeps one row per sprayed e-mail forever — Source: spec 0002, review round 1 (L-2) — Severity: Low
+  — Recommendation: purge rows with no failures and no lock older than 24 h, in a scheduled job — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no scheduler exists yet
+- **B-18** — The log-capture self-test probes only a category without its own appsettings rule; a future category- or provider-named rule could hide framework Debug lines unseen — Source: spec 0002, review round 4 (I-1, `tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs`) — Severity: Info
+  — Recommendation: also log Debug/Trace under `Microsoft.AspNetCore.Probe` in the same self-test when the file is next touched — Deferred by: agent (delegated, ADR-0001), 2026-12-04, correct today by provider-first rule order

@@ -1,0 +1,4 @@
+# Findings that are test fixtures, not credentials (fingerprint = commit:file:rule:line).
+# spec 0002: PasswordSecrecyTests needs unmistakable passwords to search for; later commits carry gitleaks:allow.
+d67da41ddca37ea84b37e4be061721a0c097e099:tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs:generic-api-key:12
+d67da41ddca37ea84b37e4be061721a0c097e099:tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs:generic-api-key:13

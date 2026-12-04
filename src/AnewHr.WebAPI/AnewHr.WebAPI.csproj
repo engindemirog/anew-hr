@@ -4,6 +4,9 @@
     <UserSecretsId>anew-hr-webapi</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\AnewHr.Application\AnewHr.Application.csproj" />
     <ProjectReference Include="..\AnewHr.Persistence\AnewHr.Persistence.csproj" />
     <ProjectReference Include="..\AnewHr.Infrastructure\AnewHr.Infrastructure.csproj" />

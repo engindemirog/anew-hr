@@ -1,5 +1,6 @@
 using AnewHr.Application.Common.Security;
 using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Dependencies;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 using NArchitecture.Core.Application.Pipelines.Authorization;
@@ -45,6 +46,21 @@ public static class ArchitectureRules
             .NotDependOnAny(Types(true).That().ResideInNamespaceMatching(LlmProviderNamespacePattern))
             .Because("A3: LLM provider SDKs are used only from Infrastructure")
             .WithoutRequiringPositiveResults();
+
+    /// <summary>A7: only the Tenancy namespaces may bypass the tenant filter (BR-09).</summary>
+    public static IArchRule MustNotBypassTenantFilter(IObjectProvider<IType> from) =>
+        Types().That().Are(from).And().DoNotResideInNamespaceMatching(@"(^|\.)Tenancy(\..*)?$").Should()
+            // A custom condition over call dependencies: MethodMembers() holds only loaded assemblies and
+            // EF Core is not loaded, so NotCallAny(MethodMembers()...) would never fire (self-test).
+            .FollowCustomCondition(
+                type => !CallsIgnoreQueryFilters(type),
+                "not call IgnoreQueryFilters",
+                "calls IgnoreQueryFilters")
+            .Because("A7: IgnoreQueryFilters drops the tenant filter; it is allowed only inside Tenancy")
+            .WithoutRequiringPositiveResults();
+
+    public static bool CallsIgnoreQueryFilters(IType type) =>
+        type.Dependencies.OfType<MethodCallDependency>().Any(d => d.TargetMember.Name.StartsWith("IgnoreQueryFilters", StringComparison.Ordinal));
 
     /// <summary>Default deny: request types that neither declare access nor are marked anonymous.</summary>
     public static IReadOnlyList<Type> UndeclaredRequests(IEnumerable<Type> candidates) =>

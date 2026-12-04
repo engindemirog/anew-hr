@@ -20,5 +20,73 @@
     },
     "error": "Sisteme ulaşılamadı.",
     "retry": "Tekrar dene"
+  },
+  "app": {
+    "checking": "Yükleniyor…",
+    "unavailable": "ANEW HR başlatılamadı. Lütfen tekrar deneyin.",
+    "retry": "Tekrar dene"
+  },
+  "nav": {
+    "label": "Ana menü",
+    "home": "Ana sayfa",
+    "users": "Kullanıcılar"
+  },
+  "session": {
+    "signOut": "Çıkış yap",
+    "signOutFailed": "Çıkış tamamlanamadı. Bağlantınızı kontrol edip tekrar deneyin."
+  },
+  "setup": {
+    "heading": "Kurumunuzu kurun",
+    "intro": "Bu kurulum yeni. Kurumunuzu ve Yönetici hesabınızı oluşturun.",
+    "organizationName": "Kurum adı",
+    "fullName": "Adınız",
+    "email": "E-posta adresi",
+    "password": "Parola",
+    "passwordHint": "12 ile 128 karakter arası.",
+    "submit": "Kur",
+    "submitting": "Kuruluyor…",
+    "serverError": "Kurulum tamamlanamadı. Lütfen tekrar deneyin."
+  },
+  "signIn": {
+    "heading": "Giriş yap",
+    "email": "E-posta adresi",
+    "password": "Parola",
+    "submit": "Giriş yap",
+    "submitting": "Giriş yapılıyor…",
+    "invalidCredentials": "E-posta adresi veya parola hatalı.",
+    "locked": "Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.",
+    "serverError": "Giriş yapılamadı. Lütfen tekrar deneyin.",
+    "sessionEnded": "Oturumunuz sona erdi. Lütfen yeniden giriş yapın.",
+    "setupDone": "Kurumunuz hazır. Devam etmek için giriş yapın."
+  },
+  "home": {
+    "heading": "Hoş geldiniz, {{name}}",
+    "organization": "Kurum",
+    "role": "Rol"
+  },
+  "users": {
+    "heading": "Kullanıcılar",
+    "loading": "Kullanıcılar yükleniyor…",
+    "error": "Kullanıcılar yüklenemedi.",
+    "retry": "Tekrar dene",
+    "noPermission": "Kullanıcıları görme yetkiniz yok.",
+    "caption": "{{organization}} kullanıcıları",
+    "name": "Ad",
+    "email": "E-posta adresi",
+    "role": "Rol"
+  },
+  "roles": {
+    "Admin": "Yönetici",
+    "HrManager": "İK Müdürü",
+    "HrSpecialist": "İK Uzmanı",
+    "HiringManager": "İşe Alım Yöneticisi",
+    "Employee": "Çalışan"
+  },
+  "validation": {
+    "required": "Bu alan zorunludur.",
+    "too-long": "Bu çok uzun: en fazla 100 karakter.",
+    "email": "Geçerli bir e-posta adresi girin.",
+    "password-length": "Parola 12 ile 128 karakter arasında olmalıdır.",
+    "invalid": "Bu değer geçerli değil."
   }
 }
