@@ -12,6 +12,13 @@ public interface ISignInDirectory
 
     Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The user as stored now, read under a shared row lock held until the transaction ends: a sign-in
+    /// that stores its session in the same transaction serializes with a deactivation or role change,
+    /// which lock the row for update (spec 0005, review round 1, H-1). Refused outside a transaction.
+    /// </summary>
+    Task<User?> ReadUserForSessionAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Whether the user has switched the second factor on (spec 0004): sign-in decides its next step by it.</summary>
     Task<bool> HasEnabledSecondFactorAsync(Guid userId, CancellationToken cancellationToken);
 

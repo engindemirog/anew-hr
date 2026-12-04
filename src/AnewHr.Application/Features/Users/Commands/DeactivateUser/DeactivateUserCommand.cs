@@ -47,6 +47,7 @@ public sealed class DeactivateUserCommandHandler(
             }
 
             await administration.RequireActorStillAdministratorAsync(ct);
+            await guard.LockUserAsync(user.Id, ct); // before the sessions end: a sign-in in flight serializes here (H-1)
             DateTimeOffset now = timeProvider.GetUtcNow();
             user.Deactivate();
             await sessions.EndAllForUserAsync(user.Id, now, ct);

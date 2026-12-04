@@ -30,6 +30,12 @@ public sealed class VerifySecondFactorCommandHandler(
             : throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
         User user = await users.FindAsync(session.UserId, cancellationToken)
             ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        if (!user.CanSignIn)
+        {
+            // Deactivated while this sign-in waited for its code (spec 0005, review round 1, H-1).
+            await sessions.EndAllForUserAsync(user.Id, now, cancellationToken);
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+        }
         SecondFactor factor = await secondFactors.FindAsync(user.Id, cancellationToken) is { IsEnabled: true } enabled
             ? enabled
             : throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);

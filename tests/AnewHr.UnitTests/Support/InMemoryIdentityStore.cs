@@ -58,6 +58,17 @@ public sealed class InMemoryIdentityStore :
         return Task.CompletedTask;
     }
 
+    /// <summary>The users whose row was locked for update, in order (review round 1, H-1).</summary>
+    public List<Guid> UserLocks { get; } = [];
+
+    public Task LockUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        UserLocks.Add(userId);
+        return Task.CompletedTask;
+    }
+
+    public Task<User?> ReadUserForSessionAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Users.Find(u => u.Id == userId));
+
     public Task<bool> HasAnotherActiveAdministratorAsync(Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult(Users.Exists(u => u.Id != userId && u.IsActiveAdministrator));
 

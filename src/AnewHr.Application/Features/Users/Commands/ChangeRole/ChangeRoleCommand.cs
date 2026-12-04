@@ -57,6 +57,7 @@ public sealed class ChangeRoleCommandHandler(
             }
 
             await administration.RequireActorStillAdministratorAsync(ct);
+            await guard.LockUserAsync(user.Id, ct); // before the sessions end: a sign-in in flight serializes here (H-1)
             DateTimeOffset now = timeProvider.GetUtcNow();
             Role oldRole = user.Role;
             user.ChangeRole(request.Role);

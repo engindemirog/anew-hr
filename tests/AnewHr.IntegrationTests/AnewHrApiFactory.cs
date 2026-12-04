@@ -19,7 +19,8 @@ public sealed class AnewHrApiFactory(
     string connectionString,
     bool migrate = false,
     TimeProvider? timeProvider = null,
-    ILoggerProvider? logs = null) : WebApplicationFactory<Program>
+    ILoggerProvider? logs = null,
+    Action<IServiceCollection>? replaceServices = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -36,6 +37,8 @@ public sealed class AnewHrApiFactory(
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(timeProvider);
             }
+
+            replaceServices?.Invoke(services);
 
             if (logs is not null)
             {

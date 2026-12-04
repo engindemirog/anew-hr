@@ -55,6 +55,31 @@ public sealed class SignInCommandHandler(
             throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCredentials);
         }
 
+        // The session is stored in one transaction with a fresh read of the user under a shared row lock:
+        // a deactivation or role change that committed during the password check is seen here, and one
+        // that comes now waits until this session exists, then ends it (spec 0005, review round 1, H-1).
+        SessionStartedResponse? started = await unitOfWork.InTransactionAsync(
+            ct => StartSessionAsync(user.Id, email, now, ct), cancellationToken);
+        if (started is null)
+        {
+            if (attempt >= SignInThrottle.FailureLimit)
+            {
+                await throttles.LockAsync(email, now, cancellationToken);
+            }
+
+            throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCredentials);
+        }
+
+        return started;
+    }
+
+    private async Task<SessionStartedResponse?> StartSessionAsync(Guid userId, string email, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (await directory.ReadUserForSessionAsync(userId, cancellationToken) is not { CanSignIn: true } user)
+        {
+            return null; // deactivated meanwhile: the wrong-password answer, as at the password check (AC-5)
+        }
+
         SessionStage stage = await directory.HasEnabledSecondFactorAsync(user.Id, cancellationToken)
             ? SessionStage.PendingSecondFactor
             : SecondFactorPolicy.IsMandatoryFor(user.Role) ? SessionStage.PendingEnrolment : SessionStage.Complete;
@@ -74,7 +99,6 @@ public sealed class SignInCommandHandler(
 
         await throttles.ResetAsync(email, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-
         return new SessionStartedResponse(accessTokens.Issue(user, session.Id), sessionToken.Token);
     }
 }

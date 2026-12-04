@@ -38,6 +38,17 @@ public sealed class VerifySecondFactorCommandHandlerTests
     }
 
     [Fact]
+    public async Task A_user_deactivated_while_the_code_was_due_is_refused_and_the_session_ends()
+    {
+        // Spec 0005, review round 1, H-1: a race with the deactivation can leave this pending session alive.
+        FakeCurrentUser user = _bed.StartSession(SessionStage.PendingSecondFactor);
+        _bed.User.Deactivate();
+
+        (await FailureCode(user, _bed.CurrentCode)).ShouldBe(AuthenticationFailedException.SessionEnded);
+        _bed.SessionOf(user).EndedAt.ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task Accepted_code_is_refused_when_used_again()
     {
         string code = _bed.CurrentCode;
