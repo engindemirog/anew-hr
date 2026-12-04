@@ -27,4 +27,16 @@ public sealed class RecoveryCode : ITenantOwned
     public string Hash { get; private set; }
 
     public DateTimeOffset? UsedAt { get; private set; }
+
+    /// <summary>Uses the code once (reference model of <c>TryUseRecoveryCodeAsync</c>).</summary>
+    public bool TryUse(DateTimeOffset now)
+    {
+        if (UsedAt is not null)
+        {
+            return false;
+        }
+
+        UsedAt = now;
+        return true;
+    }
 }

@@ -37,6 +37,34 @@ public sealed class SecondFactor : ITenantOwned
 
     public bool IsEnabled => EnabledAt is not null;
 
+    /// <summary>
+    /// Accepts a step newer than the last accepted one. The reference model of the atomic update in
+    /// <c>SecondFactorRepository.TryAcceptStepAsync</c>; a change here is made in both.
+    /// </summary>
+    public bool TryAcceptStep(long step)
+    {
+        if (!IsEnabled || LastAcceptedStep >= step)
+        {
+            return false;
+        }
+
+        LastAcceptedStep = step;
+        return true;
+    }
+
+    /// <summary>Switches a pending enrolment on with its first accepted step (reference model of <c>TryEnableAsync</c>).</summary>
+    public bool TryEnable(long step, DateTimeOffset now)
+    {
+        if (IsEnabled)
+        {
+            return false;
+        }
+
+        EnabledAt = now;
+        LastAcceptedStep = step;
+        return true;
+    }
+
     /// <summary>Starts the enrolment again with a new secret; only while it is not on.</summary>
     public void Replace(string protectedSecret, DateTimeOffset now)
     {
