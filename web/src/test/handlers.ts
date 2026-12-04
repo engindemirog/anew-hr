@@ -36,7 +36,7 @@ export const authDefaults = [setupRequired(false), noSession(), signOutSucceeds(
 
 // Spec 0004: the second factor.
 export const recoveryCodes = ['0A1B2-C3D4E', '5F6G7-H8J9K', 'MNPQR-STVWX', '23456-789AB', 'CDEFG-HJKMN', 'PQRST-VWXYZ', '01234-56789', 'ABCDE-FGHJK', 'QRSTV-WXYZ0', '98765-43210'];
-export const enrolmentKey = { key: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', link: 'otpauth://totp/ANEW%20HR:ada?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', qrCodeSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' };
+export const enrolmentKey = { key: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', link: 'otpauth://totp/ANEW%20HR:ada?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', qrCodeSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }; // gitleaks:allow RFC 6238 test seed in base32, not a credential
 
 export const signInPending = (stage: 'PendingSecondFactor' | 'PendingEnrolment') =>
   http.post(SIGN_IN_URL, () => HttpResponse.json({ accessToken: 'pending-0', expiresAt: '2026-12-04T10:00:00Z', stage }));
