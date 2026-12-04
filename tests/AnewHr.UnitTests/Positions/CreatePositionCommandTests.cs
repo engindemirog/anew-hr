@@ -1,8 +1,10 @@
 using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.Positions.Commands.CreatePosition;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Identity;
 using AnewHr.Domain.Recruiting;
+using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
 namespace AnewHr.UnitTests.Positions;
@@ -47,6 +49,26 @@ public sealed class CreatePositionCommandTests
 
         bed.Time.Advance(TimeSpan.FromSeconds(1)); // 2027-01-01T00:00:00Z
         (await bed.CreateAsync()).BusinessId.ShouldBe("POZ-2027-001");
+    }
+
+    [Fact]
+    public async Task AC1_the_year_and_the_creation_time_agree_when_the_counter_wait_crosses_New_Year()
+    {
+        // The creator waits on the counter across midnight UTC: the year, the creation time and the Created
+        // record are one instant, read before the wait (spec 0008, Clarify, Business id; review round 3, Low-1).
+        var bed = new PositionTestBed();
+        DateTimeOffset beforeMidnight = new(2026, 12, 31, 23, 59, 59, TimeSpan.Zero);
+        bed.Time.SetUtcNow(beforeMidnight);
+        var waitAcrossNewYear = new ClockAdvancingAllocator(bed.Store, bed.Time, TimeSpan.FromSeconds(2));
+        var handler = new CreatePositionCommandHandler(bed.Management, bed.Store, waitAcrossNewYear, bed.Store, bed.Time);
+
+        CreatedPosition created = await handler.Handle(new CreatePositionCommand("Backend Developer", "Engineering", null, "We are hiring."), Ct);
+
+        Position stored = bed.Store.Positions.Single(p => p.Id == created.Id);
+        stored.BusinessId.ShouldBe("POZ-2026-001");
+        stored.CreatedAt.UtcDateTime.Year.ShouldBe(stored.Year);
+        stored.CreatedAt.ShouldBe(beforeMidnight);
+        bed.Store.ChangeRecords.ShouldHaveSingleItem().At.ShouldBe(beforeMidnight);
     }
 
     [Fact]
@@ -180,4 +202,14 @@ public sealed class CreatePositionCommandTests
         "another organization" => new PositionTestBed().Hilal.Id, // their directory is not this organization's
         _ => Guid.NewGuid(),
     };
+
+    /// <summary>A counter whose wait lets the clock run on, as a creator blocked behind another one does.</summary>
+    private sealed class ClockAdvancingAllocator(IPositionNumberAllocator inner, FakeTimeProvider time, TimeSpan wait) : IPositionNumberAllocator
+    {
+        public async Task<int> NextAsync(Guid tenantId, int year, CancellationToken cancellationToken)
+        {
+            time.Advance(wait);
+            return await inner.NextAsync(tenantId, year, cancellationToken);
+        }
+    }
 }

@@ -41,10 +41,12 @@ public sealed class CreatePositionCommandHandler(
         {
             // Refused before a number is taken; a failure after it rolls the number back with the rest (AC-2).
             await management.RequireEligibleHiringManagerAsync(request.HiringManagerId, ct);
-            int year = timeProvider.GetUtcNow().UtcDateTime.Year; // the organization has no time zone yet (spec 0008, Clarify)
-            int number = await numbers.NextAsync(tenantId, year, ct);
-            // Taken after the counter wait, so creation times follow the numbers (VERIFY round 1, L-1).
+            // One instant for the year, the creation time and the record, read before the counter wait, so the
+            // year and the creation time always agree (spec 0008, Clarify, Business id; review round 3, Low-1).
+            // The list orders by (year, number), not by creation time (VERIFY round 1, L-1).
             DateTimeOffset now = timeProvider.GetUtcNow();
+            int year = now.UtcDateTime.Year; // the organization has no time zone yet (spec 0008, Clarify)
+            int number = await numbers.NextAsync(tenantId, year, ct);
             var position = Position.Create(
                 Guid.CreateVersion7(now), tenantId, year, number, request.Title, request.Unit, request.HiringManagerId, request.PostingText ?? string.Empty, actorId, now);
             positions.Add(position);
