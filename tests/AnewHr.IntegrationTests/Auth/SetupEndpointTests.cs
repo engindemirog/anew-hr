@@ -24,7 +24,7 @@ public sealed class SetupEndpointTests(PostgresFixture postgres) : IClassFixture
         (await api.SendAsync(HttpMethod.Get, "/api/v1/setup")).Json.GetProperty("setupRequired").GetBoolean().ShouldBeTrue();
         (await api.SetupAsync("Acme", "Ada Admin", "ada@acme.test")).Status.ShouldBe(HttpStatusCode.NoContent);
 
-        ApiResult signedIn = await api.SignInAsync("ada@acme.test");
+        ApiResult signedIn = await api.SignInFullyAsync("ada@acme.test"); // through enrolment (spec 0004)
         signedIn.Status.ShouldBe(HttpStatusCode.OK);
         ApiResult me = await api.MeAsync(signedIn.AccessToken);
         me.Status.ShouldBe(HttpStatusCode.OK);

@@ -38,6 +38,65 @@ public sealed class AuthApi(HttpClient client)
 
     public Task<ApiResult> UsersAsync(string? accessToken) => SendAsync(HttpMethod.Get, "/api/v1/users", accessToken: accessToken);
 
+    public Task<ApiResult> VerifyCodeAsync(string accessToken, string? code = null, string? recoveryCode = null) =>
+        SendAsync(HttpMethod.Post, "/api/v1/auth/second-factor", new { code, recoveryCode }, accessToken);
+
+    public Task<ApiResult> StartEnrolmentAsync(string accessToken) =>
+        SendAsync(HttpMethod.Post, "/api/v1/second-factor/enrolment", accessToken: accessToken);
+
+    public Task<ApiResult> ConfirmEnrolmentAsync(string accessToken, string code) =>
+        SendAsync(HttpMethod.Post, "/api/v1/second-factor/enrolment/confirm", new { code }, accessToken);
+
+    public Task<ApiResult> DisableSecondFactorAsync(string accessToken, string code) =>
+        SendAsync(HttpMethod.Post, "/api/v1/second-factor/disable", new { code }, accessToken);
+
+    public Task<ApiResult> SecondFactorStatusAsync(string accessToken) =>
+        SendAsync(HttpMethod.Get, "/api/v1/second-factor", accessToken: accessToken);
+
+    /// <summary>The keys this client enrolled, by normalized e-mail, and the newest step it used: it plays the app.</summary>
+    private readonly Dictionary<string, (string Key, long LastStep)> _apps = [];
+
+    /// <summary>The typed key enrolled for this login by <see cref="SignInFullyAsync"/>.</summary>
+    public string KeyOf(string email) => _apps[email.Trim().ToUpperInvariant()].Key;
+
+    /// <summary>
+    /// Signs in through whatever second step is due (spec 0004): enrols a mandatory role on first
+    /// sign-in, and answers the code step with the next unused code of the enrolled key. The result
+    /// carries the access token and the session cookie of the completed session.
+    /// </summary>
+    public async Task<ApiResult> SignInFullyAsync(string email, TimeProvider? clock = null, string password = StrongPassword)
+    {
+        clock ??= TimeProvider.System;
+        string login = email.Trim().ToUpperInvariant();
+        ApiResult signedIn = await SignInAsync(email, password);
+        if (signedIn.Status != HttpStatusCode.OK)
+        {
+            return signedIn;
+        }
+
+        switch (signedIn.Json.GetProperty("stage").GetString())
+        {
+            case "PendingEnrolment":
+                string key = (await StartEnrolmentAsync(signedIn.AccessToken)).Json.GetProperty("key").GetString()!;
+                long step = TotpClock.StepAt(clock.GetUtcNow());
+                _apps[login] = (key, step);
+                return await ConfirmEnrolmentAsync(signedIn.AccessToken, TotpClock.CodeAt(key, step));
+            case "PendingSecondFactor":
+                (string enrolledKey, long lastStep) = _apps[login];
+                long now = TotpClock.StepAt(clock.GetUtcNow());
+                long next = Math.Max(lastStep + 1, now - 1); // a code is accepted once: take the next unused step
+                if (next > now + 1)
+                {
+                    throw new InvalidOperationException("Every code of this time window is used: advance the clock.");
+                }
+
+                _apps[login] = (enrolledKey, next);
+                return await VerifyCodeAsync(signedIn.AccessToken, TotpClock.CodeAt(enrolledKey, next));
+            default:
+                return signedIn;
+        }
+    }
+
     public async Task<ApiResult> SendAsync(HttpMethod method, string path, object? body = null, string? accessToken = null, string? cookie = null)
     {
         using var request = new HttpRequestMessage(method, path);

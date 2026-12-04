@@ -15,7 +15,7 @@ public sealed class SignInEndpointTests(PostgresFixture postgres) : IClassFixtur
         var api = new AuthApi(factory.CreateApiClient());
         await api.SetupAsync(email: "Ada@Acme.test");
 
-        ApiResult signedIn = await api.SignInAsync("  aDA@ACME.TEST ");
+        ApiResult signedIn = await api.SignInFullyAsync("  aDA@ACME.TEST "); // through enrolment (spec 0004)
 
         signedIn.Status.ShouldBe(HttpStatusCode.OK);
         signedIn.SessionCookie.ShouldNotBeNullOrEmpty();

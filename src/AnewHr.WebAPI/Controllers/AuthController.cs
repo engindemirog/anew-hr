@@ -2,6 +2,7 @@ using AnewHr.Application.Features.Auth;
 using AnewHr.Application.Features.Auth.Commands.ContinueSession;
 using AnewHr.Application.Features.Auth.Commands.SignIn;
 using AnewHr.Application.Features.Auth.Commands.SignOut;
+using AnewHr.Application.Features.Auth.Commands.VerifySecondFactor;
 using AnewHr.Application.Features.Auth.Queries.GetCurrentUser;
 using AnewHr.Domain.Identity;
 using AnewHr.WebAPI.Security;
@@ -22,6 +23,12 @@ public sealed record SignInRequest(string Email, string Password)
     public override string ToString() => nameof(SignInRequest);
 }
 
+public sealed record SecondFactorCodeRequest(string? Code, string? RecoveryCode)
+{
+    /// <summary>Never prints a code, should the request ever be logged (spec 0004, AC-8).</summary>
+    public override string ToString() => nameof(SecondFactorCodeRequest);
+}
+
 [ApiController]
 [Route("api/v1/auth")]
 public sealed class AuthController(ISender sender, TimeProvider timeProvider) : ControllerBase
@@ -29,6 +36,11 @@ public sealed class AuthController(ISender sender, TimeProvider timeProvider) : 
     [HttpPost("sign-in")]
     public async Task<ActionResult<AccessTokenResponse>> SignIn(SignInRequest request, CancellationToken cancellationToken) =>
         Started(await sender.Send(new SignInCommand(request.Email ?? string.Empty, request.Password ?? string.Empty), cancellationToken));
+
+    /// <summary>The code step of a pending sign-in (spec 0004): a one-time code or a recovery code.</summary>
+    [HttpPost("second-factor")]
+    public async Task<ActionResult<AccessTokenResponse>> VerifySecondFactor(SecondFactorCodeRequest request, CancellationToken cancellationToken) =>
+        Started(await sender.Send(new VerifySecondFactorCommand(request.Code, request.RecoveryCode), cancellationToken));
 
     [HttpPost("session")]
     public async Task<ActionResult<AccessTokenResponse>> ContinueSession(CancellationToken cancellationToken) =>

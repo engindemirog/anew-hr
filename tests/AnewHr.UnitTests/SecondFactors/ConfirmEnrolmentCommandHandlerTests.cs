@@ -19,7 +19,7 @@ public sealed class ConfirmEnrolmentCommandHandlerTests
 
     private Task<ConfirmEnrolmentResponse> Confirm(FakeCurrentUser user, string code) =>
         new ConfirmEnrolmentCommandHandler(
-                user, _bed.Store, _bed.Store, _bed.Store, _bed.Totp, _bed.Protector, _bed.RecoveryCodes,
+                user, _bed.Store, _bed.Store, _bed.Store, _bed.Store, _bed.Totp, _bed.Protector, _bed.RecoveryCodes,
                 _bed.SessionTokens, new FakeAccessTokenIssuer(_bed.Time), _bed.Store, _bed.Time)
             .Handle(new ConfirmEnrolmentCommand(code), TestContext.Current.CancellationToken);
 
@@ -81,6 +81,21 @@ public sealed class ConfirmEnrolmentCommandHandlerTests
 
         confirmed.Started.ShouldNotBeNull().SessionToken.ShouldNotBeNullOrEmpty();
         _bed.SessionOf(user).IsComplete.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Completing_an_enrolment_sign_in_ends_the_failure_series()
+    {
+        // The sign-in is complete only now; the password step left the series running (Amendment A-4).
+        for (int i = 0; i < 4; i++)
+        {
+            await _bed.Store.ReserveAttemptAsync(_bed.User.NormalizedEmail, _bed.Time.GetUtcNow(), TestContext.Current.CancellationToken);
+        }
+
+        FakeCurrentUser user = _bed.StartSession(SessionStage.PendingEnrolment);
+        await Confirm(user, CodeFor(await Start(user)));
+
+        _bed.Store.Throttles.ShouldHaveSingleItem().ConsecutiveFailures.ShouldBe(0);
     }
 
     [Fact]

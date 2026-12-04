@@ -42,6 +42,7 @@ public sealed class ConfirmEnrolmentCommandHandler(
     IUserRepository users,
     ISessionRepository sessions,
     ISecondFactorRepository secondFactors,
+    ISignInThrottleRepository throttles,
     ITotp totp,
     ISecretProtector secretProtector,
     IRecoveryCodeFactory recoveryCodeFactory,
@@ -89,6 +90,8 @@ public sealed class ConfirmEnrolmentCommandHandler(
                 throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
             }
 
+            // The sign-in is complete only now: its failure series ends here (Amendment A-4).
+            await throttles.ResetAsync(user.NormalizedEmail, cancellationToken);
             started = new SessionStartedResponse(accessTokens.Issue(user, session.Id), sessionToken.Token);
         }
 
