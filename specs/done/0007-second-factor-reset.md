@@ -1,6 +1,6 @@
 # Spec 0007 — Second-factor reset
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
@@ -135,26 +135,26 @@ agent and written here, as ADR-0001 allows):
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An Administrator resets the second factor of another *Active* or *Deactivated* user whose second factor is on. Afterwards that user's current authenticator code and every unused recovery code are refused, and User details shows the second factor as off.
-- [ ] AC-2 — The reset ends every session of that user at once, a sign-in waiting for its code and one started at the same moment included: their next request is refused with "session ended". Other users' sessions are untouched.
-- [ ] AC-3 — After a reset, an Administrator or HR Manager who signs in with the correct password reaches only enrolment, and completing it gives 10 new recovery codes. A user of any other role signs in with the password alone and can switch the second factor on again.
-- [ ] AC-4 — The reset is refused, and nothing changes or is recorded, for the Administrator's own second factor, for a user whose second factor is off, and for an Administrator demoted or deactivated a moment before. Two Administrators resetting the same person at the same moment: one succeeds and the other is told it is already off.
-- [ ] AC-5 — Every other role is refused the reset and never sees it. A user id of another organization answers "not found", exactly as an unknown id, and changes nothing there.
-- [ ] AC-6 — Each successful reset writes exactly one record with actor, time, user and the kind "second factor reset". No record can be changed or removed, and none holds an authenticator secret or a recovery code.
-- [ ] AC-7 — User details shows the second-factor state for every user and offers the reset only for another user whose second factor is on. The confirmation names the person and the effect for their role. Every state listed in User experience shows in English and Turkish; the dialog traps and returns focus, messages are announced, and every action works from the keyboard.
+- [x] AC-1 — An Administrator resets the second factor of another *Active* or *Deactivated* user whose second factor is on. Afterwards that user's current authenticator code and every unused recovery code are refused, and User details shows the second factor as off.
+- [x] AC-2 — The reset ends every session of that user at once, a sign-in waiting for its code and one started at the same moment included: their next request is refused with "session ended". Other users' sessions are untouched.
+- [x] AC-3 — After a reset, an Administrator or HR Manager who signs in with the correct password reaches only enrolment, and completing it gives 10 new recovery codes. A user of any other role signs in with the password alone and can switch the second factor on again.
+- [x] AC-4 — The reset is refused, and nothing changes or is recorded, for the Administrator's own second factor, for a user whose second factor is off, and for an Administrator demoted or deactivated a moment before. Two Administrators resetting the same person at the same moment: one succeeds and the other is told it is already off.
+- [x] AC-5 — Every other role is refused the reset and never sees it. A user id of another organization answers "not found", exactly as an unknown id, and changes nothing there.
+- [x] AC-6 — Each successful reset writes exactly one record with actor, time, user and the kind "second factor reset". No record can be changed or removed, and none holds an authenticator secret or a recovery code.
+- [x] AC-7 — User details shows the second-factor state for every user and offers the reset only for another user whose second factor is on. The confirmation names the person and the effect for their role. Every state listed in User experience shows in English and Turkish; the dialog traps and returns focus, messages are announced, and every action works from the keyboard.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 1 (re-reviewed: round 2 clean); VERIFY 1 round |
+| Review findings: real / noise / deferred | 5 / 1 / 2 (review and VERIFY; B-38, B-40) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |
