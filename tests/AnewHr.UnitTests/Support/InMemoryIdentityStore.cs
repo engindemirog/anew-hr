@@ -175,6 +175,17 @@ public sealed class InMemoryIdentityStore :
     public Task<bool> TryUseRecoveryCodeAsync(Guid userId, string hash, DateTimeOffset now, CancellationToken cancellationToken) =>
         Task.FromResult(RecoveryCodes.Find(c => c.UserId == userId && c.Hash == hash && c.UsedAt is null)?.TryUse(now) ?? false);
 
+    public Task<bool> TryResetAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (SecondFactors.RemoveAll(f => f.UserId == userId && f.IsEnabled) != 1)
+        {
+            return Task.FromResult(false);
+        }
+
+        RecoveryCodes.RemoveAll(c => c.UserId == userId);
+        return Task.FromResult(true);
+    }
+
     public Task RemoveAsync(Guid userId, CancellationToken cancellationToken)
     {
         RecoveryCodes.RemoveAll(c => c.UserId == userId);

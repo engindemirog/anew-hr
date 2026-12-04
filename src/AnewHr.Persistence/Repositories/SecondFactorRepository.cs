@@ -48,6 +48,17 @@ internal sealed class SecondFactorRepository(AnewHrDbContext context) : ISecondF
             .Where(c => c.UserId == userId && c.Hash == hash && c.UsedAt == null)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.UsedAt, now), cancellationToken) == 1;
 
+    public async Task<bool> TryResetAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (await context.SecondFactors.Where(f => f.UserId == userId && f.EnabledAt != null).ExecuteDeleteAsync(cancellationToken) != 1)
+        {
+            return false;
+        }
+
+        await context.RecoveryCodes.Where(c => c.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        return true;
+    }
+
     public async Task RemoveAsync(Guid userId, CancellationToken cancellationToken)
     {
         await context.RecoveryCodes.Where(c => c.UserId == userId).ExecuteDeleteAsync(cancellationToken);

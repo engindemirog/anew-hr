@@ -1,6 +1,6 @@
 # Spec 0007 — Second-factor reset
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0007-plan.md`
