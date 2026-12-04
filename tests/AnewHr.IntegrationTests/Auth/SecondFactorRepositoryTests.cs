@@ -103,4 +103,44 @@ public sealed class SecondFactorRepositoryTests(PostgresFixture postgres) : ICla
         stored.EnabledAt.ShouldBeNull();
         stored.ProtectedSecret.ShouldBe("k1.restarted");
     }
+
+    private static async Task<bool> AcceptAsync(ServiceProvider services, Guid userId, long step)
+    {
+        using IServiceScope scope = services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISecondFactorRepository>().TryAcceptStepAsync(userId, step, Ct);
+    }
+
+    private async Task<(AnewHrApiFactory Factory, ServiceProvider Services, User User)> EnabledAtStepAsync(long step)
+    {
+        (AnewHrApiFactory factory, ServiceProvider services, User user) = await InstalledAsync(postgres.NewInstallation());
+        var enabled = new SecondFactor(user.Id, user.TenantId, "k1.scanned", DateTimeOffset.UtcNow);
+        enabled.TryEnable(step, DateTimeOffset.UtcNow);
+        await StoreAsync(services, enabled);
+        return (factory, services, user);
+    }
+
+    [Fact]
+    public async Task Same_step_is_accepted_once()
+    {
+        // VERIFY round 1, F-1: the replay guard proven one call at a time, not only through a race.
+        (AnewHrApiFactory factory, ServiceProvider services, User user) = await EnabledAtStepAsync(100);
+        await using AnewHrApiFactory _ = factory;
+        await using ServiceProvider __ = services;
+
+        (await AcceptAsync(services, user.Id, 101)).ShouldBeTrue();
+        (await AcceptAsync(services, user.Id, 101)).ShouldBeFalse();
+        (await ReadAsync(services, user.Id)).LastAcceptedStep.ShouldBe(101);
+    }
+
+    [Fact]
+    public async Task Lower_step_after_a_higher_one_is_refused_and_the_stored_step_stays()
+    {
+        (AnewHrApiFactory factory, ServiceProvider services, User user) = await EnabledAtStepAsync(100);
+        await using AnewHrApiFactory _ = factory;
+        await using ServiceProvider __ = services;
+        (await AcceptAsync(services, user.Id, 102)).ShouldBeTrue();
+
+        (await AcceptAsync(services, user.Id, 101)).ShouldBeFalse();
+        (await ReadAsync(services, user.Id)).LastAcceptedStep.ShouldBe(102);
+    }
 }
