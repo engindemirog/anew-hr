@@ -26,6 +26,21 @@ describe('Users screen (spec 0002, AC-8, AC-10)', () => {
     ]);
   });
 
+  it('puts the table in a labelled region the keyboard can focus to scroll it sideways (spec 0005, VERIFY round 1, M-1)', async () => {
+    server.use(sessionContinues(), meReturns(ada), usersReturn(acmeUsers));
+    const { i18n } = renderApp(undefined, { route: '/users' });
+    await screen.findByRole('table', { name: 'Users of Acme' });
+
+    const region = screen.getByRole('region', { name: 'Users of Acme' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    expect(region).toHaveClass('table-scroll');
+    expect(within(region).getByRole('table')).toBeInTheDocument();
+    expect(region.parentElement).toHaveClass('table-card');
+
+    await i18n.changeLanguage('tr');
+    expect(await screen.findByRole('region', { name: i18n.t('users.caption', { organization: 'Acme' }) })).toBe(region);
+  });
+
   it('shows the loading state', async () => {
     server.use(
       sessionContinues(),

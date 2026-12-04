@@ -77,33 +77,36 @@ export function UsersPage({ organizationName }: { organizationName: string }) {
       )}
       {state.kind === 'loaded' && (
         <div className="card table-card">
-          <table className="users-table">
-            <caption>{t('users.caption', { organization: organizationName })}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('users.name')}</th>
-                <th scope="col">{t('users.email')}</th>
-                <th scope="col">{t('users.role')}</th>
-                <th scope="col">{t('users.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.users.map((user) => (
-                <tr key={user.id}>
-                  <td>
-                    <Link to={`/users/${user.id}`}>{user.fullName}</Link>
-                  </td>
-                  <td>{user.email}</td>
-                  <td>
-                    <RoleBadge role={user.role} />
-                  </td>
-                  <td>
-                    <StatusBadge status={user.status} />
-                  </td>
+          {/* Wider than a narrow screen: it scrolls sideways inside the card, by keyboard too (VERIFY round 1, M-1). */}
+          <div className="table-scroll" role="region" aria-label={t('users.caption', { organization: organizationName })} tabIndex={0}>
+            <table className="users-table">
+              <caption>{t('users.caption', { organization: organizationName })}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t('users.name')}</th>
+                  <th scope="col">{t('users.email')}</th>
+                  <th scope="col">{t('users.role')}</th>
+                  <th scope="col">{t('users.status')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {state.users.map((user) => (
+                  <tr key={user.id}>
+                    <td>
+                      <Link to={`/users/${user.id}`}>{user.fullName}</Link>
+                    </td>
+                    <td>{user.email}</td>
+                    <td>
+                      <RoleBadge role={user.role} />
+                    </td>
+                    <td>
+                      <StatusBadge status={user.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       {adding && <AddUserDialog onClose={() => setAdding(false)} onAdded={() => setAttempt((value) => value + 1)} />}
