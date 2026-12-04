@@ -4,6 +4,7 @@ using AnewHr.Application.Features.Users.Commands.ChangeRole;
 using AnewHr.Application.Features.Users.Commands.DeactivateUser;
 using AnewHr.Application.Features.Users.Commands.IssueSetupLink;
 using AnewHr.Application.Features.Users.Commands.ReactivateUser;
+using AnewHr.Application.Features.Users.Commands.ResetSecondFactor;
 using AnewHr.Application.Features.Users.Queries.GetUser;
 using AnewHr.Application.Features.Users.Queries.ListUsers;
 using AnewHr.Domain.Identity;
@@ -12,7 +13,7 @@ using NArchitecture.Core.Mediator;
 
 namespace AnewHr.WebAPI.Controllers;
 
-/// <summary>User management for Administrators (spec 0002, list; spec 0005, the rest).</summary>
+/// <summary>User management for Administrators (spec 0002, list; spec 0005, the lifecycle; spec 0007, second-factor reset).</summary>
 [ApiController]
 [Route("api/v1/users")]
 public sealed class UsersController(ISender sender) : ControllerBase
@@ -51,6 +52,14 @@ public sealed class UsersController(ISender sender) : ControllerBase
     [HttpPost("{id:guid}/reactivate")]
     public async Task<ActionResult<ReactivateUserResponse>> Reactivate(Guid id, CancellationToken cancellationToken) =>
         Ok(await sender.Send(new ReactivateUserCommand(id), cancellationToken));
+
+    /// <summary>Resets another user's second factor (spec 0007); no body, so nothing secret travels.</summary>
+    [HttpPost("{id:guid}/second-factor/reset")]
+    public async Task<IActionResult> ResetSecondFactor(Guid id, CancellationToken cancellationToken)
+    {
+        await sender.Send(new ResetSecondFactorCommand(id), cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>No cache keeps the setup link (spec 0005, AC-11).</summary>
     private OkObjectResult NotStored(IssuedSetupLink issued)

@@ -200,3 +200,154 @@ describe('User details (spec 0005, AC-6, AC-7, AC-8, AC-9, AC-12)', () => {
     expect(screen.getByRole('dialog', { name: 'Kullanıcıyı devre dışı bırak' })).toHaveTextContent('Tom Staff devre dışı bırakılsın mı?');
   });
 });
+
+describe('User details: second-factor reset (spec 0007, AC-7)', () => {
+  const hana = { ...tom, id: 'h-1', fullName: 'Hana Manager', role: 'HrManager', secondFactorOn: true, secondFactorRequired: true };
+  const optional = { ...tom, secondFactorOn: true, secondFactorRequired: false };
+
+  function resets(id: string, store: { set: (next: Record<string, unknown>) => unknown }) {
+    return http.post(`${USERS_URL}/${id}/second-factor/reset`, () => {
+      store.set({ secondFactorOn: false });
+      return new HttpResponse(null, { status: 204 });
+    });
+  }
+
+  it('shows the state and resets after a confirmation that names the person and the effect for a required role', async () => {
+    const { user, store } = await openDetails(hana);
+    let called = 0;
+    server.use(
+      http.post(`${USERS_URL}/h-1/second-factor/reset`, () => {
+        called += 1;
+        store.set({ secondFactorOn: false });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const heading = screen.getByRole('heading', { name: 'Hana Manager' });
+
+    expect(screen.getByText('Second factor', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText('On', { selector: '.status-badge' })).toHaveClass('second-factor-On');
+    await user.click(screen.getByRole('button', { name: 'Reset second factor' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Reset second factor' });
+    expect(dialog).toHaveTextContent(
+      "Reset Hana Manager's second factor? Their authenticator app and recovery codes stop working at once, and their sessions end. They set up a new authenticator at their next sign-in.",
+    );
+    const confirm = within(dialog).getByRole('button', { name: 'Reset' });
+    expect(confirm).toHaveFocus();
+    expect(confirm).toHaveClass('button-danger-solid');
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByText("Hana Manager's second factor was reset.")).toBeInTheDocument();
+    expect(screen.getByText("Hana Manager's second factor was reset.").closest('[role="status"]')).toHaveAttribute('aria-live', 'polite');
+    expect(called).toBe(1);
+    expect(await screen.findByText('Off', { selector: '.status-badge' })).toHaveClass('second-factor-Off');
+    expect(screen.queryByRole('button', { name: 'Reset second factor' })).not.toBeInTheDocument();
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('says an optional role signs in with the password until they switch it on again', async () => {
+    const { user } = await openDetails(optional);
+
+    await user.click(screen.getByRole('button', { name: 'Reset second factor' }));
+
+    expect(screen.getByRole('dialog', { name: 'Reset second factor' })).toHaveTextContent(
+      "Reset Tom Staff's second factor? Their authenticator app and recovery codes stop working at once, and their sessions end. They sign in with their password alone until they switch it on again.",
+    );
+  });
+
+  it('offers no reset when the second factor is off', async () => {
+    await openDetails({ ...tom, secondFactorOn: false, secondFactorRequired: false });
+    expect(screen.getByText('Off', { selector: '.status-badge' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset second factor' })).not.toBeInTheDocument();
+  });
+
+  it('shows the own state but offers no reset to the Administrator themselves', async () => {
+    await openDetails({ ...tom, fullName: 'Ada Admin', role: 'Admin', isSelf: true, secondFactorOn: true, secondFactorRequired: true });
+
+    expect(screen.getByText('On', { selector: '.status-badge' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset second factor' })).not.toBeInTheDocument();
+  });
+
+  it('cancels with Escape and returns focus to the button', async () => {
+    const { user } = await openDetails(hana);
+    const reset = screen.getByRole('button', { name: 'Reset second factor' });
+
+    await user.click(reset);
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(reset).toHaveFocus();
+  });
+
+  it('shows saving while the reset is sent', async () => {
+    const { user } = await openDetails(hana);
+    server.use(
+      http.post(`${USERS_URL}/h-1/second-factor/reset`, async () => {
+        await delay('infinite');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Reset second factor' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Reset second factor' })).getByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+  });
+
+  it('explains that it is already off and reloads the details', async () => {
+    const { user, store } = await openDetails(hana);
+    server.use(
+      http.post(`${USERS_URL}/h-1/second-factor/reset`, () => {
+        store.set({ secondFactorOn: false });
+        return problem(409, 'second-factor.off');
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Reset second factor' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Reset second factor' })).getByRole('button', { name: 'Reset' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("Refused: this user's second factor is already off. The details are up to date now.");
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(await screen.findByText('Off', { selector: '.status-badge' })).toBeInTheDocument();
+  });
+
+  it('shows a server error and keeps the details', async () => {
+    const { user } = await openDetails(hana);
+    server.use(http.post(`${USERS_URL}/h-1/second-factor/reset`, () => HttpResponse.error()));
+
+    await user.click(screen.getByRole('button', { name: 'Reset second factor' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Reset second factor' })).getByRole('button', { name: 'Reset' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The change could not be saved. Please try again.');
+    expect(screen.getByText('On', { selector: '.status-badge' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset second factor' })).toBeInTheDocument();
+  });
+
+  it('works in Turkish', async () => {
+    const { user, store } = await openDetails(hana, 'tr');
+    server.use(resets('h-1', store));
+
+    expect(screen.getByText('İkinci adım', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText('Açık', { selector: '.status-badge' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'İkinci adımı sıfırla' }));
+    const dialog = screen.getByRole('dialog', { name: 'İkinci adımı sıfırla' });
+    expect(dialog).toHaveTextContent(
+      'Hana Manager için ikinci adım sıfırlansın mı? Doğrulama uygulaması ve kurtarma kodları hemen çalışmaz olur ve oturumları sona erer. Bir sonraki girişte yeni bir doğrulama uygulaması kurar.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Sıfırla' }));
+    expect(await screen.findByText('Hana Manager için ikinci adım sıfırlandı.')).toBeInTheDocument();
+    expect(await screen.findByText('Kapalı', { selector: '.status-badge' })).toBeInTheDocument();
+  });
+
+  it('shows the optional-role text and the refusal in Turkish', async () => {
+    const { user } = await openDetails(optional, 'tr');
+    server.use(http.post(`${USERS_URL}/t-1/second-factor/reset`, () => problem(409, 'second-factor.off')));
+
+    await user.click(screen.getByRole('button', { name: 'İkinci adımı sıfırla' }));
+    const dialog = screen.getByRole('dialog', { name: 'İkinci adımı sıfırla' });
+    expect(dialog).toHaveTextContent('Yeniden açana kadar yalnızca parolasıyla giriş yapar.');
+    await user.click(within(dialog).getByRole('button', { name: 'Sıfırla' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Reddedildi: bu kullanıcının ikinci adımı zaten kapalı. Ayrıntılar artık güncel.');
+  });
+});

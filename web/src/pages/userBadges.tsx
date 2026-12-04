@@ -30,3 +30,10 @@ export function StatusBadge({ status }: { status: UserStatus }) {
   const { t } = useTranslation();
   return <span className={`status-badge user-status-${status}`}>{t(`userStatus.${status}`)}</span>;
 }
+
+/** On green, Off grey; the word is always shown, never colour alone (spec 0007, User experience). */
+export function SecondFactorBadge({ on }: { on: boolean }) {
+  const { t } = useTranslation();
+  const state = on ? 'On' : 'Off';
+  return <span className={`status-badge second-factor-${state}`}>{t(`userDetails.secondFactor.${state}`)}</span>;
+}
