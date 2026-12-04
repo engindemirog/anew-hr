@@ -5,6 +5,8 @@ import type { CurrentUser } from '../auth/useAuth';
 import { ENROLMENT_CONFIRM_URL, ENROLMENT_URL } from '../pages/EnrolPage';
 import { SECOND_FACTOR_DISABLE_URL, SECOND_FACTOR_STATUS_URL } from '../pages/SecurityPage';
 import { USERS_URL } from '../pages/UsersPage';
+import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
+import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
 export const sam: CurrentUser = { fullName: 'Sam Staff', email: 'sam@acme.test', role: 'Employee', organizationName: 'Acme' };
@@ -69,3 +71,6 @@ export const disableAccepts = (accepted = '123456') =>
     const body = (await request.json()) as { code?: string };
     return body.code === accepted ? new HttpResponse(null, { status: 204 }) : problem(401, 'auth.invalid-code');
   });
+
+// Spec 0006: the organization's languages.
+export const languagesReturn = (languages: LanguageInfo[] = BUILT_IN_LANGUAGES) => http.get(LANGUAGES_URL, () => HttpResponse.json({ languages }));

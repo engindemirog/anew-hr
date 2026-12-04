@@ -8,6 +8,8 @@ export interface CurrentUser {
   email: string;
   role: Role;
   organizationName: string;
+  /** The language they see: their own choice, else the organization's default (spec 0006, AC-7). */
+  language?: string;
 }
 
 /**

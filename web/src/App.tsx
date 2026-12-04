@@ -14,6 +14,7 @@ import { UserDetailsPage } from './pages/UserDetailsPage';
 import { UsersPage } from './pages/UsersPage';
 import { AuthLayout } from './shell/AuthLayout';
 import { AppFrame } from './shell/AppFrame';
+import { LanguagesProvider } from './i18n/LanguagesProvider';
 import { SystemStatusProvider } from './system/SystemStatusProvider';
 
 /**
@@ -28,6 +29,7 @@ export function App() {
 
   return (
     <SystemStatusProvider>
+      <LanguagesProvider>
       {state.kind === 'signed-in' && pathname === '/set-password' ? (
         // A setup link opened while signed in: the centred card says so and keeps the link (L-3).
         <AuthLayout busy={false}>
@@ -42,6 +44,7 @@ export function App() {
           <Screens />
         </AuthLayout>
       )}
+      </LanguagesProvider>
     </SystemStatusProvider>
   );
 }

@@ -3,7 +3,10 @@ import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
 import tr from './locales/tr.json';
 
-/** Built-in UI languages of the shell. Tenant-managed languages arrive with the Localization module (BR-12b). */
+/**
+ * The built-in UI languages: their texts ship with the web app. An organization may add more (spec
+ * 0006); their texts come from the server (`LanguagesProvider`).
+ */
 export const SUPPORTED_LANGUAGES = ['en', 'tr'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = 'en';
@@ -14,8 +17,8 @@ export const bundledResources: Resource = {
   tr: { translation: tr },
 };
 
-function isLanguage(value: string | null): value is Language {
-  return value !== null && (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
+export function isBuiltIn(value: string | null | undefined): value is Language {
+  return value != null && (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
 }
 
 /**
@@ -38,7 +41,7 @@ function readStored(storage: Storage | undefined): string | null {
   }
 }
 
-function writeStored(storage: Storage | undefined, language: Language): void {
+function writeStored(storage: Storage | undefined, language: string): void {
   try {
     storage?.setItem(LANGUAGE_STORAGE_KEY, language);
   } catch {
@@ -46,9 +49,15 @@ function writeStored(storage: Storage | undefined, language: Language): void {
   }
 }
 
+/** The stored choice if it is built in, else English: what the first screen shows before the organization's languages arrive. */
 export function storedLanguage(storage: Storage | undefined = browserStorage()): Language {
   const value = readStored(storage);
-  return isLanguage(value) ? value : DEFAULT_LANGUAGE;
+  return isBuiltIn(value) ? value : DEFAULT_LANGUAGE;
+}
+
+/** The browser's stored choice as it was saved, built in or added (spec 0006, AC-7); checked against the organization's languages. */
+export function storedChoice(storage: Storage | undefined = browserStorage()): string | null {
+  return readStored(storage);
 }
 
 export interface CreateI18nOptions {
@@ -59,31 +68,61 @@ export interface CreateI18nOptions {
 }
 
 /**
- * BR-12b: a text missing in the chosen language falls back to English; a raw resource key is
- * never rendered (a key missing everywhere renders as empty text and is reported).
+ * BR-12b/d: a text missing in the chosen language falls back to the organization's default, then to
+ * English (`setFallback`); a raw resource key is never rendered (a key missing everywhere renders as
+ * empty text and is reported). Texts are plain text: React escapes them (spec 0006, AC-4).
  */
 export function createI18n({ resources = bundledResources, storage = browserStorage(), onMissingKey }: CreateI18nOptions = {}): i18n {
   const instance = i18next.createInstance();
   void instance.use(initReactI18next).init({
     resources,
     lng: storedLanguage(storage),
-    fallbackLng: DEFAULT_LANGUAGE,
-    supportedLngs: [...SUPPORTED_LANGUAGES],
+    fallbackLng: [DEFAULT_LANGUAGE],
     interpolation: { escapeValue: false },
     initAsync: false,
     saveMissing: true,
     missingKeyHandler: (languages, _namespace, key) => onMissingKey?.(languages.join(','), key),
     parseMissingKeyHandler: () => '',
   });
-  const applyLanguage = (language: string) => {
-    if (isLanguage(language)) {
-      writeStored(storage, language);
-    }
+  const setDocumentLanguage = (language: string) => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = language;
     }
   };
-  applyLanguage(instance.language);
-  instance.on('languageChanged', applyLanguage);
+  setDocumentLanguage(instance.language);
+  // Only a change is stored: the first screen's English must not overwrite a stored added language.
+  instance.on('languageChanged', (language: string) => {
+    writeStored(storage, language);
+    setDocumentLanguage(language);
+  });
   return instance;
+}
+
+/** The fallback chain of the organization: its default, then English (BR-12d, spec 0006, AC-5). */
+export function setFallback(instance: i18n, defaultLanguage: string): void {
+  const chain = defaultLanguage === DEFAULT_LANGUAGE ? [DEFAULT_LANGUAGE] : [defaultLanguage, DEFAULT_LANGUAGE];
+  instance.options.fallbackLng = chain;
+}
+
+type Tree = { [key: string]: string | Tree };
+
+/** The server's flat key → text map as the nested resource i18next reads. */
+export function nest(texts: Record<string, string>): Tree {
+  const root: Tree = {};
+  for (const [key, text] of Object.entries(texts)) {
+    const parts = key.split('.');
+    let node = root;
+    for (const part of parts.slice(0, -1)) {
+      const next = node[part];
+      if (typeof next === 'object') {
+        node = next;
+      } else {
+        const created: Tree = {};
+        node[part] = created;
+        node = created;
+      }
+    }
+    node[parts[parts.length - 1]] = text;
+  }
+  return root;
 }
