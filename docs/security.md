@@ -100,7 +100,8 @@
     a role change, a deactivation and a reactivation each append one `user_change_records` row
     (actor, time, user, kind, old and new role) in the same transaction. The code can only append,
     and a database trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` on the table. No record holds a
-    password or a link.
+    password or a link. The trigger does not stop the table owner, which can disable it; the app connects as that owner
+    today, and a separate least-privilege app role is the remedy (backlog B-35).
   - Forgotten passwords of active users have no flow yet (backlog B-25).
 - **Candidates:** a separate flow from staff authentication; its shape is decided in the ATS spec
   (backlog B-1, recommended: form + one-time magic link, no password).
