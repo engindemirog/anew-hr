@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { languagesReturn } from '../test/handlers';
+import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import { LANGUAGE_STORAGE_KEY } from './i18n';
@@ -10,7 +11,6 @@ import en from './locales/en.json';
 import tr from './locales/tr.json';
 
 type Tree = { [key: string]: string | Tree };
-const rawKeyPattern = /\b(shell|status|app|nav|auth|setup|signIn)\.[A-Za-z]+(\.[A-Za-z]+)*\b/;
 
 const deutschWithTurkishDefault = [
   { tag: 'en', name: 'English', isDefault: false, isBuiltIn: true },
@@ -36,7 +36,7 @@ describe('fallback chain (spec 0006, AC-5, BR-12d)', () => {
     expect(screen.getByText('Veritabanına erişiliyor')).toBeInTheDocument(); // missing in de: tr, the default
     expect(screen.getByText('System status')).toBeInTheDocument(); // missing in de and tr: en
     expect(document.documentElement.lang).toBe('de');
-    expect(container.textContent).not.toMatch(rawKeyPattern);
+    expect(rawKeysIn(container)).toEqual([]);
     expect(missingKeys).toEqual([]);
   });
 
@@ -61,7 +61,25 @@ describe('fallback chain (spec 0006, AC-5, BR-12d)', () => {
     const { container } = renderApp();
 
     expect(await screen.findByText('Her kararın kanıtı var.')).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(rawKeyPattern);
+    expect(rawKeysIn(container)).toEqual([]);
+  });
+});
+
+describe('a text missing everywhere (spec 0006, AC-5; VERIFY round 1, F-3)', () => {
+  it('renders empty, not its key, when Deutsch, the default and English all lack it', async () => {
+    const without = (tree: Tree) => {
+      const copy = structuredClone(tree);
+      delete (copy.shell as Tree).tagline;
+      return copy;
+    };
+    server.use(languagesReturn(deutschWithTurkishDefault), http.get(textsUrl('de'), () => HttpResponse.json({ 'status.healthy': 'Alles läuft' })));
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
+    const { container, missingKeys } = renderApp({ en: { translation: without(en as Tree) }, tr: { translation: without(tr as Tree) } });
+
+    expect(await screen.findByText('Alles läuft')).toBeInTheDocument();
+    expect(container.querySelector('.app-tagline')?.textContent).toBe('');
+    expect(rawKeysIn(container)).toEqual([]);
+    expect(missingKeys.some((key) => key.endsWith(':shell.tagline'))).toBe(true);
   });
 });
 

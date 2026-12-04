@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
 import en from './locales/en.json';
 import tr from './locales/tr.json';
@@ -11,7 +12,6 @@ const keysOf = (tree: Tree, prefix = ''): string[] =>
     typeof value === 'string' ? [`${prefix}${key}`] : keysOf(value, `${prefix}${key}.`),
   );
 const allKeys = keysOf(en as Tree);
-const rawKeyPattern = /\b(shell|status)\.[A-Za-z]+(\.[A-Za-z]+)*\b/;
 
 describe('translations (spec 0001, AC-5)', () => {
   it('shows English for a text missing in Turkish', async () => {
@@ -30,7 +30,8 @@ describe('translations (spec 0001, AC-5)', () => {
     const { container, missingKeys } = renderApp({ en: { translation: englishWithoutTagline }, tr: { translation: tr } });
     await screen.findByText('All systems running');
 
-    expect(container.textContent).not.toMatch(rawKeyPattern);
+    expect(rawKeysIn(container)).toEqual([]);
+    expect(container.querySelector('.app-tagline')?.textContent).toBe(''); // missing everywhere: empty, not the key
     expect(missingKeys).toContain('en:shell.tagline');
   });
 
@@ -40,7 +41,7 @@ describe('translations (spec 0001, AC-5)', () => {
     await screen.findByRole('button', { name: 'English' });
     await screen.findByText(language === 'en' ? 'All systems running' : 'Tüm sistemler çalışıyor');
 
-    expect(container.textContent).not.toMatch(rawKeyPattern);
+    expect(rawKeysIn(container)).toEqual([]);
     expect(missingKeys).toEqual([]);
   });
 
