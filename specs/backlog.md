@@ -28,3 +28,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: two rates, label-level (human-changed rows / all rows) and decision-level (decisions against the engine ranking / all decisions) — Deferred by: Engin Demiroğ, 2026-12-04, decided in the reporting spec's ANALYZE (week 9)
 - **B-8** — Double caching: nArchitecture pipeline cache vs MEAI `UseDistributedCache` — Source: bootstrap 2026-12-04 (interview, architecture) — Severity: open decision
   — Recommendation: cache LLM responses only in MEAI (key: candidate + criterion + prompt template + engine version); record as an ADR — Deferred by: Engin Demiroğ, 2026-12-04, decided in the first engine spec
+- **B-9** — The anonymous status endpoint attempts a database connection on every request; while the database hangs, cancelled attempts may linger — Source: spec 0001, review round 1 (I-3, `src/AnewHr.WebAPI/Controllers/SystemController.cs`) — Severity: Info
+  — Recommendation: short output caching (e.g. 5 s) or rate limiting on the status endpoint before any public self-host/SaaS exposure — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no exposure in this slice
