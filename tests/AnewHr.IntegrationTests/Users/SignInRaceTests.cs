@@ -24,6 +24,7 @@ public sealed class SignInRaceTests(PostgresFixture postgres) : IClassFixture<Po
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly GatedPasswordHasher _hasher = new();
+    private readonly GatedSessionTokenFactory _tokens = new();
 
     private async Task<(AnewHrApiFactory Factory, AuthApi Api, string Admin, User Tom)> InstallAsync()
     {
@@ -31,6 +32,8 @@ public sealed class SignInRaceTests(PostgresFixture postgres) : IClassFixture<Po
         {
             services.RemoveAll<IPasswordHasher>();
             services.AddSingleton<IPasswordHasher>(_hasher);
+            services.RemoveAll<ISessionTokenFactory>();
+            services.AddSingleton<ISessionTokenFactory>(_tokens);
         });
         var api = new AuthApi(factory.CreateApiClient());
         await api.SetupAsync();
@@ -89,6 +92,27 @@ public sealed class SignInRaceTests(PostgresFixture postgres) : IClassFixture<Po
         ClaimsOf(answer.AccessToken).ShouldContain("\"HiringManager\"");
         ApiResult continued = await api.ContinueAsync(answer.SessionCookie);
         ClaimsOf(continued.AccessToken).ShouldContain("\"HiringManager\"");
+    }
+
+    [Fact]
+    public async Task A_deactivation_waits_for_a_sign_in_that_read_the_user_and_then_ends_its_session()
+    {
+        // Review round 2, L-1: the production sign-in, held after its read of the user and before its
+        // session is stored, keeps the deactivation waiting (its FOR SHARE against the FOR UPDATE).
+        (AnewHrApiFactory factory, AuthApi api, string admin, User tom) = await InstallAsync();
+        await using AnewHrApiFactory owned = factory;
+
+        _tokens.Arm();
+        Task<ApiResult> signIn = api.SignInAsync("tom@acme.test");
+        await _tokens.Reached.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+        Task<ApiResult> deactivation = api.DeactivateAsync(admin, tom.Id);
+        await Task.WhenAny(deactivation, Task.Delay(TimeSpan.FromMilliseconds(750), Ct));
+        deactivation.IsCompleted.ShouldBeFalse("the deactivation must wait for the sign-in that read the user");
+
+        _tokens.Release();
+        (await signIn.WaitAsync(TimeSpan.FromSeconds(15), Ct)).Status.ShouldBe(HttpStatusCode.OK);
+        (await deactivation.WaitAsync(TimeSpan.FromSeconds(15), Ct)).Status.ShouldBe(HttpStatusCode.NoContent);
+        (await LiveSessionsAsync(factory, tom.Id)).ShouldBe(0);
     }
 
     [Fact]

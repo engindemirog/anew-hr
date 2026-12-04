@@ -37,6 +37,7 @@ public sealed class UserLifecycleCommandTests
         second.EndedAt.ShouldBe(Start);
         admins.EndedAt.ShouldBeNull();
         _bed.Store.OrganizationLocks.ShouldBe([_bed.TenantId]);
+        _bed.Store.UserLocks.ShouldBe([tom.Id]); // a sign-in in flight serializes on it (review round 2, L-1)
         UserChangeRecord record = _bed.Store.ChangeRecords.ShouldHaveSingleItem();
         (record.Kind, record.UserId, record.ActorUserId, record.OldRole, record.NewRole)
             .ShouldBe((UserChangeKind.RoleChanged, tom.Id, _bed.Administrator.Id, Role.Employee, Role.HiringManager));
@@ -137,6 +138,7 @@ public sealed class UserLifecycleCommandTests
         session.EndedAt.ShouldBe(Start);
         link.ReplacedAt.ShouldBe(Start);
         _bed.Store.OrganizationLocks.ShouldBe([_bed.TenantId]);
+        _bed.Store.UserLocks.ShouldBe([rita.Id]); // a sign-in in flight serializes on it (review round 2, L-1)
         _bed.Store.ChangeRecords.ShouldHaveSingleItem().Kind.ShouldBe(UserChangeKind.Deactivated);
     }
 
