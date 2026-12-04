@@ -436,6 +436,8 @@ button:hover {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  /* A badge never wraps: a two-line pill loses its shape ("Davet edildi" at 360 px, VERIFY round 1). */
+  white-space: nowrap;
 }
 
 /* Status badges carry a sentence, so they keep sentence case. */
@@ -443,10 +445,6 @@ button:hover {
   font-size: var(--text-sm);
   letter-spacing: 0;
   text-transform: none;
-}
-
-.role-badge {
-  white-space: nowrap;
 }
 
 .role-badge-Admin {

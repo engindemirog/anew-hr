@@ -21,6 +21,10 @@ describe('Users table at narrow widths (spec 0005, VERIFY round 1, M-1)', () => 
     expect(rule('.table-scroll:focus-visible')).toMatch(/outline-offset:\s*-2px/);
   });
 
+  it('never wraps a role or status badge, so the pill keeps its shape ("Davet edildi" at 360 px)', () => {
+    expect(rule('.role-badge,\n.status-badge')).toMatch(/white-space:\s*nowrap/);
+  });
+
   it('keeps an e-mail address on one line, so it never breaks mid-word (B-24)', () => {
     expect(rule('.users-table td:nth-child(2)')).toMatch(/white-space:\s*nowrap/);
     expect(rule('.users-table td:nth-child(2)')).not.toMatch(/overflow-wrap:\s*anywhere/);
