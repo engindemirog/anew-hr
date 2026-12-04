@@ -22,6 +22,60 @@ namespace AnewHr.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.PositionChangeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("OldStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("old_status");
+
+                    b.Property<Guid>("PositionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("position_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_position_change_records");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_position_change_records_actor_user_id");
+
+                    b.HasIndex("PositionId")
+                        .HasDatabaseName("ix_position_change_records_position_id");
+
+                    b.HasIndex("TenantId", "At")
+                        .HasDatabaseName("ix_position_change_records_tenant_id_at");
+
+                    b.ToTable("position_change_records", (string)null);
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.UserChangeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -456,6 +510,103 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("translations", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.Position", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BusinessId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("business_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid?>("HiringManagerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hiring_manager_user_id");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<string>("PostingText")
+                        .IsRequired()
+                        .HasMaxLength(20000)
+                        .HasColumnType("character varying(20000)")
+                        .HasColumnName("posting_text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("title");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("unit");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_positions");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_positions_created_by_user_id");
+
+                    b.HasIndex("HiringManagerUserId")
+                        .HasDatabaseName("ix_positions_hiring_manager_user_id");
+
+                    b.HasIndex("TenantId", "BusinessId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_positions_tenant_id_business_id");
+
+                    b.HasIndex("TenantId", "HiringManagerUserId")
+                        .HasDatabaseName("ix_positions_tenant_id_hiring_manager_user_id");
+
+                    b.HasIndex("TenantId", "Year", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_positions_tenant_id_year_number");
+
+                    b.ToTable("positions", (string)null);
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Tenancy.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -479,6 +630,26 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("tenants", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Persistence.Configurations.PositionNumberCounter", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.Property<int>("LastNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_number");
+
+                    b.HasKey("TenantId", "Year")
+                        .HasName("pk_position_number_counters");
+
+                    b.ToTable("position_number_counters", (string)null);
+                });
+
             modelBuilder.Entity("AnewHr.Persistence.Tenancy.SetupLock", b =>
                 {
                     b.Property<int>("Id")
@@ -496,6 +667,23 @@ namespace AnewHr.Persistence.Migrations
                         .HasDatabaseName("ix_setup_locks_tenant_id");
 
                     b.ToTable("setup_locks", (string)null);
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.PositionChangeRecord", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_position_change_records_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_position_change_records_positions_position_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Audit.UserChangeRecord", b =>
@@ -584,6 +772,39 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_translations_languages_tenant_id_language_tag");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.Position", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_positions_users_created_by_user_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("HiringManagerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_positions_users_hiring_manager_user_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_positions_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Persistence.Configurations.PositionNumberCounter", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_position_number_counters_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("AnewHr.Persistence.Tenancy.SetupLock", b =>

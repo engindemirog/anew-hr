@@ -2,7 +2,10 @@ namespace AnewHr.Application.Common.Persistence;
 
 public interface IUnitOfWork
 {
-    /// <summary>Saves all changes atomically; a uniqueness collision becomes a <c>ConflictException</c>.</summary>
+    /// <summary>
+    /// Saves all changes atomically; a uniqueness collision, or a row changed since it was loaded (its
+    /// concurrency token), becomes a <c>ConflictException</c> with <c>ConflictException.Concurrent</c>.
+    /// </summary>
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>
