@@ -53,7 +53,7 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
 
     public Task<IReadOnlyList<Position>> ListAsync(PositionScope scope, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Position>>(
-            Positions.Where(p => InScope(p, scope)).OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Number).ToList());
+            Positions.Where(p => InScope(p, scope)).OrderByDescending(p => p.Year).ThenByDescending(p => p.Number).ToList());
 
     public uint VersionOf(Position position) => _loadedVersions.TryGetValue(position.Id, out uint loaded) ? loaded : _versions[position.Id];
 

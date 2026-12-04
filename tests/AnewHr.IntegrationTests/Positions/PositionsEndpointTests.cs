@@ -3,6 +3,7 @@ using System.Text.Json;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 using AnewHr.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
 using Shouldly;
 
 namespace AnewHr.IntegrationTests.Positions;
@@ -184,6 +185,35 @@ public sealed class PositionsEndpointTests(PostgresFixture postgres) : IClassFix
             item.GetProperty("hiringManager").GetProperty("fullName").GetString().ShouldBe("Hilal Hiring");
             items[0].GetProperty("hiringManager").ValueKind.ShouldBe(JsonValueKind.Null);
         }
+    }
+
+    [Fact]
+    public async Task AC4_the_list_follows_the_business_number_even_when_creation_times_disagree()
+    {
+        // Parallel creators take their time before waiting on the counter, so a later number can carry an
+        // earlier creation time (VERIFY round 1, L-1). Newest first means by (year, number), deterministically.
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid first = await install.Positions.CreatedAsync(sena, title: "First");
+        Guid second = await install.Positions.CreatedAsync(sena, title: "Second");
+        Guid third = await install.Positions.CreatedAsync(sena, title: "Third");
+        DateTimeOffset now = install.Clock.GetUtcNow();
+        await TestTenants.QueryAsync(install.Factory, async c =>
+        {
+            // Creation times in the reverse of number order: 001 latest, 003 earliest.
+            foreach ((Guid id, int minutes) in new[] { (first, 30), (second, 20), (third, 10) })
+            {
+                await c.Positions.IgnoreQueryFilters().Where(p => p.Id == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, now.AddMinutes(minutes)), TestContext.Current.CancellationToken);
+            }
+
+            return 0;
+        });
+
+        JsonElement[] items = [.. (await install.Positions.ListAsync(sena)).Json.GetProperty("positions").EnumerateArray()];
+
+        items.Select(p => p.GetProperty("businessId").GetString()).ShouldBe(
+            [$"POZ-{install.Year}-003", $"POZ-{install.Year}-002", $"POZ-{install.Year}-001"]);
     }
 
     [Fact]

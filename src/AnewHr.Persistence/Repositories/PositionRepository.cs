@@ -15,7 +15,7 @@ internal sealed class PositionRepository(AnewHrDbContext context) : IPositionRep
 
     public async Task<IReadOnlyList<Position>> ListAsync(PositionScope scope, CancellationToken cancellationToken) =>
         await InScope(context.Positions.AsNoTracking(), scope)
-            .OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Year).ThenByDescending(p => p.Number)
+            .OrderByDescending(p => p.Year).ThenByDescending(p => p.Number) // newest first by business number, deterministic (VERIFY round 1, L-1)
             .ToListAsync(cancellationToken);
 
     public uint VersionOf(Position position) => context.Entry(position).Property<uint>(PositionConfiguration.Version).CurrentValue;

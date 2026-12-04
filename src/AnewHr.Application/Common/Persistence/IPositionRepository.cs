@@ -22,7 +22,7 @@ public interface IPositionRepository
     /// <summary>The position, tracked for a change, if it is inside <paramref name="scope"/>.</summary>
     Task<Position?> FindAsync(Guid id, PositionScope scope, CancellationToken cancellationToken);
 
-    /// <summary>Newest first (spec 0008, Requirement 4).</summary>
+    /// <summary>Newest first by business id: year, then number, descending (spec 0008, Requirement 4; VERIFY round 1, L-1).</summary>
     Task<IReadOnlyList<Position>> ListAsync(PositionScope scope, CancellationToken cancellationToken);
 
     /// <summary>
