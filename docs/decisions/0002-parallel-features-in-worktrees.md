@@ -26,7 +26,7 @@ Features run in parallel, each in its own git worktree, branch, pull request, re
   builds on another's unshipped screens or code waits for it to ship before BUILD (ANALYZE and
   PLAN may run earlier).
 - **One migration in flight.** Only one open feature adds an EF migration at a time. The other
-  rebases after the merge and regenerates its migration.
+  merges `main` in after that merge and regenerates its migration.
 - **First merged wins.** The other merges `main` into its branch (no rebase of a pushed branch: force push is forbidden), resolves the shared files, and runs the
   full check again before its triage or ship gate. A green run from before that merge is not
   evidence.
