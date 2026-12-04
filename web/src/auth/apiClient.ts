@@ -22,6 +22,20 @@ export interface ApiClient {
 
 export const SESSION_URL = '/api/v1/auth/session';
 
+/** The name of the browser-wide lock that serialises session exchanges across tabs. */
+export const SESSION_LOCK = 'anewhr-session';
+
+/**
+ * Runs the exchange under a browser-wide lock where the browser has one (Web Locks API): tabs that
+ * start together then exchange one after another, each with the cookie the previous one left, so a
+ * restored set of tabs never presents a replaced token (review round 1, M-2). Without the API the
+ * exchange runs as before.
+ */
+function underSessionLock<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? (locks.request(SESSION_LOCK, work) as Promise<T>) : work();
+}
+
 async function problemOf(response: Response): Promise<ApiError> {
   try {
     const body = (await response.json()) as { code?: string; errors?: Record<string, string[]> };
@@ -90,7 +104,7 @@ export function createApiClient(): ApiClient {
       return (response.status === 204 ? undefined : await response.json()) as T;
     },
     continueSession() {
-      inFlight ??= exchange().finally(() => {
+      inFlight ??= underSessionLock(exchange).finally(() => {
         inFlight = null;
       });
       return inFlight;
