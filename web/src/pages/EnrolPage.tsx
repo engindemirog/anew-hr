@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth, type EnrolmentConfirmed } from '../auth/useAuth';
 import { CodeField, CodeFailureMessage, codeFailureOf, type CodeFailure } from './CodePage';
@@ -35,6 +35,7 @@ export function EnrolPanel({ onConfirmed }: { onConfirmed: (confirmed: Enrolment
   const [failures, setFailures] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const started = useRef(-1);
+  const keyLabelId = useId();
 
   useEffect(() => {
     // Once per attempt, also under StrictMode: each start replaces the key the person may be scanning.
@@ -98,10 +99,11 @@ export function EnrolPanel({ onConfirmed }: { onConfirmed: (confirmed: Enrolment
           <img className="enrol-qr" src={imageOf(key.qrCodeSvg)} alt={t('secondFactor.enrol.qrAlt')} width={200} height={200} />
         </li>
         <li>
-          <p id="enrol-key-label">{t('secondFactor.enrol.typeKey')}</p>
-          <code className="enrol-key" aria-labelledby="enrol-key-label">
-            {grouped(key.key)}
-          </code>
+          {/* A <code> cannot carry a name (review round 1, I-5): the instruction names the group holding the key. */}
+          <div role="group" aria-labelledby={keyLabelId} className="enrol-key-group">
+            <p id={keyLabelId}>{t('secondFactor.enrol.typeKey')}</p>
+            <code className="enrol-key">{grouped(key.key)}</code>
+          </div>
         </li>
         <li>
           <CodeFailureMessage failure={failure} focusKey={failures} />

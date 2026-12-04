@@ -34,7 +34,8 @@ describe('Enrol screen (spec 0004, AC-1, AC-2, AC-9)', () => {
 
     const image = await screen.findByRole('img', { name: /QR code for your authenticator app.*type the key shown below/ });
     expect(image.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
-    expect(screen.getByText('GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ')).toBeInTheDocument();
+    // Review round 1, I-5: the typed key sits in a group named by its instruction, not on a <code> that cannot be named.
+    expect(screen.getByRole('group', { name: 'Or type this key into the app:' })).toHaveTextContent('GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ');
     expect(screen.getByLabelText('Code from your authenticator app')).toHaveAttribute('autocomplete', 'one-time-code');
   });
 
