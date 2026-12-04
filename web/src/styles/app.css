@@ -1410,6 +1410,12 @@ select {
   overflow-wrap: anywhere;
 }
 
+/* A long unit or hiring-manager name wraps inside its column, even without spaces (review round 3,
+   Low-2). Positions only: User details keeps its e-mail on its own terms. */
+.position-details-list dd {
+  overflow-wrap: anywhere;
+}
+
 .cell-muted {
   color: var(--color-text-muted);
 }

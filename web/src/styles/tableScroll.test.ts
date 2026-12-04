@@ -58,3 +58,16 @@ describe('Positions table and details with a long title (spec 0008, VERIFY round
     expect(rule('.position-heading')).toMatch(/overflow-wrap:\s*anywhere/);
   });
 });
+
+describe('Position details values with long unbroken text (spec 0008, review round 3, Low-2)', () => {
+  const positionDetails = readFileSync(join(import.meta.dirname, '..', 'pages', 'PositionDetailsPage.tsx'), 'utf8');
+
+  it('wraps a unit or hiring-manager value anywhere, so it never leaves its column', () => {
+    expect(positionDetails).toContain('className="details-list position-details-list"');
+    expect(rulesOf('.position-details-list dd')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it('leaves User details as it was: the shared details values get no wrapping rule', () => {
+    expect(rulesOf('.details-list dd')).not.toMatch(/overflow-wrap/);
+  });
+});

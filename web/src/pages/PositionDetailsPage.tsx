@@ -94,7 +94,7 @@ export function PositionDetailsPage({ role }: { role: Role }) {
             <h3 id={cardId} className="card-title details-card-title">
               {t('positionDetails.card')}
             </h3>
-            <dl className="details-list">
+            <dl className="details-list position-details-list">
               <div>
                 <dt>{t('positionDetails.businessId')}</dt>
                 <dd>
