@@ -12,7 +12,11 @@ namespace AnewHr.WebAPI.Controllers;
 /// <summary>The access token goes in the body; the session token only in the HttpOnly cookie.</summary>
 public sealed record AccessTokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
 
-public sealed record SignInRequest(string Email, string Password);
+public sealed record SignInRequest(string Email, string Password)
+{
+    /// <summary>Never prints the password, should the request ever be logged (review round 1, I-1).</summary>
+    public override string ToString() => nameof(SignInRequest);
+}
 
 [ApiController]
 [Route("api/v1/auth")]

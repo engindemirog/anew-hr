@@ -13,6 +13,20 @@ public sealed class PasswordSecrecyTests(PostgresFixture postgres) : IClassFixtu
     private const string WrongPassword = "Unmistakable-Wrong-8642"; // gitleaks:allow test fixture, not a credential
 
     [Fact]
+    public void Request_types_that_carry_a_password_never_print_it()
+    {
+        // Review round 1, I-1: a positional record prints every member, the password included.
+        object[] carriers =
+        [
+            new AnewHr.WebAPI.Controllers.SignInRequest("ada@acme.test", Password),
+            new AnewHr.Application.Features.Auth.Commands.SignIn.SignInCommand("ada@acme.test", Password),
+            new AnewHr.Application.Features.Setup.Commands.RunSetup.RunSetupCommand("Acme", "Ada Admin", "ada@acme.test", Password),
+        ];
+
+        carriers.ShouldAllBe(carrier => !carrier.ToString()!.Contains(Password));
+    }
+
+    [Fact]
     public async Task Passwords_appear_in_no_response_log_or_stored_value()
     {
         var logs = new CapturingLoggerProvider();
