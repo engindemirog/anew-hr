@@ -6,6 +6,11 @@
       "label": "Language",
       "en": "English",
       "tr": "Türkçe"
+    },
+    "skipToContent": "Skip to content",
+    "menu": {
+      "open": "Open menu",
+      "close": "Close menu"
     }
   },
   "status": {
@@ -28,12 +33,13 @@
   },
   "nav": {
     "label": "Main",
-    "home": "Home",
+    "home": "Dashboard",
     "users": "Users"
   },
   "session": {
     "signOut": "Sign out",
-    "signOutFailed": "Sign out did not complete. Check your connection and try again."
+    "signOutFailed": "Sign out did not complete. Check your connection and try again.",
+    "user": "{{name}} ({{role}})"
   },
   "setup": {
     "heading": "Set up your organization",
