@@ -1,24 +1,114 @@
 # Domain
 
-> **Template — filled during bootstrap.** The shared language between business, humans, and agents.
-> If a term isn't here, expect the AI to invent its own meaning for it.
+> The shared language between business, humans, and agents. Source: `anew-hr-domain-brief.pdf`
+> v1.0 (Dec 2026) + bootstrap interview 2026-12-04. If a term isn't here, expect the AI to invent
+> its own meaning for it.
+
+## Product
+
+**ANEW HR** is an open-source HR product focused on the *decision quality* of hiring. Its one
+claim: **every decision has evidence.** The candidate engine produces a criterion-by-criterion
+evidence matrix, not a black-box score; first screening is masked; **no candidate is ever
+rejected automatically** — the engine ranks and explains, a human decides.
+
+**Scope line:** everything touching money and regulation is out (payroll axis); everything
+touching decisions and evidence is in (hiring axis).
+
+- **In scope (v1, 10 weeks):** hiring pipeline (ATS) · Evidence-Based Candidate Engine · talent
+  pool · core employee record · leave management · self-service + reporting · infrastructure
+  (multi-tenant isolation, KVKK data minimization, append-only audit log) · full localization (BR-12).
+- **Roadmap candidates (v2+, not promised):** onboarding, performance cycles, light training
+  tracking, offboarding, pulse surveys.
+- **Permanently out of scope:** payroll / timekeeping / SGK and official filings (integration
+  point only) · shift and overtime planning · fringe benefits · automatic screening-out or
+  rejection (EU AI Act high-risk + KVKK right to object to automated decisions) · national ID and
+  health data · emotion analysis / video interview scoring.
+- **Secondary goal:** the public proof of the ANEW method — a 10-week community challenge
+  (Monday spec session → weekday community BUILD → Friday live REVIEW + triage → CHECK GREEN release).
+
+## Personas
+
+| Persona | Needs |
+|---|---|
+| HR Specialist | Opens positions, sharpens criteria, reviews engine suggestions, interviews with the kit, records the decision with its evidence package. |
+| HR Manager | Funnel metrics (time-to-hire, conversion), engine transparency report, leave approvals; documented answers to audit/management. |
+| Hiring Manager | Follows own positions' pipeline, fills interview rubrics, approves offers. |
+| Employee | Self-service: own record, leave requests, team leave calendar. |
+| Candidate (external) | Application form, KVKK explicit consent, application status, data deletion request. |
+| System Administrator | Tenant/role management, LLM provider configuration (BYO-key), retention policies, languages. |
 
 ## Ubiquitous language
-<!-- One row per term. Same word = same meaning, everywhere: code, specs, conversation. -->
+
+Code, database and API use the **English** term. Turkish is the UI translation (BR-12).
 
 | Term | Meaning | Notes / not to be confused with |
 |---|---|---|
-| | | |
+| Tenant | An organization using the system; the isolation boundary (BR-09). | TR: Kiracı |
+| Unit | An organizational unit inside a tenant. | TR: Birim |
+| User / Role | A login; roles: `HrSpecialist`, `HrManager`, `HiringManager`, `Employee`, `Admin`. | A Candidate is not a User. |
+| Position | An open job, business id `POZ-YYYY-NNN`, with title, unit, status, posting text. | TR: Pozisyon |
+| Posting-to-criteria converter | Engine step that turns posting text into verifiable Criteria. | TR: İlan→kriter dönüştürücü |
+| Criterion | A verifiable requirement of a Position; type `Required` or `Preferred`, with a verifiability note. | TR: Kriter (zorunlu/tercih) |
+| Candidate | A person, business id `A-NNNN`; contact data (masked), consent status + date, retention end, source. | TR: Aday |
+| Application | A Candidate applying to a Position; has a Stage, mask state, optional archive reason. | TR: Başvuru |
+| Stage | Pipeline step: `Screening → Interview → Offer → Outcome`. Changed only by a human (BR-01). | TR: Aşama |
+| Match matrix / MatchAssessment | The engine's per-criterion evaluation of an Application, stamped with engine version. | TR: Eleme matrisi. Not a score. |
+| Label | A matrix row's verdict: `Met`, `NotMet`, `Uncertain`. | TR UI: KARŞILIYOR / KARŞILAMIYOR / BELİRSİZ |
+| Evidence quote + source reference | The verbatim passage (CV sentence, project description) a Label rests on, and where it came from. | TR: Kanıt alıntısı + kaynak. Never translated (BR-12c). |
+| Human override | A human correction of a Label or suggestion, stored separately from engine output (BR-10). | Feeds the transparency report. |
+| Masked screening / Unmask | First evaluation with name, age, gender, photo hidden / revealing them after a human-approved interview decision. | TR: Maskeli ilk değerlendirme · Maskenin açılması |
+| Interview kit / Rubric | Questions generated from `Uncertain` rows + a scoring rubric + interview notes. | TR: Mülakat kiti · Rubrik |
+| Decision evidence package | The hiring decision record: decision (`Offer`/`Archive`), rationale, decider, time. | TR: Karar kanıt paketi |
+| Talent pool | Searchable (semantic, embeddings) set of consenting candidates, with duplicate detection. | TR: Yetenek havuzu |
+| Consent | KVKK explicit consent, with date; prerequisite for pool membership. | TR: Açık rıza |
+| Retention period | How long candidate data is kept; at its end the candidate is anonymized. | TR: Saklama süresi |
+| Transparency report / Override rate | Dashboard of how often humans change engine output (definition: backlog B-6). | TR: Şeffaflık raporu · Değiştirilme oranı |
+| Silent rejection | Any path that removes a candidate without a human action and rationale. **Forbidden.** | TR: Sessiz eleme |
+| Employee / LeaveRequest | Core employee record (no national ID) / a leave request with approval and balance. | TR: Çalışan · İzin talebi |
+| Audit log | Append-only record of stage changes, unmasks, engine calls. | TR: Denetim logu |
+| Language / Translation / Resource key / Default language | A tenant-enabled UI language / the text of a key in a language / the stable key `<module>.<screen>.<element>` / the tenant's fallback language. | BR-12 |
 
 ## Business rules
-<!-- Numbered, testable statements. e.g. "BR-3: An order in status Delivered is immutable." -->
+
+- **BR-01:** No engine output changes an Application's state. Stage changes and archiving are human actions only and require a rationale.
+- **BR-02:** A Label without an evidence quote and source reference is a system error; such a row is never shown.
+- **BR-03:** `Uncertain` is a valid value. The engine never fills it in; `Uncertain` rows become interview questions.
+- **BR-04:** In first screening name, age, gender and photo are hidden. Unmask happens only after a human-approved interview decision, requires the unmask permission, and is audited.
+- **BR-05:** Engine structured output that does not match its schema is rejected and re-requested (bounded retries); free text is never accepted; after the limit the result is `EngineUnavailable` — the engine never guesses.
+- **BR-06:** No rejection notice is sent without human approval.
+- **BR-07:** No candidate enters the talent pool without consent. When the retention period ends, the candidate is anonymized.
+- **BR-08:** Stage changes, unmasks and engine calls are written to the append-only audit log; entries are never updated or deleted.
+- **BR-09:** Data of one tenant is never visible to another.
+- **BR-10:** Human overrides are stored separately from engine output, never overwriting it; the transparency report is computed from them.
+- **BR-11:** Annual leave entitlement follows the basic accrual rule; overlapping leave within a team raises a **warning**, not a block.
+- **BR-12 — Localization:**
+  - a. System texts (UI, e-mails, rejection-notice templates) and reference data (leave types, stage names, rubric templates) are translatable: resource key + language code. No user-facing text is hard-coded. Code, database and identifiers are English.
+  - b. The System Administrator adds/removes languages per tenant; `en` and `tr` exist by default. Each tenant has a default language, which cannot be removed (make another default first). Missing translation → tenant default → `en`; a raw key is never shown.
+  - c. User content (posting text, CVs, interview notes) is stored in its original language and never translated — a translated quote is no longer evidence (BR-02).
+  - d. Engine output: evidence quotes stay in the source language; rationales and interview questions are generated in the requesting user's language. Users choose their UI language; candidates choose the portal language.
+  - e. Removing a language moves its users to the tenant default; its translations are deactivated, not deleted, and return if the language is re-added.
 
 ## Key domain invariants
-<!-- Things that must NEVER be violated, regardless of feature pressure. -->
+
+- The engine ranks and explains; **only a human decides** (BR-01, BR-06). No silent rejection.
+- Every Label shown has its evidence (BR-02); `Uncertain` is asked, never guessed (BR-03, BR-05).
+- Engine output and human overrides never overwrite each other (BR-10).
+- The audit log only grows (BR-08). Tenants never see each other (BR-09).
+- No national ID, health data or raw photos are stored (data minimization, `docs/conventions.md`).
 
 ## Sensitive areas
-<!-- Where a mistake costs money, access or legal standing (e.g. payments, identity, personal
-     data). A spec that touches one says so in Constraints (`Sensitive area: <name>`); there the
-     clarify gate is asked in lite too, every fix round but a documents-only one is
-     re-reviewed, and every criterion is proven red by one deliberate break
-     (workflows/README.md, Modes). "None" is a valid answer. -->
+
+A spec touching one of these says so in Constraints (`Sensitive area: <name>`).
+
+| Id | Area | Why |
+|---|---|---|
+| S1 | **Candidate decisioning** — engine output, stage changes, rejection, decision package (BR-01, 03, 05, 06, 10) | EU AI Act high-risk class; KVKK right to object to automated decisions; the product's core claim. |
+| S2 | **Masking & unmasking** (BR-04) | Identity leakage → discrimination risk; voids the masked-screening claim. |
+| S3 | **Personal data & KVKK** — consent, retention, anonymization, deletion requests, data minimization (BR-07) | Legal obligation; irreversible. |
+| S4 | **Tenant isolation** (BR-09) | One leak = cross-organization disclosure. |
+| S5 | **Access control (RBAC) & authentication** | Bypassing it breaks S1–S4. |
+| S6 | **Audit log** (BR-08) | Append-only is the basis of auditability. |
+| S7 | **LLM provider keys (BYO-key) & prompt boundary** — key storage, what data reaches the prompt | Key leakage; unmasked data reaching the LLM. |
+
+Not sensitive (normal flow): leave management, org chart, reporting screens, localization, talent
+pool search UI (its consent/retention part is S3).
