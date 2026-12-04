@@ -4,6 +4,7 @@ using AnewHr.Persistence.Contexts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Shouldly;
 
 namespace AnewHr.IntegrationTests.Localization;
@@ -111,9 +112,13 @@ public sealed class DefaultLanguageGuardTests(PostgresFixture postgres) : IClass
         // Odd rounds are the spec's case (Türkçe the default: make Deutsch default ‖ remove Türkçe); even rounds
         // aim both at Deutsch (make it default ‖ remove it), the order in which a missing lock loses the default.
         const int Rounds = 16;
-        await using LanguageTestInstall install = await LanguageTestInstall.CreateAsync(postgres.NewInstallation());
+        string connectionString = postgres.NewInstallation();
+        await using LanguageTestInstall install = await LanguageTestInstall.CreateAsync(connectionString);
         await install.Api.AddLanguageAsync(install.Admin, "de", "Deutsch");
+        await using var watcher = new NpgsqlConnection(connectionString);
+        await watcher.OpenAsync(Ct);
         var outcomes = new List<string>();
+        int roundsWithAWaiter = 0;
 
         for (int round = 0; round < Rounds; round++)
         {
@@ -123,9 +128,15 @@ public sealed class DefaultLanguageGuardTests(PostgresFixture postgres) : IClass
                 $"UPDATE languages SET removed_at = NULL, is_default = FALSE; UPDATE languages SET is_default = TRUE WHERE tag = {startDefault}", Ct));
 
             using var start = new Barrier(2);
-            ApiResult[] answers = await Task.WhenAll(
+            Task<ApiResult[]> both = Task.WhenAll(
                 Task.Run(() => { start.SignalAndWait(Ct); return install.Api.MakeDefaultAsync(install.Admin, "de"); }, Ct),
                 Task.Run(() => { start.SignalAndWait(Ct); return install.Api.RemoveLanguageAsync(install.Admin, specCase ? "tr" : "de"); }, Ct));
+            if (await SawALockWaitAsync(watcher, both))
+            {
+                roundsWithAWaiter++;
+            }
+
+            ApiResult[] answers = await both;
 
             await ShouldHaveOneDefaultNotRemovedAsync(install.Factory, $"round {round}");
             answers.ShouldAllBe(a => a.Status == HttpStatusCode.NoContent || a.Status == HttpStatusCode.Conflict || a.Status == HttpStatusCode.NotFound, $"round {round}");
@@ -137,9 +148,26 @@ public sealed class DefaultLanguageGuardTests(PostgresFixture postgres) : IClass
             }
         }
 
-        // Both orders were met: the two requests really ran against each other, not one after the other.
+        // The overlap itself (review round 1, L-2): in at least one round a third connection saw one request
+        // waiting for a lock the other held. Both orders were met as well.
+        roundsWithAWaiter.ShouldBeGreaterThan(0, "no round saw one request wait for the other's lock");
         outcomes.ShouldContain("default first", "the change of default never went first");
         outcomes.ShouldContain("removal first", "the removal never went first");
-        TestContext.Current.TestOutputHelper?.WriteLine(string.Join(", ", outcomes));
+        TestContext.Current.TestOutputHelper?.WriteLine($"{roundsWithAWaiter}/{Rounds} rounds with a waiter; {string.Join(", ", outcomes)}");
+    }
+
+    /// <summary>Polls this database from its own connection until the requests end: did a session wait for a lock?</summary>
+    private static async Task<bool> SawALockWaitAsync(NpgsqlConnection watcher, Task requests)
+    {
+        await using var waiting = new NpgsqlCommand(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')", watcher);
+        await waiting.PrepareAsync(Ct);
+        bool seen = false;
+        while (!requests.IsCompleted)
+        {
+            seen |= (bool)(await waiting.ExecuteScalarAsync(Ct))!;
+        }
+
+        return seen;
     }
 }
