@@ -1,6 +1,6 @@
 # Spec 0001 — Walking skeleton
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
 - Self-critique: done
@@ -64,27 +64,27 @@ behavior. It deliberately adds no business feature: no tenants, users, login, ca
 
 ## Acceptance criteria
 
-- [ ] AC-1 — With the database reachable, the status reports the system up, its version and the database reachable.
-- [ ] AC-2 — With the database unreachable or not answering within 3 seconds, the status still answers within 5 seconds, reports the database unreachable, and its body contains no connection string, host name, exception message or stack trace.
-- [ ] AC-3 — The web app's status panel shows the loading, healthy, degraded and error states, as listed in User experience. The error state offers a retry that asks again.
-- [ ] AC-4 — The web app shows every shell text in English by default. After the switch to Türkçe it shows them in Turkish, and after a reload it is still in Turkish.
-- [ ] AC-5 — A text missing in the chosen language is shown in English. The rendered page never contains a raw resource key.
-- [ ] AC-6 — The language switch and the retry action can be reached and operated from the keyboard and have accessible names. The status panel is a live region.
-- [ ] AC-7 — Verification fails when Domain references another layer (A1), when Application references Persistence, Infrastructure or WebAPI (A2), when a project other than Infrastructure references an LLM provider SDK (A3), or when a request type neither declares its access nor is marked anonymous (default deny).
-- [ ] AC-8 — `./scripts/check` runs every planned step (fast and full profiles). Each test step runs the same number of tests with and without the resource-hygiene switches. The residue test is clean for both profiles, and CI runs the full profile on every push.
+- [x] AC-1 — With the database reachable, the status reports the system up, its version and the database reachable.
+- [x] AC-2 — With the database unreachable or not answering within 3 seconds, the status still answers within 5 seconds, reports the database unreachable, and its body contains no connection string, host name, exception message or stack trace.
+- [x] AC-3 — The web app's status panel shows the loading, healthy, degraded and error states, as listed in User experience. The error state offers a retry that asks again.
+- [x] AC-4 — The web app shows every shell text in English by default. After the switch to Türkçe it shows them in Turkish, and after a reload it is still in Turkish.
+- [x] AC-5 — A text missing in the chosen language is shown in English. The rendered page never contains a raw resource key.
+- [x] AC-6 — The language switch and the retry action can be reached and operated from the keyboard and have accessible names. The status panel is a live region.
+- [x] AC-7 — Verification fails when Domain references another layer (A1), when Application references Persistence, Infrastructure or WebAPI (A2), when a project other than Infrastructure references an LLM provider SDK (A3), or when a request type neither declares its access nor is marked anonymous (default deny).
+- [x] AC-8 — `./scripts/check` runs every planned step (fast and full profiles). Each test step runs the same number of tests with and without the resource-hygiene switches. The residue test is clean for both profiles, and CI runs the full profile on every push.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 after approval |
+| Fix rounds | 2 |
+| Review findings: real / noise / deferred | 10 / 2 / 5 (review 9 / 2 / 1; VERIFY 1 / 0 / 4; deferred as B-9..B-12) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed) |
