@@ -38,7 +38,7 @@ public sealed class UserManagementRolesTests
     {
         // Guards against a scan that silently finds fewer requests (a moved namespace, the wrong assembly).
         UserManagementRequests().Select(t => t.Name).ShouldBe(
-            ["AddUserCommand", "ChangeRoleCommand", "DeactivateUserCommand", "IssueSetupLinkCommand", "ReactivateUserCommand", "GetUserQuery", "ListUsersQuery"],
+            ["AddUserCommand", "ChangeRoleCommand", "DeactivateUserCommand", "IssueSetupLinkCommand", "ReactivateUserCommand", "ResetSecondFactorCommand", "GetUserQuery", "ListUsersQuery"],
             ignoreOrder: true);
     }
 }

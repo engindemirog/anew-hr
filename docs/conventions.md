@@ -130,6 +130,8 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - A narrow-screen media rule of the same specificity overrides an earlier modifier class on the same element (`.app-main` beat `.auth-main`): give the modifier two classes — from spec 0004, review round 5 (B-26).
 - Ending a user's sessions with one statement misses a session being created in parallel — the creator re-checks the user's state under a shared lock, and every continuation re-checks it — from spec 0005, review round 1 (H-1).
 - An explicit row lock added at the start of a transaction changes its lock order: every path that updates the same rows takes them in one order (organization, dependent rows, user) or the database answers a deadlock as a 500 — from spec 0005, review round 2.
+- Two autocommit writes to dependent rows of one parent leave a gap a concurrent delete can land in — write them in one transaction, and have the deleter first lock the row without its state condition (under READ COMMITTED a conditional `UPDATE`/`DELETE` skips a row whose committed version does not match, without waiting) — from spec 0007, review round 1 (M-1).
+- A parallel race test can pass without hitting the race — assert the race was hit (the other side observed waiting) and pair it with a deterministic PostgreSQL test — from spec 0004 (L-a/F-1).
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->

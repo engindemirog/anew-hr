@@ -9,4 +9,7 @@ public enum UserChangeKind
     RoleChanged,
     Deactivated,
     Reactivated,
+
+    /// <summary>An Administrator reset the user's second factor (spec 0007).</summary>
+    SecondFactorReset,
 }

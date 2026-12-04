@@ -76,17 +76,25 @@ public sealed class ConfirmEnrolmentCommandHandler(
             throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCode);
         }
 
-        if (!await secondFactors.TryEnableAsync(user.Id, factor.ProtectedSecret, step, now, cancellationToken))
+        // Switching on and storing the codes are one transaction (spec 0007, review round 1, M-1): an
+        // Administrator's reset between two autocommit writes would delete the factor and then miss the
+        // codes stored after it, leaving them valid for the next enrolment. Lock order: second factor,
+        // then recovery codes, then (their foreign key) a key-share lock on the user, the order of the reset.
+        IReadOnlyList<string> codes = await unitOfWork.InTransactionAsync(async ct =>
         {
-            // A parallel confirmation switched it on first (its recovery codes count), or a restart
-            // replaced the secret this code was checked against: never switch on an unscanned secret (L-1).
-            throw new ConflictException(ConflictException.SecondFactorAlreadyOn);
-        }
+            if (!await secondFactors.TryEnableAsync(user.Id, factor.ProtectedSecret, step, now, ct))
+            {
+                // A parallel confirmation switched it on first (its recovery codes count), or a restart
+                // replaced the secret this code was checked against: never switch on an unscanned secret (L-1).
+                throw new ConflictException(ConflictException.SecondFactorAlreadyOn);
+            }
 
-        IReadOnlyList<string> codes = recoveryCodeFactory.Create(SecondFactorPolicy.RecoveryCodeCount);
-        secondFactors.AddRecoveryCodes(codes.Select(code =>
-            new RecoveryCode(Guid.CreateVersion7(now), user.TenantId, user.Id, recoveryCodeFactory.HashOf(user.Id, code))));
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+            IReadOnlyList<string> created = recoveryCodeFactory.Create(SecondFactorPolicy.RecoveryCodeCount);
+            secondFactors.AddRecoveryCodes(created.Select(code =>
+                new RecoveryCode(Guid.CreateVersion7(now), user.TenantId, user.Id, recoveryCodeFactory.HashOf(user.Id, code))));
+            await unitOfWork.SaveChangesAsync(ct);
+            return created;
+        }, cancellationToken);
 
         SessionStartedResponse? started = null;
         if (await sessions.FindAsync(currentUser.SessionId!.Value, cancellationToken) is { Stage: SessionStage.PendingEnrolment } session)

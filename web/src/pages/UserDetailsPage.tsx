@@ -5,7 +5,7 @@ import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
 import { Dialog } from '../shell/Dialog';
 import { SetupLinkPanel } from './SetupLinkPanel';
-import { RoleBadge, ROLES, StatusBadge, USERS_URL, type IssuedSetupLink, type UserStatus } from './userBadges';
+import { RoleBadge, ROLES, SecondFactorBadge, StatusBadge, USERS_URL, type IssuedSetupLink, type UserStatus } from './userBadges';
 
 interface UserDetails {
   id: string;
@@ -14,6 +14,8 @@ interface UserDetails {
   role: Role;
   status: UserStatus;
   isSelf: boolean;
+  secondFactorOn: boolean;
+  secondFactorRequired: boolean;
 }
 
 type DetailsState =
@@ -23,7 +25,14 @@ type DetailsState =
   | { kind: 'not-found' }
   | { kind: 'forbidden' };
 
-type Change = { kind: 'role'; role: Role } | { kind: 'deactivate' } | { kind: 'reactivate' };
+type Change = { kind: 'role'; role: Role } | { kind: 'deactivate' } | { kind: 'reactivate' } | { kind: 'resetSecondFactor' };
+
+/** Where each change is sent (spec 0005; spec 0007 for the second-factor reset). */
+const CHANGE_PATHS: Record<Exclude<Change['kind'], 'role'>, string> = {
+  deactivate: 'deactivate',
+  reactivate: 'reactivate',
+  resetSecondFactor: 'second-factor/reset',
+};
 
 /** Answers of a refused change the screen explains (spec 0005, Requirement 7). */
 const REFUSALS: Record<string, string> = {
@@ -32,9 +41,13 @@ const REFUSALS: Record<string, string> = {
   'users.deactivated': 'userDetails.refused.changed',
   'users.not-deactivated': 'userDetails.refused.changed',
   'users.not-invited': 'userDetails.refused.changed',
+  'second-factor.off': 'userDetails.refused.secondFactorOff',
 };
 
-/** Users → User details (spec 0005): role, deactivate or reactivate, a new setup link; each change confirmed. */
+/**
+ * Users → User details (spec 0005): role, deactivate or reactivate, a new setup link; spec 0007: the
+ * second-factor state and its reset. Each change is confirmed.
+ */
 export function UserDetailsPage() {
   const { t } = useTranslation();
   const { api } = useAuth();
@@ -100,7 +113,7 @@ export function UserDetailsPage() {
       if (change.kind === 'role') {
         await api.request(`${USERS_URL}/${user.id}/role`, { method: 'PUT', body: { role: change.role } });
       } else {
-        await api.request(`${USERS_URL}/${user.id}/${change.kind}`, { method: 'POST' });
+        await api.request(`${USERS_URL}/${user.id}/${CHANGE_PATHS[change.kind]}`, { method: 'POST' });
       }
       setMessage({ kind: 'done', text: t(`userDetails.done.${change.kind}`, { name: user.fullName }), at: Date.now() });
       focusHeading.current = change.kind !== 'role';
@@ -170,6 +183,12 @@ export function UserDetailsPage() {
                 <StatusBadge status={state.user.status} />
               </dd>
             </div>
+            <div>
+              <dt>{t('userDetails.secondFactor.label')}</dt>
+              <dd>
+                <SecondFactorBadge on={state.user.secondFactorOn} />
+              </dd>
+            </div>
           </dl>
           {state.user.isSelf ? (
             <p className="details-note">{t('userDetails.self')}</p>
@@ -212,6 +231,11 @@ export function UserDetailsPage() {
                     {t('userDetails.deactivate')}
                   </button>
                 )}
+                {state.user.secondFactorOn && (
+                  <button type="button" className="button-danger" disabled={saving} onClick={() => setConfirming({ kind: 'resetSecondFactor' })}>
+                    {t('userDetails.resetSecondFactor')}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -220,7 +244,7 @@ export function UserDetailsPage() {
       {confirming && state.kind === 'loaded' && (
         <Dialog title={t(`userDetails.confirm.${confirming.kind}.title`)} onClose={() => setConfirming(undefined)} busy={saving}>
           <p>
-            {t(`userDetails.confirm.${confirming.kind}.body`, {
+            {t(`userDetails.confirm.${confirming.kind}.${confirming.kind === 'resetSecondFactor' && !state.user.secondFactorRequired ? 'bodyOptional' : 'body'}`, {
               name: state.user.fullName,
               role: confirming.kind === 'role' ? t(`roles.${confirming.role}`) : '',
             })}
@@ -231,7 +255,7 @@ export function UserDetailsPage() {
             </button>
             <button
               type="button"
-              className={confirming.kind === 'deactivate' ? 'button-danger-solid' : 'button-primary'}
+              className={confirming.kind === 'deactivate' || confirming.kind === 'resetSecondFactor' ? 'button-danger-solid' : 'button-primary'}
               disabled={saving}
               aria-busy={saving || undefined}
               data-autofocus

@@ -202,12 +202,14 @@
     "done": {
       "role": "{{name}} için rol değiştirildi.",
       "deactivate": "{{name}} devre dışı bırakıldı.",
-      "reactivate": "{{name}} yeniden etkinleştirildi."
+      "reactivate": "{{name}} yeniden etkinleştirildi.",
+      "resetSecondFactor": "{{name}} için ikinci adım sıfırlandı."
     },
     "refused": {
       "lastAdministrator": "Reddedildi: kuruluşta en az bir etkin Yönetici kalmalıdır.",
       "selfChange": "Reddedildi: kendi rolünüzü değiştiremez, kendinizi devre dışı bırakamazsınız.",
-      "changed": "Reddedildi: bu kullanıcı bu arada değiştirildi. Ayrıntılar artık güncel."
+      "changed": "Reddedildi: bu kullanıcı bu arada değiştirildi. Ayrıntılar artık güncel.",
+      "secondFactorOff": "Reddedildi: bu kullanıcının ikinci adımı zaten kapalı. Ayrıntılar artık güncel."
     },
     "confirm": {
       "role": {
@@ -224,8 +226,20 @@
         "title": "Kullanıcıyı yeniden etkinleştir",
         "body": "{{name}} yeniden etkinleştirilsin mi? Mevcut parolasıyla yeniden oturum açabilir. Hiç parola belirlemediyse bir Yöneticinin yeni bir kurulum bağlantısı vermesi gerekir.",
         "confirm": "Yeniden etkinleştir"
+      },
+      "resetSecondFactor": {
+        "title": "İkinci adımı sıfırla",
+        "body": "{{name}} için ikinci adım sıfırlansın mı? Doğrulama uygulaması ve kurtarma kodları hemen çalışmaz olur ve oturumları sona erer. Bir sonraki girişte yeni bir doğrulama uygulaması kurar.",
+        "bodyOptional": "{{name}} için ikinci adım sıfırlansın mı? Doğrulama uygulaması ve kurtarma kodları hemen çalışmaz olur ve oturumları sona erer. Yeniden açana kadar yalnızca parolasıyla giriş yapar.",
+        "confirm": "Sıfırla"
       }
-    }
+    },
+    "secondFactor": {
+      "label": "İkinci adım",
+      "On": "Açık",
+      "Off": "Kapalı"
+    },
+    "resetSecondFactor": "İkinci adımı sıfırla"
   },
   "setPassword": {
     "heading": "Parolanızı belirleyin",

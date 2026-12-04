@@ -1,6 +1,7 @@
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Security;
 using AnewHr.Domain.Identity;
+using AnewHr.Domain.Tenancy;
 using AnewHr.IntegrationTests.Support;
 using AnewHr.Persistence;
 using AnewHr.Persistence.Contexts;
@@ -142,5 +143,86 @@ public sealed class SecondFactorRepositoryTests(PostgresFixture postgres) : ICla
 
         (await AcceptAsync(services, user.Id, 101)).ShouldBeFalse();
         (await ReadAsync(services, user.Id)).LastAcceptedStep.ShouldBe(102);
+    }
+
+    private static async Task<bool> ResetAsync(ServiceProvider services, Guid userId)
+    {
+        using IServiceScope scope = services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ISecondFactorRepository>().TryResetAsync(userId, Ct);
+    }
+
+    private static async Task AddRecoveryCodesAsync(AnewHrApiFactory factory, User user, int count) =>
+        await TestTenants.QueryAsync(factory, c =>
+        {
+            c.RecoveryCodes.AddRange(Enumerable.Range(0, count).Select(i => new RecoveryCode(Guid.CreateVersion7(), user.TenantId, user.Id, $"rc-{user.Id:N}-{i}")));
+            return c.SaveChangesAsync(Ct);
+        });
+
+    private static Task<(int Factors, int Codes)> CountAsync(AnewHrApiFactory factory, Guid userId) =>
+        TestTenants.QueryAsync(factory, async c => (
+            await c.SecondFactors.IgnoreQueryFilters().CountAsync(f => f.UserId == userId, Ct),
+            await c.RecoveryCodes.IgnoreQueryFilters().CountAsync(r => r.UserId == userId, Ct)));
+
+    [Fact]
+    public async Task Reset_of_an_enabled_factor_deletes_it_and_every_recovery_code_of_that_user_only()
+    {
+        // Spec 0007, AC-1.
+        (AnewHrApiFactory factory, ServiceProvider services, User user) = await EnabledAtStepAsync(100);
+        await using AnewHrApiFactory _ = factory;
+        await using ServiceProvider __ = services;
+        User eve = await TestTenants.AddUserAsync(factory, user.TenantId, "Eve", "eve@acme.test", Role.Employee);
+        var evesFactor = new SecondFactor(eve.Id, eve.TenantId, "k1.eve", DateTimeOffset.UtcNow);
+        evesFactor.TryEnable(100, DateTimeOffset.UtcNow);
+        await StoreAsync(services, evesFactor);
+        await AddRecoveryCodesAsync(factory, user, 10);
+        await AddRecoveryCodesAsync(factory, eve, 10);
+
+        (await ResetAsync(services, user.Id)).ShouldBeTrue();
+
+        (await CountAsync(factory, user.Id)).ShouldBe((0, 0));
+        (await CountAsync(factory, eve.Id)).ShouldBe((1, 10));
+        (await ResetAsync(services, user.Id)).ShouldBeFalse("a second reset finds it already off (AC-4)");
+    }
+
+    [Fact]
+    public async Task Reset_of_a_pending_or_missing_factor_deletes_nothing()
+    {
+        // Spec 0007, AC-4: an enrolment started but not completed counts as off.
+        (AnewHrApiFactory factory, ServiceProvider services, User user) = await InstalledAsync(postgres.NewInstallation());
+        await using AnewHrApiFactory _ = factory;
+        await using ServiceProvider __ = services;
+
+        (await ResetAsync(services, user.Id)).ShouldBeFalse();
+
+        await StoreAsync(services, new SecondFactor(user.Id, user.TenantId, "k1.pending", DateTimeOffset.UtcNow));
+        await AddRecoveryCodesAsync(factory, user, 2);
+
+        (await ResetAsync(services, user.Id)).ShouldBeFalse();
+        (await CountAsync(factory, user.Id)).ShouldBe((1, 2));
+    }
+
+    [Fact]
+    public async Task Reset_of_another_organizations_user_deletes_nothing()
+    {
+        // Spec 0007, AC-5 (S4): the tenant filter of the second-factor delete keeps another organization's
+        // factor. The recovery-code delete runs only after a factor was deleted, so here it never runs; the
+        // codes staying proves that ordering, not that statement's own filter (review round 1, I-1).
+        (AnewHrApiFactory factory, ServiceProvider services, User _) = await InstalledAsync(postgres.NewInstallation());
+        await using AnewHrApiFactory owned = factory;
+        await using ServiceProvider __ = services;
+        Tenant other = await TestTenants.AddTenantAsync(factory, "Other");
+        User stranger = await TestTenants.AddUserAsync(factory, other.Id, "Stranger", "stranger@other.test", Role.Admin);
+        await TestTenants.QueryAsync(factory, c =>
+        {
+            var factor = new SecondFactor(stranger.Id, other.Id, "k1.stranger", DateTimeOffset.UtcNow);
+            factor.TryEnable(100, DateTimeOffset.UtcNow);
+            c.SecondFactors.Add(factor);
+            return c.SaveChangesAsync(Ct);
+        });
+        await AddRecoveryCodesAsync(factory, stranger, 3);
+
+        (await ResetAsync(services, stranger.Id)).ShouldBeFalse();
+
+        (await CountAsync(factory, stranger.Id)).ShouldBe((1, 3));
     }
 }

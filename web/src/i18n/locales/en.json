@@ -202,12 +202,14 @@
     "done": {
       "role": "{{name}}'s role is changed.",
       "deactivate": "{{name}} is deactivated.",
-      "reactivate": "{{name}} is reactivated."
+      "reactivate": "{{name}} is reactivated.",
+      "resetSecondFactor": "{{name}}'s second factor was reset."
     },
     "refused": {
       "lastAdministrator": "Refused: the organization must keep at least one active Administrator.",
       "selfChange": "Refused: you cannot change your own role or deactivate yourself.",
-      "changed": "Refused: this user was changed meanwhile. The details are up to date now."
+      "changed": "Refused: this user was changed meanwhile. The details are up to date now.",
+      "secondFactorOff": "Refused: this user's second factor is already off. The details are up to date now."
     },
     "confirm": {
       "role": {
@@ -224,8 +226,20 @@
         "title": "Reactivate user",
         "body": "Reactivate {{name}}? They can sign in again with their existing password. If they never set one, an Administrator must issue a new setup link.",
         "confirm": "Reactivate"
+      },
+      "resetSecondFactor": {
+        "title": "Reset second factor",
+        "body": "Reset {{name}}'s second factor? Their authenticator app and recovery codes stop working at once, and their sessions end. They set up a new authenticator at their next sign-in.",
+        "bodyOptional": "Reset {{name}}'s second factor? Their authenticator app and recovery codes stop working at once, and their sessions end. They sign in with their password alone until they switch it on again.",
+        "confirm": "Reset"
       }
-    }
+    },
+    "secondFactor": {
+      "label": "Second factor",
+      "On": "On",
+      "Off": "Off"
+    },
+    "resetSecondFactor": "Reset second factor"
   },
   "setPassword": {
     "heading": "Set your password",
