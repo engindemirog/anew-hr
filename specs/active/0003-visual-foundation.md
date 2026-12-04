@@ -60,8 +60,11 @@ like the mockups", 2026-12-04:
    - a sans-serif system font.
 
    Where the reference would break WCAG AA contrast, the nearest compliant shade is used.
-8. Every interactive element shows a visible focus ring in the accent colour. A "Skip to content"
-   link is the first stop for the keyboard.
+8. Every interactive element shows a visible focus ring in the accent colour. On every signed-in
+   screen a "Skip to content" link is the first stop for the keyboard.
+   Clarified at plan approval (R-10) — agent (delegated, ADR-0001), 2026-12-04: the skip link is on
+   signed-in screens only. Setup and Sign in have no repeated navigation to skip (WCAG 2.4.1), and
+   spec 0001's keyboard-order test there stays unchanged (AC-11).
 9. **Narrow screens.** Below 768 px wide, the sidebar folds into a menu button in the top bar, which
    opens and closes the navigation. Nothing scrolls sideways at 360 px wide.
 10. All existing behaviour, texts and keyboard paths from specs 0001 and 0002 stay as they are.
@@ -107,7 +110,7 @@ like the mockups", 2026-12-04:
 - [ ] AC-5 — Setup and Sign in show the centred card with the mark, labelled fields and a full-width primary button. Each field error sits under its field. Invalid credentials, locked, session ended and organization ready each appear as a tinted panel.
 - [ ] AC-6 — The language switch shows the selected language by weight or shape as well as colour, in the top bar and on Setup and Sign in. Switching keeps every behaviour from spec 0001 AC-4.
 - [ ] AC-7 — Every text and badge colour pair used meets WCAG AA (4.5:1 for normal text, 3:1 for large text). The page, sidebar, accent and badge colours are the reference values or their nearest compliant shade.
-- [ ] AC-8 — Every interactive element shows a visible accent focus ring. The first Tab reaches "Skip to content", which moves focus to the main content.
+- [ ] AC-8 — Every interactive element shows a visible accent focus ring. On every signed-in screen the first Tab reaches "Skip to content", which moves focus to the main content.
 - [ ] AC-9 — At 1280 px and 1440 px wide the frame matches the reference. Below 768 px the navigation sits behind a menu button that opens, closes with Escape and returns focus. At 360 px wide and at 200 % zoom nothing scrolls sideways.
 - [ ] AC-10 — Every state listed in User experience is captured in English and Turkish, at 1440 px, and compared with the reference. Narrow navigation is also captured at 360 px. The screenshots are published on the delivery dashboard.
 - [ ] AC-11 — The behaviour tests of specs 0001 and 0002 pass with unchanged assertions.
