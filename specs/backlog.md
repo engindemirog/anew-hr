@@ -56,6 +56,16 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: an Administrator-issued reset link reusing the setup link (single use, 72 h, hash at rest), which also ends the user's sessions; self-service reset by e-mail once e-mail sending exists — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no e-mail sending in v1; spec 0005 covers invited users only
 - **B-27** — `.recovery-code-list` uses `list-style: none`, which drops the list role in WebKit/VoiceOver — Source: spec 0004, review round 5 (I-1) — Severity: Info
   — Recommendation: `role="list"` on the `<ol>` — Deferred by: agent (delegated, ADR-0001), 2026-12-04, label and codes are still read
+- **B-29** — The built-in English and Turkish texts cannot be edited by an organization — Source: spec 0006, ANALYZE (Out of scope) — Severity: open decision
+  — Recommendation: an organization override per key on top of the bundled text, reusing the translation screen — Deferred by: agent (delegated, ADR-0001), 2026-12-04, the product texts are maintained with the product
+- **B-30** — No import or export of translation files — Source: spec 0006, ANALYZE (Out of scope) — Severity: open decision
+  — Recommendation: export and import a flat key → text JSON per language, validated like the translation screen — Deferred by: agent (delegated, ADR-0001), 2026-12-04, the screen covers about 250 texts
+- **B-31** — Right-to-left languages (Arabic, Hebrew, …) are refused; the layout is not mirrored — Source: spec 0006, ANALYZE (Out of scope) — Severity: open decision
+  — Recommendation: `dir="rtl"` on the document for such a language, logical CSS properties throughout, then lift the refusal — Deferred by: agent (delegated, ADR-0001), 2026-12-04, needs a layout pass of every screen
+- **B-32** — Language changes (add, remove, default, translations) are not in the audit log — Source: spec 0006, ANALYZE (Out of scope) — Severity: open decision
+  — Recommendation: append records like 0005's change record if BR-08 is extended to settings — Deferred by: agent (delegated, ADR-0001), 2026-12-04, BR-08 does not list them
+- **B-33** — No limit on the number of languages an organization adds — Source: spec 0006, ANALYZE (Out of scope) — Severity: Info
+  — Recommendation: a configurable limit (for example 20) refused at Add — Deferred by: agent (delegated, ADR-0001), 2026-12-04, expected well under ten
 - **B-34** — Change records written in the same instant have no total order (`Guid.CreateVersion7` is random within a millisecond) — Source: spec 0005, review round 1 (I-1) — Severity: Info
   — Recommendation: a `bigint` identity sequence column for order, when the record screens are built — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no screen reads the order yet
 - **B-35** — The app connects as the table owner, which can disable the append-only trigger — Source: spec 0005, review round 1 (I-2) — Severity: Low

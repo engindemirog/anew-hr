@@ -12,6 +12,11 @@
   `Status:` values (Draft / Approved / In progress / Shipped), `Approved by / on:`, `Source:`.
 - Code identifiers, database objects, enum values, branch names, commit messages: English, always.
   Product UI text is never in code: it comes from resource keys (`docs/domain.md`, BR-12).
+- **Adding product text (spec 0006):** add the key to `web/src/i18n/locales/en.json` and `tr.json`
+  (a test fails on a key missing in either). The English file is also the server's key catalogue,
+  embedded at build time: a new key appears on every added language's translation screen as
+  untranslated, and until it is translated it falls back to the organization's default, then English.
+  A translation keeps the placeholders of its English text (`{{name}}`). Texts are rendered as text only.
 - Agent messages (handoff summaries, refusals, `Next:` lines): chat language; command names, file
   paths and protocol fields verbatim.
 

@@ -33,7 +33,7 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
 |---|---|---|
 | Tenancy | Tenant lifecycle and isolation | Tenant, tenant settings (retention policy, LLM provider config) |
 | Identity | Authentication, users, roles, operation claims | User, Role, OperationClaim, refresh tokens, OTP |
-| Localization | Languages and translations (BR-12) | Language, Translation, tenant default language |
+| Localization | Languages and translations (BR-12); in use since spec 0006 | Language, Translation, tenant default language |
 | Workforce | Core employee record and org chart | Employee, Unit |
 | Leave | Leave types, entitlement, requests, approvals, team calendar | LeaveType, LeaveRequest, LeaveBalance |
 | Recruiting | Positions, criteria, candidates, applications, stages, decisions | Position, Criterion, Candidate, Application, DecisionPackage |
