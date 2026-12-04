@@ -22,12 +22,14 @@ public sealed class MyLanguageTests(PostgresFixture postgres) : IClassFixture<Po
         await install.Api.AddLanguageAsync(install.Admin, "de", "Deutsch");
         string sam = await install.SignedInAsync("sam@acme.test", Role.Employee);
         (await install.Api.MyLanguageAsync(sam)).ShouldBe("en"); // no choice yet: the organization's default
+        (await install.Api.MeAsync(sam)).Json.GetProperty("languageChosen").GetBoolean().ShouldBeFalse(); // F-7
 
         (await install.Api.SetMyLanguageAsync(sam, "DE")).Status.ShouldBe(HttpStatusCode.NoContent);
 
         var otherBrowser = new AuthApi(install.Factory.CreateApiClient());
         string again = (await otherBrowser.SignInFullyAsync("sam@acme.test")).AccessToken;
         (await otherBrowser.MyLanguageAsync(again)).ShouldBe("de");
+        (await otherBrowser.MeAsync(again)).Json.GetProperty("languageChosen").GetBoolean().ShouldBeTrue();
 
         await install.Api.MakeDefaultAsync(install.Admin, "tr");
         (await otherBrowser.MyLanguageAsync(again)).ShouldBe("de"); // their own choice wins over the default

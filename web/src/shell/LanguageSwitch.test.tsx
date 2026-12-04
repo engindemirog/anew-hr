@@ -114,7 +114,7 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
 
   it('shows a signed-in person their own language from any browser', async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr'); // this browser's last choice
-    server.use(languagesReturn(withDeutsch), deutschTexts(), sessionContinues(), meReturns({ ...ada, language: 'de' }));
+    server.use(languagesReturn(withDeutsch), deutschTexts(), sessionContinues(), meReturns({ ...ada, language: 'de', languageChosen: true }));
     renderApp();
 
     await screen.findByRole('link', { name: 'Dashboard' });
@@ -144,6 +144,43 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
     const topBar = screen.getByRole('banner');
     await waitFor(() => expect(within(topBar).getByRole('combobox', { name: 'Language' })).toHaveValue('de'));
     expect(document.documentElement.lang).toBe('de');
+  });
+
+  it('at the first sign-in an account without a choice keeps the language picked on Sign in and saves it (VERIFY round 1, F-7)', async () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de'); // picked on the Sign in card
+    let saved: unknown;
+    server.use(
+      languagesReturn(withDeutsch),
+      deutschTexts(),
+      sessionContinues(),
+      meReturns({ ...ada, language: 'en', languageChosen: false }),
+      http.put(MY_LANGUAGE_URL, async ({ request }) => {
+        saved = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp();
+
+    await screen.findByRole('link', { name: 'Dashboard' });
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByRole('combobox', { name: 'Language' })).toHaveValue('de'));
+    await waitFor(() => expect(saved).toEqual({ tag: 'de' }));
+  });
+
+  it('an account without a choice gets the default when the stored language is not offered, and nothing is saved', async () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'fr');
+    let saved = false;
+    server.use(
+      languagesReturn(withDeutsch),
+      sessionContinues(),
+      meReturns({ ...ada, language: 'en', languageChosen: false }),
+      http.put(MY_LANGUAGE_URL, () => ((saved = true), new HttpResponse(null, { status: 204 }))),
+    );
+    renderApp();
+
+    await screen.findByRole('link', { name: 'Dashboard' });
+    await waitFor(() => expect(document.documentElement.lang).toBe('en'));
+    expect(within(screen.getByRole('banner')).getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+    expect(saved).toBe(false);
   });
 
   it('before sign-in uses the stored choice when the organization offers it', async () => {

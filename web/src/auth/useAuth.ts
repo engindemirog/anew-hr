@@ -10,6 +10,8 @@ export interface CurrentUser {
   organizationName: string;
   /** The language they see: their own choice, else the organization's default (spec 0006, AC-7). */
   language?: string;
+  /** Whether `language` is their own choice; if not, the browser's stored choice is adopted at sign-in (plan 0006, A-19). */
+  languageChosen?: boolean;
 }
 
 /**

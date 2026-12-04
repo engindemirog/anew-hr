@@ -16,7 +16,8 @@ export const textsUrl = (tag: string) => `${LANGUAGES_URL}/${encodeURIComponent(
  * a saved translation shows on the next screen (AC-3). The browser revalidates them by their ETag.
  *
  * Which language is shown: a signed-in person's own (from `me`, AC-7); before sign-in the browser's
- * stored choice if the organization offers it, otherwise the organization's default. Missing texts fall
+ * stored choice if the organization offers it, otherwise the organization's default. An account with no
+ * choice of its own adopts, at sign-in, the browser's stored choice if offered, and saves it (A-19). Missing texts fall
  * back to the default, then English (BR-12d).
  */
 export function LanguagesProvider({ children }: { children: ReactNode }) {
@@ -58,13 +59,18 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       const defaultTag = list.find((language) => language.isDefault)?.tag ?? 'en';
       setFallback(i18n, defaultTag);
 
+      const offered = (tag: string | null): tag is string => tag !== null && list.some((language) => language.tag === tag);
       let target = i18n.language;
+      let adopt: string | null = null;
       if (user && applied.current !== user) {
-        target = user.language ?? target;
+        const stored = storedChoice();
+        // No choice of their own yet: keep what this browser was showing, e.g. picked on Sign in (F-7).
+        adopt = user.languageChosen === false && offered(stored) ? stored : null;
+        target = adopt ?? user.language ?? target;
       } else if (!user && applied.current === undefined) {
         target = storedChoice() ?? defaultTag; // no choice in this browser: the organization's default (F-2)
       }
-      if (!list.some((language) => language.tag === target)) target = defaultTag;
+      if (!offered(target)) target = defaultTag;
 
       try {
         await Promise.all([...new Set([target, defaultTag])].map(loadTexts));
@@ -74,6 +80,13 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       await i18n.changeLanguage(target); // also re-renders with texts just loaded
       applied.current = user;
+      if (adopt) {
+        try {
+          await api.request(MY_LANGUAGE_URL, { method: 'PUT', body: { tag: adopt } });
+        } catch {
+          // Not kept for the account this time; offered again at the next sign-in.
+        }
+      }
     })();
     return () => {
       cancelled = true;

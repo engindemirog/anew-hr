@@ -63,21 +63,22 @@ public sealed class CurrentUserLanguageTests
     private readonly LocalizationTestBed _bed = new();
     private readonly AnewHr.UnitTests.Support.InMemoryIdentityStore _identity = new();
 
-    private async Task<string> LanguageAsync()
+    private async Task<(string Language, bool Chosen)> LanguageAsync()
     {
         _identity.Users.Clear();
         _identity.Users.Add(_bed.Administrator);
         var handler = new AnewHr.Application.Features.Auth.Queries.GetCurrentUser.GetCurrentUserQueryHandler(_bed.CurrentUser, _identity, _identity, _bed.Store);
-        return (await handler.Handle(new AnewHr.Application.Features.Auth.Queries.GetCurrentUser.GetCurrentUserQuery(), _bed.Ct)).Language;
+        var me = await handler.Handle(new AnewHr.Application.Features.Auth.Queries.GetCurrentUser.GetCurrentUserQuery(), _bed.Ct);
+        return (me.Language, me.LanguageChosen);
     }
 
     [Fact]
     public async Task Without_a_choice_the_person_sees_the_organizations_default()
     {
-        (await LanguageAsync()).ShouldBe("en");
+        (await LanguageAsync()).ShouldBe(("en", false));
         _bed.Find("en").ClearDefault();
         _bed.Find("tr").MakeDefault();
-        (await LanguageAsync()).ShouldBe("tr");
+        (await LanguageAsync()).ShouldBe(("tr", false)); // not their choice: a browser's stored choice may be adopted (F-7)
     }
 
     [Fact]
@@ -85,9 +86,9 @@ public sealed class CurrentUserLanguageTests
     {
         Language german = _bed.Add("de");
         _bed.Administrator.ChooseLanguage("de");
-        (await LanguageAsync()).ShouldBe("de");
+        (await LanguageAsync()).ShouldBe(("de", true));
 
         german.Remove(LocalizationTestBed.Start);
-        (await LanguageAsync()).ShouldBe("en");
+        (await LanguageAsync()).ShouldBe(("en", false));
     }
 }
