@@ -76,9 +76,15 @@ public sealed class ContinueSessionCommandHandlerTests
     }
 
     [Fact]
-    public async Task Unknown_or_empty_token_is_refused()
+    public async Task Unknown_token_is_refused_as_ended()
     {
         await ShouldBeEnded("never-issued");
-        await ShouldBeEnded(string.Empty);
+    }
+
+    [Fact]
+    public async Task Missing_token_is_refused_as_no_session()
+    {
+        (await Should.ThrowAsync<AuthenticationFailedException>(() => Continue(string.Empty)))
+            .Code.ShouldBe(AuthenticationFailedException.SessionRequired);
     }
 }

@@ -27,7 +27,8 @@ public sealed class ContinueSessionCommandHandler(
     {
         if (string.IsNullOrEmpty(request.SessionToken))
         {
-            throw new AuthenticationFailedException(AuthenticationFailedException.SessionEnded);
+            // No session was presented at all: nothing ended, so the web app shows no "session ended" message.
+            throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
         }
 
         DateTimeOffset now = timeProvider.GetUtcNow();
