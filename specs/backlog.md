@@ -34,8 +34,6 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: add an absolute upper bound (elapsed < 3 s + 1.5 s) and the no-leak assertions to `Degraded_within_five_seconds_when_database_does_not_answer` — Deferred by: agent (delegated, ADR-0001), 2026-12-04, the unit pin `Probe_limit_is_three_seconds` holds the boundary today
 - **B-11** — The default-deny rule considers only class request types; a `record struct` request would escape it — Source: spec 0001, VERIFY (QA finding 3, `tests/AnewHr.ArchitectureTests/ArchitectureRules.cs`) — Severity: Info
   — Recommendation: include value types and plant a struct request in the self-test — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no struct request exists
-- **B-12** — The language switch shows its selected language only through `aria-pressed`, not visually — Source: spec 0001, VERIFY (QA finding 4, `web/src/shell/LanguageSwitch.tsx`) — Severity: Info
-  — Recommendation: a visible selected state in the first design-system spec — Deferred by: agent (delegated, ADR-0001), 2026-12-04, visual polish is out of scope for 0001
 - **B-13** — Creating further tenants on one installation (SaaS operator onboarding); spec 0002 only creates the first tenant by one-time setup — Source: spec 0002, clarify — Severity: open decision
   — Recommendation: an operator-only flow, decided together with B-5 (self-host vs SaaS) — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no SaaS operator in v1 yet
 - **B-16** — A start-up migration that fails (database down) heals only on restart; status then reports healthy while setup/sign-in fail — Source: spec 0002, review round 1 (L-1, `src/AnewHr.WebAPI/Program.cs`) — Severity: Low
@@ -44,3 +42,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: purge rows with no failures and no lock older than 24 h, in a scheduled job — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no scheduler exists yet
 - **B-18** — The log-capture self-test probes only a category without its own appsettings rule; a future category- or provider-named rule could hide framework Debug lines unseen — Source: spec 0002, review round 4 (I-1, `tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs`) — Severity: Info
   — Recommendation: also log Debug/Trace under `Microsoft.AspNetCore.Probe` in the same self-test when the file is next touched — Deferred by: agent (delegated, ADR-0001), 2026-12-04, correct today by provider-first rule order
+- **B-24** — At 360 px the Users e-mail column breaks addresses mid-word — Source: spec 0003, VERIFY (I-b) — Severity: Info
+  — Recommendation: stack name, e-mail and role as a card per user below 480 px — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no scroll and no content loss; user management (spec 0005) redesigns this table

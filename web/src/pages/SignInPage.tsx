@@ -62,7 +62,7 @@ export function SignInPage({ notice }: { notice: SignInNotice }) {
       <form noValidate onSubmit={(event) => void submit(event)} aria-busy={submitting} className="sign-in-form">
         <Field ref={emailRef} name="email" type="email" label={t('signIn.email')} autoComplete="username" error={errors.email} />
         <Field ref={passwordRef} name="password" type="password" label={t('signIn.password')} autoComplete="current-password" error={errors.password} />
-        <button type="submit" disabled={submitting} className="button-primary">
+        <button type="submit" disabled={submitting} aria-busy={submitting || undefined} className="button-primary">
           {submitting ? t('signIn.submitting') : t('signIn.submit')}
         </button>
       </form>

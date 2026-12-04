@@ -5,6 +5,8 @@ import { BrowserRouter } from 'react-router';
 import { App } from './App';
 import { AuthProvider } from './auth/AuthProvider';
 import { createI18n } from './i18n/i18n';
+import './styles/tokens.css';
+import './styles/app.css';
 
 const i18n = createI18n();
 

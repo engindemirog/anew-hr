@@ -2,3 +2,5 @@
 # spec 0002: PasswordSecrecyTests needs unmistakable passwords to search for; later commits carry gitleaks:allow.
 d67da41ddca37ea84b37e4be061721a0c097e099:tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs:generic-api-key:12
 d67da41ddca37ea84b37e4be061721a0c097e099:tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs:generic-api-key:13
+# spec 0004: the web fixture enrolment key is the public RFC 6238 test seed in base32; later commits carry gitleaks:allow.
+d787b6c0e3aacc04cec69f315534154badd045cf:web/src/test/handlers.ts:generic-api-key:39
