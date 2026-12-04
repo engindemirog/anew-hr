@@ -43,6 +43,13 @@ public sealed class InMemoryIdentityStore :
 
     Task<Session?> ISessionRepository.FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Sessions.Find(s => s.Id == id));
 
+    public Task<int> EndAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        List<Session> live = Sessions.FindAll(s => s.UserId == userId && s.EndedAt is null);
+        live.ForEach(s => s.End(now));
+        return Task.FromResult(live.Count);
+    }
+
     public Task<int> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
     {
         SignInThrottle? throttle = Throttles.Find(t => t.NormalizedEmail == normalizedEmail);
@@ -136,6 +143,8 @@ public sealed class InMemoryIdentityStore :
         session?.Complete(tokenHash, now);
         return Task.FromResult(session is not null);
     }
+
+    public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken) => work(cancellationToken);
 
     /// <summary>Set to make the next save collide, as a concurrent setup would.</summary>
     public bool CollideOnNextSave { get; set; }

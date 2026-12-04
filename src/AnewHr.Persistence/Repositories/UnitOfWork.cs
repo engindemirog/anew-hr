@@ -2,6 +2,7 @@ using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Persistence.Contexts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 
 namespace AnewHr.Persistence.Repositories;
@@ -18,5 +19,13 @@ internal sealed class UnitOfWork(AnewHrDbContext context) : IUnitOfWork
         {
             throw new ConflictException(ConflictException.Concurrent);
         }
+    }
+
+    public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        T result = await work(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
     }
 }

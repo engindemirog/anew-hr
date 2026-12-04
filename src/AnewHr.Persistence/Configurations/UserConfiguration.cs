@@ -15,8 +15,11 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Email).HasMaxLength(User.EmailMaxLength).IsRequired();
         builder.Property(u => u.NormalizedEmail).HasMaxLength(User.EmailMaxLength).IsRequired();
         builder.HasIndex(u => u.NormalizedEmail).IsUnique(); // one login per e-mail across the installation
-        builder.Property(u => u.PasswordHash).HasMaxLength(512).IsRequired();
+        builder.Property(u => u.PasswordHash).HasMaxLength(512); // none until an invited user sets one (spec 0005)
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(32);
+        builder.Property(u => u.Status).HasConversion<string>().HasMaxLength(16);
+        builder.Ignore(u => u.CanSignIn);
+        builder.Ignore(u => u.IsActiveAdministrator);
         builder.HasIndex(u => u.TenantId);
         builder.HasOne<Tenant>().WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.Restrict);
     }

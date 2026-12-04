@@ -25,6 +25,10 @@ public static class PersistenceServiceRegistration
         services.AddScoped<ISecondFactorRepository, SecondFactorRepository>();
         services.AddScoped<ISignInThrottleRepository, SignInThrottleRepository>();
         services.AddScoped<ISignInDirectory, SignInDirectory>();
+        services.AddScoped<ISetupLinkRepository, SetupLinkRepository>();
+        services.AddScoped<ISetupLinkDirectory, SetupLinkDirectory>();
+        services.AddScoped<IUserChangeLog, UserChangeLog>();
+        services.AddScoped<IAdministratorGuard, AdministratorGuard>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }
