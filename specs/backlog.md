@@ -60,3 +60,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: a `bigint` identity sequence column for order, when the record screens are built — Deferred by: agent (delegated, ADR-0001), 2026-12-04, no screen reads the order yet
 - **B-35** — The app connects as the table owner, which can disable the append-only trigger — Source: spec 0005, review round 1 (I-2) — Severity: Low
   — Recommendation: a least-privilege application role (DML only), migrations under the owner — Deferred by: agent (delegated, ADR-0001), 2026-12-04, needs deployment-time role setup
+- **B-36** — At 360 px the Users table caption sits inside the scroll region and scrolls out of view when the table is scrolled right — Source: spec 0005, VERIFY round 2 — Severity: Low
+  — Recommendation: move the caption text to the card heading outside `.table-scroll`, keeping the region's accessible name — Deferred by: agent (delegated, ADR-0001), 2026-12-04, cosmetic, no content lost

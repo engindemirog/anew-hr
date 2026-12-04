@@ -1,6 +1,6 @@
 # Spec 0005 — User management
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0005-plan.md`
@@ -151,31 +151,31 @@ Clarify decisions — agent (delegated, ADR-0001), 2026-12-04:
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An Administrator adds a user with name, e-mail and role. The user appears as *Invited* with that role, and the setup link is shown exactly once.
-- [ ] AC-2 — Adding is refused, with the reason at its field and nothing created, for an empty or 101-character name, an invalid e-mail, and an e-mail already used by any user (letter case and spaces ignored).
-- [ ] AC-3 — The setup link sets a 12–128-character password once. Afterwards the user is *Active* and signs in with it. 11 or 129 characters, or two entries that differ, are refused.
-- [ ] AC-4 — A used link, a link 72 hours or more after issue, a link replaced by a newer one, and a deactivated user's link each show "no longer valid" and set nothing. A link just under 72 hours old still works.
-- [ ] AC-5 — An *Invited* or deactivated user's sign-in gets exactly the answer a wrong password gets, including the lock count of spec 0002.
-- [ ] AC-6 — A role change ends every session of that user: their next request is refused with "session ended", and their next sign-in carries the new role.
-- [ ] AC-7 — Deactivation ends every session of that user at once. Reactivation restores sign-in with the existing password, or returns a user without a password to *Invited*.
-- [ ] AC-8 — Demoting or deactivating the last active Administrator is refused, even when two Administrators act at the same moment. Administrators cannot change their own role or deactivate themselves.
-- [ ] AC-9 — Every other role is refused on every user-management action and sees the no-permission state. A user id of another organization answers "not found".
-- [ ] AC-10 — Adding a user, issuing a link, setting a password through a link, a role change, a deactivation and a reactivation each write one record with actor, time, user and change. No record can be changed or removed. No record holds a password or link.
-- [ ] AC-11 — The setup link appears in no later response, log entry or stored value in readable form.
-- [ ] AC-12 — Users, Add user, Setup link, User details, the confirmations and Set your password show every state listed in User experience, in English and Turkish. Fields are labelled, dialogs trap and return focus, messages are announced, and every action works from the keyboard.
+- [x] AC-1 — An Administrator adds a user with name, e-mail and role. The user appears as *Invited* with that role, and the setup link is shown exactly once.
+- [x] AC-2 — Adding is refused, with the reason at its field and nothing created, for an empty or 101-character name, an invalid e-mail, and an e-mail already used by any user (letter case and spaces ignored).
+- [x] AC-3 — The setup link sets a 12–128-character password once. Afterwards the user is *Active* and signs in with it. 11 or 129 characters, or two entries that differ, are refused.
+- [x] AC-4 — A used link, a link 72 hours or more after issue, a link replaced by a newer one, and a deactivated user's link each show "no longer valid" and set nothing. A link just under 72 hours old still works.
+- [x] AC-5 — An *Invited* or deactivated user's sign-in gets exactly the answer a wrong password gets, including the lock count of spec 0002.
+- [x] AC-6 — A role change ends every session of that user: their next request is refused with "session ended", and their next sign-in carries the new role.
+- [x] AC-7 — Deactivation ends every session of that user at once. Reactivation restores sign-in with the existing password, or returns a user without a password to *Invited*.
+- [x] AC-8 — Demoting or deactivating the last active Administrator is refused, even when two Administrators act at the same moment. Administrators cannot change their own role or deactivate themselves.
+- [x] AC-9 — Every other role is refused on every user-management action and sees the no-permission state. A user id of another organization answers "not found".
+- [x] AC-10 — Adding a user, issuing a link, setting a password through a link, a role change, a deactivation and a reactivation each write one record with actor, time, user and change. No record can be changed or removed. No record holds a password or link.
+- [x] AC-11 — The setup link appears in no later response, log entry or stored value in readable form.
+- [x] AC-12 — Users, Add user, Setup link, User details, the confirmations and Set your password show every state listed in User experience, in English and Turkish. Fields are labelled, dialogs trap and return focus, messages are announced, and every action works from the keyboard.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 3 (each re-reviewed: rounds 2–4); VERIFY 2 rounds |
+| Review findings: real / noise / deferred | 14 / 3 / 2 (review and VERIFY; B-34, B-36) |
+| Regressions introduced | 1 — fix-1 lock created a deadlock (review round 2, M-1), fixed before merge |
+| Bugs escaped to production | 0 (not deployed yet) |
