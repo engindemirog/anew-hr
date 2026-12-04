@@ -48,6 +48,7 @@ Code, database and API use the **English** term. Turkish is the UI translation (
 | User / Role | A login; roles: `HrSpecialist`, `HrManager`, `HiringManager`, `Employee`, `Admin`. | A Candidate is not a User. |
 | User status | `Invited` (added by an Administrator, no password yet) → `Active` (set their password through a setup link) ↔ `Deactivated` (cannot sign in; reactivation restores `Active`, or `Invited` if no password was ever set). Spec 0005. | TR: Davet edildi · Etkin · Devre dışı |
 | Setup link | A one-time link (72 hours, single use) with which an invited person sets their own password. | TR: Kurulum bağlantısı. Not a password reset (backlog B-25). |
+| Second-factor reset | An Administrator clears another user's authenticator and recovery codes and ends their sessions; an Administrator or HR Manager enrols again at the next sign-in. Spec 0007. | TR: İkinci adımı sıfırlama. Never one's own. |
 | Position | An open job, business id `POZ-YYYY-NNN`, with title, unit, status, posting text. | TR: Pozisyon |
 | Posting-to-criteria converter | Engine step that turns posting text into verifiable Criteria. | TR: İlan→kriter dönüştürücü |
 | Criterion | A verifiable requirement of a Position; type `Required` or `Preferred`, with a verifiability note. | TR: Kriter (zorunlu/tercih) |

@@ -71,14 +71,26 @@
     - **Recovery codes:** 10 per enrolment, 50 random bits each (Crockford base32), shown once,
       stored as HMAC-SHA-256 under a key derived from `Auth:SecretKey` (HKDF-SHA-256, info
       "recovery-codes") over user id ‖ code — 50 bits are too few for a plain hash, so the database
-      alone must not reveal them — single-use (one conditional update). They are the only way back in after
-      losing the phone until an administrator reset exists (the follow-up of spec 0005).
+      alone must not reveal them — single-use (one conditional update). After losing the phone they are the person's own way back
+      in; without them, an Administrator's reset is (spec 0007).
     - Switching off needs a current code, counts wrong codes toward the lock, deletes the recovery
       codes, and is refused for the mandatory roles.
     - **Enrolment is trust on first use:** whoever first signs in with an Admin or HR Manager password
       enrols the second factor, so a password leaked before that first sign-in is enough to claim it.
     - Known risk (backlog B-21): switching the second factor on needs only a live session, not the
       password again, so a hijacked session of an optional role could enrol its own authenticator.
+      An Administrator's reset (spec 0007) removes such an authenticator after the fact.
+    - **Administrator reset (spec 0007):** only an Administrator resets another user's second factor,
+      never their own; a user of another organization answers 404 `not-found`. One transaction takes
+      the organization lock, re-checks that the actor is still an active Administrator, deletes the
+      second factor only while it is on (one conditional statement; off or pending answers 409
+      `second-factor.off`, so two parallel resets reset once), then the recovery codes, then holds
+      the user row and ends every session of the user, and appends one `SecondFactorReset` change
+      record. Its lock order is organization, second factor, recovery codes, user, sessions. An
+      Administrator or HR Manager enrols again at the next sign-in, which reopens the trust-on-first-use
+      window above: reset when the person is ready to sign in. No fresh code of the Administrator is
+      asked (a reset lets nobody in without the person's password). An organization's only
+      Administrator who lost both phone and codes has no way back in the product yet (backlog B-37).
 - **User management (spec 0005):** only an Administrator adds users, changes roles, deactivates,
   reactivates and issues setup links; any other role gets 403, and a user id of another
   organization answers 404 `not-found` exactly as an unknown id does (BR-09).
@@ -97,7 +109,7 @@
     Administrators and re-checks that the actor is still one. Two Administrators acting at once are
     serialized, so the organization never loses its last one.
   - **Record of changes (S6):** adding a user, issuing a link, setting a password through a link,
-    a role change, a deactivation and a reactivation each append one `user_change_records` row
+    a role change, a deactivation, a reactivation and a second-factor reset (spec 0007) each append one `user_change_records` row
     (actor, time, user, kind, old and new role) in the same transaction. The code can only append,
     and a database trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` on the table. No record holds a
     password or a link. The trigger does not stop the table owner, which can disable it; the app connects as that owner
