@@ -168,6 +168,22 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
     expect(screen.getByRole('button', { name: 'Türkçe' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('before sign-in with no stored choice uses the organization\'s default (VERIFY round 1, F-2)', async () => {
+    server.use(
+      languagesReturn([
+        { tag: 'en', name: 'English', isDefault: false, isBuiltIn: true },
+        { tag: 'tr', name: 'Türkçe', isDefault: false, isBuiltIn: true },
+        { tag: 'de', name: 'Deutsch', isDefault: true, isBuiltIn: false },
+      ]),
+      deutschTexts(),
+    );
+    renderApp();
+
+    expect(await screen.findByText('Jede Entscheidung hat Belege.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('de');
+    expect(document.documentElement.lang).toBe('de');
+  });
+
   it('drops a removed language from the switch and shows the default from the next screen on', async () => {
     let offered = withDeutsch;
     server.use(

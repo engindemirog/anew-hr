@@ -62,7 +62,7 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       if (user && applied.current !== user) {
         target = user.language ?? target;
       } else if (!user && applied.current === undefined) {
-        target = storedChoice() ?? target;
+        target = storedChoice() ?? defaultTag; // no choice in this browser: the organization's default (F-2)
       }
       if (!list.some((language) => language.tag === target)) target = defaultTag;
 
