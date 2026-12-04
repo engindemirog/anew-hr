@@ -1,11 +1,12 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { LANGUAGE_STORAGE_KEY } from '../i18n/i18n';
 import en from '../i18n/locales/en.json';
 import tr from '../i18n/locales/tr.json';
 import { LANGUAGES_URL, MY_LANGUAGE_URL, textsUrl } from '../i18n/LanguagesProvider';
+import type { LanguageInfo } from '../i18n/useLanguages';
 import { ada, languagesReturn, meReturns, sam, sessionContinues, signInSucceeds, usersReturn } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -216,6 +217,17 @@ describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, rev
   const deutschTexts = () => http.get(textsUrl('de'), () => HttpResponse.json({ 'shell.tagline': 'Jede Entscheidung hat Belege.', 'status.healthy': 'Alles läuft' }));
   const settled = () => http.get('*/__settled', () => new HttpResponse(null, { status: 204 }));
 
+  /** How many times a signed-in run asked for the languages: the provider's run after sign-in starts with that. */
+  let signedInListings = 0;
+  beforeEach(() => {
+    signedInListings = 0;
+  });
+  const languagesOf = (offered: () => LanguageInfo[]) =>
+    http.get(LANGUAGES_URL, ({ request }) => {
+      if (request.headers.get('Authorization')) signedInListings += 1;
+      return HttpResponse.json({ languages: offered() });
+    });
+
   /** Every PUT of the account's language, recorded as it reaches the server. */
   function savedLanguages(status = 204) {
     const puts: unknown[] = [];
@@ -233,12 +245,19 @@ describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, rev
    */
   async function signedInRunShows(lang: string) {
     await screen.findAllByText(new RegExp(sam.fullName)); // signed in: the frame, in any language
+    await waitFor(() => expect(signedInListings).toBeGreaterThan(0)); // the signed-in run has its list
     await waitFor(() => expect(document.documentElement.lang).toBe(lang));
-    await waitFor(() => expect(within(screen.getByRole('banner')).getByRole('combobox')).toHaveValue(lang)); // its label is in that language
-    await fetch(new URL('/__settled', window.location.href));
+    // Round trips after the last signed-in run's list, until no further run starts one: a PUT that run
+    // sends goes out before any later request does.
+    let runs: number;
+    do {
+      runs = signedInListings;
+      await fetch(new URL('/__settled', window.location.href));
+      await fetch(new URL('/__settled', window.location.href));
+    } while (runs !== signedInListings);
   }
 
-  /** Picks a language with the Sign in card's switch, then signs in; `card` holds the card's texts in the default language. */
+  /** Picks a language with the Sign in card's switch, then signs in; `card` holds the card's texts as they show after the pick. */
   async function pickThenSignIn(language: string, card: { email: string; password: string; submit: string } = en.signIn) {
     const user = userEvent.setup();
     await user.selectOptions(await screen.findByRole('combobox'), language);
@@ -250,7 +269,7 @@ describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, rev
 
   it('saves a language picked on Sign in for an account without a choice', async () => {
     const { puts, handler } = savedLanguages();
-    server.use(languagesReturn(offeredWithDefault('en')), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'en', languageChosen: false }), handler, settled());
+    server.use(languagesOf(() => offeredWithDefault('en')), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'en', languageChosen: false }), handler, settled());
     renderApp();
 
     await pickThenSignIn('Deutsch');
@@ -262,7 +281,7 @@ describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, rev
   it('saves nothing when the default changed after this browser showed the old one', async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr'); // shown while Türkçe was the default; never picked
     const { puts, handler } = savedLanguages();
-    server.use(languagesReturn(offeredWithDefault('en')), sessionContinues(), meReturns({ ...sam, language: 'en', languageChosen: false }), handler, settled());
+    server.use(languagesOf(() => offeredWithDefault('en')), sessionContinues(), meReturns({ ...sam, language: 'en', languageChosen: false }), handler, settled());
     renderApp();
 
     await signedInRunShows('en');
@@ -272,7 +291,7 @@ describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, rev
   it('does not adopt another account\'s stored language', async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de'); // the previous person's, on a shared browser
     const { puts, handler } = savedLanguages();
-    server.use(languagesReturn(offeredWithDefault('tr')), deutschTexts(), sessionContinues(), meReturns({ ...sam, language: 'tr', languageChosen: false }), handler, settled());
+    server.use(languagesOf(() => offeredWithDefault('tr')), deutschTexts(), sessionContinues(), meReturns({ ...sam, language: 'tr', languageChosen: false }), handler, settled());
     renderApp();
 
     await signedInRunShows('tr');
@@ -281,7 +300,7 @@ describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, rev
 
   it('saves nothing after a reload once the pick was used at sign-in', async () => {
     const { puts, handler } = savedLanguages(500); // not kept for the account: it still has no choice
-    server.use(languagesReturn(offeredWithDefault('tr')), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'tr', languageChosen: false }), handler, settled());
+    server.use(languagesOf(() => offeredWithDefault('tr')), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'tr', languageChosen: false }), handler, settled());
     renderApp();
     await pickThenSignIn('Deutsch', tr.signIn); // the card shows Türkçe, the default, where Deutsch lacks a text
     await signedInRunShows('de');
@@ -293,5 +312,40 @@ describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, rev
 
     await signedInRunShows('tr');
     expect(puts).toEqual([{ tag: 'de' }]);
+  });
+
+  it('saves nothing when the account already has a choice', async () => {
+    const { puts, handler } = savedLanguages();
+    server.use(languagesOf(() => offeredWithDefault('en')), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'tr', languageChosen: true }), handler, settled());
+    renderApp();
+
+    await pickThenSignIn('Deutsch');
+
+    await signedInRunShows('tr');
+    expect(puts).toEqual([]);
+  });
+
+  it('saves nothing when the picked language is no longer offered at sign-in', async () => {
+    let offered = offeredWithDefault('en');
+    const { puts, handler } = savedLanguages();
+    server.use(languagesOf(() => offered), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'en', languageChosen: false }), handler, settled());
+    renderApp();
+    await pickThenSignIn('Deutsch');
+    offered = offered.filter((language) => language.tag !== 'de'); // removed while the person signs in
+
+    await signedInRunShows('en');
+    expect(puts).toEqual([]);
+  });
+
+  it('saves nothing when the picked language is the default', async () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en'); // the card starts in English
+    const { puts, handler } = savedLanguages();
+    server.use(languagesOf(() => offeredWithDefault('tr')), signInSucceeds(), meReturns({ ...sam, language: 'tr', languageChosen: false }), handler, settled());
+    renderApp();
+
+    await pickThenSignIn('Türkçe', tr.signIn);
+
+    await signedInRunShows('tr');
+    expect(puts).toEqual([]);
   });
 });
