@@ -140,6 +140,35 @@ public sealed class UserLifecycleEndpointTests(PostgresFixture postgres) : IClas
         (await api.SignInAsync("tom@acme.test")).Status.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [InlineData("invited")]
+    [InlineData("deactivated")]
+    public async Task Sign_in_of_an_invited_or_deactivated_user_counts_toward_the_lock_like_a_wrong_password(string kind)
+    {
+        (AnewHrApiFactory factory, AuthApi api, string admin) = await InstallAsync(postgres.NewInstallation());
+        await using AnewHrApiFactory owned = factory;
+        if (kind == "invited")
+        {
+            await api.AddUserAsync(admin, "Rita", "rita@acme.test");
+        }
+        else
+        {
+            User rita = await TestTenants.AddUserAsync(factory, await TestTenants.SetupTenantIdAsync(factory), "Rita", "rita@acme.test", Role.Employee);
+            await api.DeactivateAsync(admin, rita.Id);
+        }
+
+        for (int attempt = 1; attempt <= 5; attempt++)
+        {
+            ApiResult refused = await api.SignInAsync("rita@acme.test"); // the right password, for the deactivated one
+            refused.Status.ShouldBe(HttpStatusCode.Unauthorized);
+            refused.Code.ShouldBe("auth.invalid-credentials");
+        }
+
+        ApiResult locked = await api.SignInAsync("rita@acme.test");
+        locked.Status.ShouldBe(HttpStatusCode.Locked);
+        locked.Code.ShouldBe("auth.locked");
+    }
+
     [Fact]
     public async Task A_deactivated_invited_users_link_stops_working_and_reactivation_returns_them_to_invited()
     {
