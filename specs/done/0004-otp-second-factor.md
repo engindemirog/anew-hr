@@ -110,6 +110,6 @@ Clarify decisions — agent (delegated, ADR-0001), 2026-12-04:
 |---|---|
 | Spec revisions | 0 |
 | Fix rounds | 4 (each re-reviewed: rounds 2–5) |
-| Review findings: real / noise / deferred | 10 / 9 / 7 |
+| Review findings: real / noise / deferred | 9 / 7 / 7 |
 | Regressions introduced | 0 |
 | Bugs escaped to production | 0 (not deployed yet) |
