@@ -55,6 +55,9 @@ public sealed class AuthApi(HttpClient client)
     public Task<ApiResult> ReactivateAsync(string accessToken, Guid userId) =>
         SendAsync(HttpMethod.Post, $"/api/v1/users/{userId}/reactivate", accessToken: accessToken);
 
+    public Task<ApiResult> ResetSecondFactorAsync(string accessToken, Guid userId) =>
+        SendAsync(HttpMethod.Post, $"/api/v1/users/{userId}/second-factor/reset", accessToken: accessToken);
+
     public Task<ApiResult> SetPasswordAsync(string token, string password = StrongPassword, string? repeatPassword = null) =>
         SendAsync(HttpMethod.Post, "/api/v1/setup-links/password", new { token, password, repeatPassword = repeatPassword ?? password });
 
