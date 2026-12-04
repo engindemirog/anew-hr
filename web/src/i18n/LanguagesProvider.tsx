@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { useAuth, type CurrentUser } from '../auth/useAuth';
-import { isBuiltIn, nest, setFallback, storedChoice } from './i18n';
+import { clearPicked, isBuiltIn, markPicked, nest, pickedChoice, setFallback, storedChoice } from './i18n';
 import { BUILT_IN_LANGUAGES, LanguagesContext, type LanguageInfo, type Languages } from './useLanguages';
 
 export const LANGUAGES_URL = '/api/v1/languages';
@@ -17,7 +17,9 @@ export const textsUrl = (tag: string) => `${LANGUAGES_URL}/${encodeURIComponent(
  *
  * Which language is shown: a signed-in person's own (from `me`, AC-7); before sign-in the browser's
  * stored choice if the organization offers it, otherwise the organization's default. An account with no
- * choice of its own adopts, at sign-in, the browser's stored choice if offered, and saves it (A-19). Missing texts fall
+ * choice of its own adopts, at sign-in, a language the person picked with the switch while signed out in
+ * this tab, if offered and not the default, and saves it (A-19). A language the browser merely stored
+ * is never adopted. Missing texts fall
  * back to the default, then English (BR-12d).
  */
 export function LanguagesProvider({ children }: { children: ReactNode }) {
@@ -63,11 +65,10 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       let target = i18n.language;
       let adopt: string | null = null;
       if (user && applied.current !== user) {
-        const stored = storedChoice();
-        // No choice of their own yet: keep what this browser was showing, e.g. picked on Sign in (F-7). The
-        // default is not saved as a choice: the browser stores whatever it showed, and a saved default
-        // would no longer follow the organization's default.
-        adopt = user.languageChosen === false && offered(stored) && stored !== defaultTag ? stored : null;
+        // No choice of their own yet: keep a language picked on Sign in in this tab (A-19). Not the
+        // default: a saved default would no longer follow the organization's default.
+        const picked = pickedChoice();
+        adopt = user.languageChosen === false && offered(picked) && picked !== defaultTag ? picked : null;
         target = adopt ?? user.language ?? target;
       } else if (!user && applied.current === undefined) {
         target = storedChoice() ?? defaultTag; // no choice in this browser: the organization's default (F-2)
@@ -82,6 +83,7 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       if (cancelled) return;
       await i18n.changeLanguage(target); // also re-renders with texts just loaded
       applied.current = user;
+      if (user) clearPicked(); // used by this sign-in, adopted or not: a reload adopts nothing
       if (adopt) {
         try {
           await api.request(MY_LANGUAGE_URL, { method: 'PUT', body: { tag: adopt } });
@@ -103,6 +105,7 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
         // Shown through the fallback chain until the texts arrive.
       }
       await i18n.changeLanguage(tag);
+      if (!user) markPicked(tag);
       if (user) {
         try {
           await api.request(MY_LANGUAGE_URL, { method: 'PUT', body: { tag } });

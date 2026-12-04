@@ -60,6 +60,46 @@ export function storedChoice(storage: Storage | undefined = browserStorage()): s
   return readStored(storage);
 }
 
+export const PICKED_STORAGE_KEY = 'anewhr.language-picked';
+
+function tabStorage(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A language the person picked with the switch while signed out, in this tab (plan 0006, A-19). Only
+ * such a pick is offered to an account without a choice at sign-in; a language the browser merely
+ * stored (shown as the default, or another person's) never is.
+ */
+export function markPicked(tag: string): void {
+  try {
+    tabStorage()?.setItem(PICKED_STORAGE_KEY, tag);
+  } catch {
+    // Blocked: the pick shows here, but is not offered to the account.
+  }
+}
+
+export function pickedChoice(): string | null {
+  try {
+    return tabStorage()?.getItem(PICKED_STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Used once: the sign-in that read it consumes it, adopted or not. */
+export function clearPicked(): void {
+  try {
+    tabStorage()?.removeItem(PICKED_STORAGE_KEY);
+  } catch {
+    // Blocked: nothing was kept.
+  }
+}
+
 export interface CreateI18nOptions {
   resources?: Resource;
   storage?: Storage | undefined;

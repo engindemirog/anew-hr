@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { LANGUAGE_STORAGE_KEY } from '../i18n/i18n';
+import en from '../i18n/locales/en.json';
+import tr from '../i18n/locales/tr.json';
 import { LANGUAGES_URL, MY_LANGUAGE_URL, textsUrl } from '../i18n/LanguagesProvider';
-import { ada, languagesReturn, meReturns, sessionContinues, usersReturn } from '../test/handlers';
+import { ada, languagesReturn, meReturns, sam, sessionContinues, signInSucceeds, usersReturn } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
@@ -146,46 +148,6 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
     expect(document.documentElement.lang).toBe('de');
   });
 
-  it('at the first sign-in an account without a choice keeps the language picked on Sign in and saves it (VERIFY round 1, F-7)', async () => {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de'); // picked on the Sign in card
-    let saved: unknown;
-    server.use(
-      languagesReturn(withDeutsch),
-      deutschTexts(),
-      sessionContinues(),
-      meReturns({ ...ada, language: 'en', languageChosen: false }),
-      http.put(MY_LANGUAGE_URL, async ({ request }) => {
-        saved = await request.json();
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    renderApp();
-
-    await screen.findByRole('link', { name: 'Dashboard' });
-    await waitFor(() => expect(within(screen.getByRole('banner')).getByRole('combobox', { name: 'Language' })).toHaveValue('de'));
-    await waitFor(() => expect(saved).toEqual({ tag: 'de' }));
-  });
-
-  it.each([
-    ['fr', 'not offered'],
-    ['en', 'the default'],
-  ])('an account without a choice gets the default and nothing is saved when the stored language (%s) is %s', async (stored) => {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, stored);
-    let saved = false;
-    server.use(
-      languagesReturn(withDeutsch),
-      sessionContinues(),
-      meReturns({ ...ada, language: 'en', languageChosen: false }),
-      http.put(MY_LANGUAGE_URL, () => ((saved = true), new HttpResponse(null, { status: 204 }))),
-    );
-    renderApp();
-
-    await screen.findByRole('link', { name: 'Dashboard' });
-    await waitFor(() => expect(document.documentElement.lang).toBe('en'));
-    expect(within(screen.getByRole('banner')).getByRole('combobox', { name: 'Language' })).toHaveValue('en');
-    expect(saved).toBe(false);
-  });
-
   it('before sign-in uses the stored choice when the organization offers it', async () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de');
     server.use(languagesReturn(withDeutsch), deutschTexts());
@@ -245,5 +207,91 @@ describe('the organization\'s languages in every switch (spec 0006, AC-7, AC-8, 
     expect(within(topBar).queryByRole('button', { name: 'Deutsch' })).not.toBeInTheDocument();
     expect(within(topBar).getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
     expect(document.documentElement.lang).toBe('en');
+  });
+});
+
+describe('adopting a language picked on Sign in (spec 0006, AC-7; plan A-19, review round 3)', () => {
+  const offeredWithDefault = (defaultTag: string) =>
+    ['en', 'tr', 'de'].map((tag) => ({ tag, name: { en: 'English', tr: 'Türkçe', de: 'Deutsch' }[tag]!, isDefault: tag === defaultTag, isBuiltIn: tag !== 'de' }));
+  const deutschTexts = () => http.get(textsUrl('de'), () => HttpResponse.json({ 'shell.tagline': 'Jede Entscheidung hat Belege.', 'status.healthy': 'Alles läuft' }));
+  const settled = () => http.get('*/__settled', () => new HttpResponse(null, { status: 204 }));
+
+  /** Every PUT of the account's language, recorded as it reaches the server. */
+  function savedLanguages(status = 204) {
+    const puts: unknown[] = [];
+    const handler = http.put(MY_LANGUAGE_URL, async ({ request }) => {
+      const at = puts.push('arriving') - 1;
+      puts[at] = await request.json();
+      return new HttpResponse(null, { status });
+    });
+    return { puts, handler };
+  }
+
+  /**
+   * The signed-in run has shown `lang`; one more round trip after it, so a PUT that run sent has reached
+   * the server before a test says none was sent (review round 3, M-2).
+   */
+  async function signedInRunShows(lang: string) {
+    await screen.findAllByText(new RegExp(sam.fullName)); // signed in: the frame, in any language
+    await waitFor(() => expect(document.documentElement.lang).toBe(lang));
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByRole('combobox')).toHaveValue(lang)); // its label is in that language
+    await fetch(new URL('/__settled', window.location.href));
+  }
+
+  /** Picks a language with the Sign in card's switch, then signs in; `card` holds the card's texts in the default language. */
+  async function pickThenSignIn(language: string, card: { email: string; password: string; submit: string } = en.signIn) {
+    const user = userEvent.setup();
+    await user.selectOptions(await screen.findByRole('combobox'), language);
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveDisplayValue(language));
+    await user.type(screen.getByLabelText(card.email), 'sam@acme.test');
+    await user.type(screen.getByLabelText(card.password), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: card.submit }));
+  }
+
+  it('saves a language picked on Sign in for an account without a choice', async () => {
+    const { puts, handler } = savedLanguages();
+    server.use(languagesReturn(offeredWithDefault('en')), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'en', languageChosen: false }), handler, settled());
+    renderApp();
+
+    await pickThenSignIn('Deutsch');
+
+    await signedInRunShows('de');
+    expect(puts).toEqual([{ tag: 'de' }]);
+  });
+
+  it('saves nothing when the default changed after this browser showed the old one', async () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'tr'); // shown while Türkçe was the default; never picked
+    const { puts, handler } = savedLanguages();
+    server.use(languagesReturn(offeredWithDefault('en')), sessionContinues(), meReturns({ ...sam, language: 'en', languageChosen: false }), handler, settled());
+    renderApp();
+
+    await signedInRunShows('en');
+    expect(puts).toEqual([]);
+  });
+
+  it('does not adopt another account\'s stored language', async () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'de'); // the previous person's, on a shared browser
+    const { puts, handler } = savedLanguages();
+    server.use(languagesReturn(offeredWithDefault('tr')), deutschTexts(), sessionContinues(), meReturns({ ...sam, language: 'tr', languageChosen: false }), handler, settled());
+    renderApp();
+
+    await signedInRunShows('tr');
+    expect(puts).toEqual([]);
+  });
+
+  it('saves nothing after a reload once the pick was used at sign-in', async () => {
+    const { puts, handler } = savedLanguages(500); // not kept for the account: it still has no choice
+    server.use(languagesReturn(offeredWithDefault('tr')), deutschTexts(), signInSucceeds(), meReturns({ ...sam, language: 'tr', languageChosen: false }), handler, settled());
+    renderApp();
+    await pickThenSignIn('Deutsch', tr.signIn); // the card shows Türkçe, the default, where Deutsch lacks a text
+    await signedInRunShows('de');
+    expect(puts).toEqual([{ tag: 'de' }]);
+
+    cleanup(); // the reload: same tab, same session
+    server.use(sessionContinues());
+    renderApp();
+
+    await signedInRunShows('tr');
+    expect(puts).toEqual([{ tag: 'de' }]);
   });
 });
