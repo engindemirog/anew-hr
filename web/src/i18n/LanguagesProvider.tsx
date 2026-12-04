@@ -82,6 +82,8 @@ export function LanguagesProvider({ children }: { children: ReactNode }) {
       }
       if (cancelled) return;
       await i18n.changeLanguage(target); // also re-renders with texts just loaded
+      // A newer run took over while the language changed: it marks the person applied and adopts (L-1).
+      if (cancelled) return;
       applied.current = user;
       if (user) clearPicked(); // used by this sign-in, adopted or not: a reload adopts nothing
       if (adopt) {
