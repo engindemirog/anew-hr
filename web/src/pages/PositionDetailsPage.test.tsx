@@ -72,6 +72,17 @@ describe('Position details (spec 0008, AC-4, AC-6, AC-7, AC-10)', () => {
     if (status === 'Draft') expect(within(group).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/positions/p-1/edit');
   });
 
+  it('lays the actions out as a left-aligned row inside the actions area, as User details does (VERIFY round 1, L-2)', async () => {
+    server.use(sessionContinues(), meReturns(mert), ...positionOrganization({ positions: [aPosition({ status: 'Draft' })] }).handlers);
+    renderApp(undefined, { route: '/positions/p-1' });
+
+    const group = await screen.findByRole('group', { name: 'Actions' });
+    // .details-actions is a column (spec 0005); the row is a separate .inline-controls inside it, never the same element.
+    expect(group).toHaveClass('inline-controls');
+    expect(group).not.toHaveClass('details-actions');
+    expect(group.parentElement).toHaveClass('details-actions');
+  });
+
   it('shows a hiring manager the details with no action (AC-7)', async () => {
     server.use(sessionContinues(), meReturns(hilal), ...positionOrganization().handlers);
     renderApp(undefined, { route: '/positions/p-1' });

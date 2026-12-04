@@ -129,27 +129,30 @@ export function PositionDetailsPage({ role }: { role: Role }) {
               </div>
             </dl>
             {managesPositions(role) && (
-              <div role="group" aria-label={t('positionDetails.actions')} className="details-actions inline-controls">
-                {state.position.status === 'Draft' && (
-                  <Link to={`/positions/${state.position.id}/edit`} className="button-secondary">
-                    {t('positionDetails.edit')}
-                  </Link>
-                )}
-                {state.position.status === 'Draft' && (
-                  <button type="button" className="button-primary button-inline" onClick={() => setConfirming('open')}>
-                    {t('positionDetails.open')}
-                  </button>
-                )}
-                {state.position.status !== 'Closed' && (
-                  <button type="button" className="button-danger" onClick={() => setConfirming('close')}>
-                    {t('positionDetails.close')}
-                  </button>
-                )}
-                {state.position.status === 'Closed' && (
-                  <button type="button" className="button-primary button-inline" onClick={() => setConfirming('reopen')}>
-                    {t('positionDetails.reopen')}
-                  </button>
-                )}
+              // The actions area (a column, spec 0005) holds one left-aligned row of actions, as on User details (L-2).
+              <div className="details-actions">
+                <div role="group" aria-label={t('positionDetails.actions')} className="inline-controls">
+                  {state.position.status === 'Draft' && (
+                    <Link to={`/positions/${state.position.id}/edit`} className="button-secondary">
+                      {t('positionDetails.edit')}
+                    </Link>
+                  )}
+                  {state.position.status === 'Draft' && (
+                    <button type="button" className="button-primary button-inline" onClick={() => setConfirming('open')}>
+                      {t('positionDetails.open')}
+                    </button>
+                  )}
+                  {state.position.status !== 'Closed' && (
+                    <button type="button" className="button-danger" onClick={() => setConfirming('close')}>
+                      {t('positionDetails.close')}
+                    </button>
+                  )}
+                  {state.position.status === 'Closed' && (
+                    <button type="button" className="button-primary button-inline" onClick={() => setConfirming('reopen')}>
+                      {t('positionDetails.reopen')}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </section>
