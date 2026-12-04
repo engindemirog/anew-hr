@@ -1,4 +1,6 @@
+using AnewHr.Application.Common.Localization;
 using AnewHr.Application.Common.Security;
+using AnewHr.Infrastructure.Localization;
 using AnewHr.Infrastructure.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +24,7 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
         services.AddSingleton<IRecoveryCodeFactory, RecoveryCodeFactory>();
         services.AddSingleton<IQrCodeRenderer, QrCodeSvg>();
+        services.AddSingleton<ITextCatalogue, EmbeddedTextCatalogue>();
         return services;
     }
 }

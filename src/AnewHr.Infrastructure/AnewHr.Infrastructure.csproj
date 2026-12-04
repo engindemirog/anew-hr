@@ -9,4 +9,8 @@
   <ItemGroup>
     <ProjectReference Include="..\AnewHr.Application\AnewHr.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Spec 0006: the product's keys and English texts, from the web app's own file (one source). -->
+    <EmbeddedResource Include="..\..\web\src\i18n\locales\en.json" LogicalName="AnewHr.Localization.en.json" Link="Localization\en.json" />
+  </ItemGroup>
 </Project>
