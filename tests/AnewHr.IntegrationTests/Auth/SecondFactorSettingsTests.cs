@@ -61,6 +61,7 @@ public sealed class SecondFactorSettingsTests(PostgresFixture postgres) : IClass
         await using AnewHrApiFactory _ = factory;
         string token = (await api.SignInAsync("sam@acme.test")).AccessToken;
 
+        int confirmedRounds = 0;
         for (int round = 0; round < 8; round++)
         {
             string scanned = (await api.StartEnrolmentAsync(token)).Json.GetProperty("key").GetString()!;
@@ -70,14 +71,19 @@ public sealed class SecondFactorSettingsTests(PostgresFixture postgres) : IClass
 
             if (confirmed.Status != HttpStatusCode.OK)
             {
-                continue; // a restart replaced the key before the confirmation: nothing switched on
+                // A restart replaced the key first: refused, nothing switched on (review round 2, L-a).
+                confirmed.Code.ShouldBeOneOf("second-factor.already-on", "auth.invalid-code");
+                continue;
             }
 
+            confirmedRounds++;
             restarts.Where(r => r.Status != HttpStatusCode.OK).ShouldAllBe(r => r.Code == "second-factor.already-on");
             _time.Advance(TimeSpan.FromMinutes(1));
             ApiResult off = await api.DisableSecondFactorAsync(token, TotpClock.CodeNow(scanned, _time)); // only the scanned key's code works
             off.Status.ShouldBe(HttpStatusCode.NoContent, $"round {round}: the enabled factor no longer holds the scanned secret");
         }
+
+        confirmedRounds.ShouldBeGreaterThan(0, "no round switched the factor on, so the race was never checked");
     }
 
     [Theory]
