@@ -3,6 +3,8 @@ namespace AnewHr.Domain.Identity;
 /// <summary>
 /// Consecutive failed sign-ins per normalized e-mail, whether or not the e-mail belongs to a login,
 /// so the locked answer never reveals whether an account exists (spec 0002, Requirement 3).
+/// An attempt is reserved before the password is checked; the persistence layer performs these
+/// same rules in one atomic statement each (review round 1, H-1).
 /// </summary>
 public sealed class SignInThrottle
 {
@@ -25,9 +27,8 @@ public sealed class SignInThrottle
 
     public DateTimeOffset? LockedUntil { get; private set; }
 
-    public bool IsLockedAt(DateTimeOffset now) => LockedUntil is { } until && now < until;
-
-    public void RecordFailure(DateTimeOffset now)
+    /// <summary>Counts an attempt; an expired lock starts a new series. Returns the attempt's number.</summary>
+    public int ReserveAttempt(DateTimeOffset now)
     {
         if (LockedUntil is { } until && now >= until)
         {
@@ -36,7 +37,17 @@ public sealed class SignInThrottle
         }
 
         ConsecutiveFailures++;
-        if (ConsecutiveFailures >= FailureLimit)
+        if (ConsecutiveFailures > FailureLimit && LockedUntil is null)
+        {
+            LockedUntil = now + LockDuration;
+        }
+
+        return ConsecutiveFailures;
+    }
+
+    public void LockFrom(DateTimeOffset now)
+    {
+        if (LockedUntil is null || now >= LockedUntil)
         {
             LockedUntil = now + LockDuration;
         }

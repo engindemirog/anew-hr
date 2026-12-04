@@ -23,8 +23,10 @@ public sealed class SignInCommandHandler(
         DateTimeOffset now = timeProvider.GetUtcNow();
 
         // Counted per e-mail whether or not it belongs to a login: the lock reveals nothing (Requirement 3).
-        SignInThrottle? throttle = await throttles.FindAsync(email, cancellationToken);
-        if (throttle is not null && throttle.IsLockedAt(now))
+        // The attempt is reserved atomically before the password check, so parallel attempts cannot
+        // slip past the limit (review round 1, H-1).
+        int attempt = await throttles.ReserveAttemptAsync(email, now, cancellationToken);
+        if (attempt > SignInThrottle.FailureLimit)
         {
             throw new AuthenticationFailedException(AuthenticationFailedException.Locked);
         }
@@ -43,18 +45,15 @@ public sealed class SignInCommandHandler(
 
         if (!passwordMatches || user is null)
         {
-            if (throttle is null)
+            if (attempt >= SignInThrottle.FailureLimit)
             {
-                throttle = new SignInThrottle(email);
-                throttles.Add(throttle);
+                await throttles.LockAsync(email, now, cancellationToken);
             }
 
-            throttle.RecordFailure(now);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
             throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCredentials);
         }
 
-        throttle?.Reset();
+        await throttles.ResetAsync(email, cancellationToken);
         SessionToken sessionToken = sessionTokens.Create();
         var session = new Session(Guid.CreateVersion7(now), user.TenantId, user.Id, sessionToken.Hash, now);
         sessions.Add(session);

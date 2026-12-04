@@ -40,6 +40,27 @@ public sealed class SignInEndpointTests(PostgresFixture postgres) : IClassFixtur
         wrongPassword.SessionCookie.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task Parallel_wrong_attempts_cannot_pass_the_lock()
+    {
+        // Review round 1, H-1: parallel attempts used to read the same count and lose updates.
+        await using var factory = new AnewHrApiFactory(postgres.NewInstallation(), migrate: true);
+        var api = new AuthApi(factory.CreateApiClient());
+        await api.SetupAsync(email: "ada@acme.test");
+
+        foreach (string email in new[] { "ada@acme.test", "nobody@acme.test" })
+        {
+            ApiResult[] answers = await Task.WhenAll(
+                Enumerable.Range(0, 10).Select(_ => api.SignInAsync(email, "not the password at all")));
+
+            answers.ShouldAllBe(a => a.Status == HttpStatusCode.Unauthorized || a.Status == HttpStatusCode.Locked);
+            answers.Count(a => a.Status == HttpStatusCode.Unauthorized).ShouldBeLessThanOrEqualTo(5);
+            ApiResult afterwards = await api.SignInAsync(email, AuthApi.StrongPassword);
+            afterwards.Status.ShouldBe(HttpStatusCode.Locked);
+            afterwards.Code.ShouldBe("auth.locked");
+        }
+    }
+
     private static string WithoutTraceId(ApiResult result) =>
         string.Join(",", result.Json.EnumerateObject().Where(p => p.Name != "traceId").Select(p => $"{p.Name}={p.Value}"));
 }

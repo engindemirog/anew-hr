@@ -38,10 +38,29 @@ public sealed class InMemoryIdentityStore :
 
     Task<Session?> ISessionRepository.FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Sessions.Find(s => s.Id == id));
 
-    public Task<SignInThrottle?> FindAsync(string normalizedEmail, CancellationToken cancellationToken) =>
-        Task.FromResult(Throttles.Find(t => t.NormalizedEmail == normalizedEmail));
+    public Task<int> ReserveAttemptAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        SignInThrottle? throttle = Throttles.Find(t => t.NormalizedEmail == normalizedEmail);
+        if (throttle is null)
+        {
+            throttle = new SignInThrottle(normalizedEmail);
+            Throttles.Add(throttle);
+        }
 
-    public void Add(SignInThrottle throttle) => _pending.Add(throttle);
+        return Task.FromResult(throttle.ReserveAttempt(now));
+    }
+
+    public Task LockAsync(string normalizedEmail, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.LockFrom(now);
+        return Task.CompletedTask;
+    }
+
+    public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken)
+    {
+        Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.Reset();
+        return Task.CompletedTask;
+    }
 
     public Task<User?> FindUserByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         Task.FromResult(Users.Find(u => u.NormalizedEmail == normalizedEmail));
@@ -70,7 +89,6 @@ public sealed class InMemoryIdentityStore :
                 case Tenant t: Tenants.Add(t); break;
                 case User u: Users.Add(u); break;
                 case Session s: Sessions.Add(s); break;
-                case SignInThrottle th: Throttles.Add(th); break;
             }
         }
 
