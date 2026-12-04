@@ -72,13 +72,36 @@
       stored as HMAC-SHA-256 under a key derived from `Auth:SecretKey` (HKDF-SHA-256, info
       "recovery-codes") over user id ‖ code — 50 bits are too few for a plain hash, so the database
       alone must not reveal them — single-use (one conditional update). They are the only way back in after
-      losing the phone until an administrator reset exists (spec 0005).
+      losing the phone until an administrator reset exists (the follow-up of spec 0005).
     - Switching off needs a current code, counts wrong codes toward the lock, deletes the recovery
       codes, and is refused for the mandatory roles.
     - **Enrolment is trust on first use:** whoever first signs in with an Admin or HR Manager password
       enrols the second factor, so a password leaked before that first sign-in is enough to claim it.
     - Known risk (backlog B-21): switching the second factor on needs only a live session, not the
       password again, so a hijacked session of an optional role could enrol its own authenticator.
+- **User management (spec 0005):** only an Administrator adds users, changes roles, deactivates,
+  reactivates and issues setup links; any other role gets 403, and a user id of another
+  organization answers 404 `not-found` exactly as an unknown id does (BR-09).
+  - **Invited and deactivated users** cannot sign in: they get the wrong-password answer, the same
+    dummy-hash work, and count toward the lock.
+  - **Setup link:** 32 random bytes (base64url), stored only as a SHA-256 hash, shown once to the
+    Administrator (`Cache-Control: no-store`). The secret travels in the URL **fragment**
+    (`/set-password#t=…`), which reaches no server log, and in the POST body. One conditional update
+    uses it at most once: unused, not replaced, under 72 hours old, and its user still invited. A
+    new link, or a deactivation, replaces the unused ones. Every failure answers the same
+    `setup-link.invalid`.
+  - **Role change and deactivation end every session** of that user at once (one statement); the
+    session-live check of every request refuses them, and the next sign-in carries the new role.
+  - **Last Administrator:** a role change or deactivation takes the organization's row lock
+    (`SELECT … FOR UPDATE` on the tenant) before it reads the user, then counts the other active
+    Administrators and re-checks that the actor is still one. Two Administrators acting at once are
+    serialized, so the organization never loses its last one.
+  - **Record of changes (S6):** adding a user, issuing a link, setting a password through a link,
+    a role change, a deactivation and a reactivation each append one `user_change_records` row
+    (actor, time, user, kind, old and new role) in the same transaction. The code can only append,
+    and a database trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` on the table. No record holds a
+    password or a link.
+  - Forgotten passwords of active users have no flow yet (backlog B-25).
 - **Candidates:** a separate flow from staff authentication; its shape is decided in the ATS spec
   (backlog B-1, recommended: form + one-time magic link, no password).
 - **Default deny:** every command/query declares its roles/operation claims (`ISecuredRequest`);
