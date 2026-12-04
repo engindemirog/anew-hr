@@ -137,6 +137,7 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - An explicit row lock added at the start of a transaction changes its lock order: every path that updates the same rows takes them in one order (organization, dependent rows, user) or the database answers a deadlock as a 500 — from spec 0005, review round 2.
 - i18next also interprets `$t()` nesting, `{{x, format}}` and `{{- x}}` in resource text — validate admin-entered translations against the strict `{{name}}` grammar and disable nesting — from spec 0006, review round 1 (M-1).
 - Two autocommit writes to dependent rows of one parent leave a gap a concurrent delete can land in — write them in one transaction, and have the deleter first lock the row without its state condition (under READ COMMITTED a conditional `UPDATE`/`DELETE` skips a row whose committed version does not match, without waiting) — from spec 0007, review round 1 (M-1).
+- A lock on a referenced user (e.g. a position's hiring manager) must come after the organization row: AdministratorGuard locks tenant then user; the reverse deadlocks — from spec 0008, review round 1 (I-3).
 - A parallel race test can pass without hitting the race — assert the race was hit (the other side observed waiting) and pair it with a deterministic PostgreSQL test — from spec 0004 (L-a/F-1).
 
 ## Enforced by tooling
