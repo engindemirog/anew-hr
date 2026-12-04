@@ -94,6 +94,8 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
 - nArchitecture `AuthorizationBehavior` lets the role claim `"Admin"` pass every request (a hidden superuser) — register `SecuredRequestAuthorizationBehavior` instead and list Admin explicitly where it is allowed — from spec 0002, PLAN.
 - A single-use token exchanged twice at start-up (React StrictMode runs effects twice) ends the session as a replay — run the start-up exchange once and share one in-flight exchange between callers — from spec 0002, BUILD.
 - A feature folder named `System` shadows the `System` namespace — name it after the capability (`SystemStatus`) — from spec 0001.
+- The same holds for a domain type: a namespace segment named like an entity (`Features.SecondFactor`) hides the type `SecondFactor` inside it — use the plural (`SecondFactors`) — from spec 0004, BUILD.
+- A sign-in step after the password must not end the failure series early: reset the lock count only when the whole sign-in completes, or a guesser re-enters the password to wipe out wrong codes — from spec 0004, BUILD.
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->
