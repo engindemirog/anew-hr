@@ -27,8 +27,8 @@ Features run in parallel, each in its own git worktree, branch, pull request, re
   PLAN may run earlier).
 - **One migration in flight.** Only one open feature adds an EF migration at a time. The other
   rebases after the merge and regenerates its migration.
-- **First merged wins.** The other rebases onto `main`, resolves the shared files, and runs the
-  full check again before its triage or ship gate. A green run from before the rebase is not
+- **First merged wins.** The other merges `main` into its branch (no rebase of a pushed branch: force push is forbidden), resolves the shared files, and runs the
+  full check again before its triage or ship gate. A green run from before that merge is not
   evidence.
 - **Separate dev ports per worktree,** so two dev servers never meet. Tests use random ports
   already.
@@ -38,7 +38,7 @@ Features run in parallel, each in its own git worktree, branch, pull request, re
 ## Consequences
 
 - **Gains:** throughput, and a visible demonstration that the gates hold per feature.
-- **Costs:** rebases, and a second full run after them. More local load, which is why two is the
+- **Costs:** merges from `main`, and a second full run after them. More local load, which is why two is the
   default.
 - **Revisit:** when the community opens, contributors work in their own clones, and this ADR's
   rules become the coordination rules for open pull requests.
