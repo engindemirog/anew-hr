@@ -6,7 +6,10 @@
 ## Secrets
 - Secrets never enter the repo, specs, prompts, or chat. `.env` is gitignored; provide `.env.example`.
 - Agents never print secret values, even when debugging.
-- Development secrets: `dotnet user-secrets` and `.env` (both outside git).
+- Development secrets: `dotnet user-secrets` and `.env` (both outside git). The local database
+  connection string, for example:
+  `dotnet user-secrets set ConnectionStrings:AnewHr "Host=localhost;Port=5432;Database=anewhr;Username=…;Password=…" --project src/AnewHr.WebAPI`.
+  No credential, not even a local placeholder, is committed.
 - **BYO-key LLM keys** are stored **encrypted** in the database (ASP.NET Data Protection; key ring
   on a volume for self-host, in a KMS for SaaS). A key never appears in a response, log or
   telemetry — only its last 4 characters are shown (S7).
@@ -15,7 +18,7 @@
 - Packages come only from nuget.org (`nuget.config` clears machine-wide sources).
 
 ## Input & output
-- Validation at the boundary: every command/query has a FluentValidation validator (nArchitecture
+- Validation at the boundary: every command/query that carries input has a FluentValidation validator (nArchitecture
   validation behavior). The current `TenantId` comes from the authenticated token, never from the
   request body.
 - **File uploads (CVs):** size limit, type allow-list (PDF, DOCX, TXT) checked by content
