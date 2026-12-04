@@ -29,7 +29,8 @@
   "nav": {
     "label": "Ana menü",
     "home": "Ana sayfa",
-    "users": "Kullanıcılar"
+    "users": "Kullanıcılar",
+    "security": "Güvenliğim"
   },
   "session": {
     "signOut": "Çıkış yap",
@@ -88,5 +89,62 @@
     "email": "Geçerli bir e-posta adresi girin.",
     "password-length": "Parola 12 ile 128 karakter arasında olmalıdır.",
     "invalid": "Bu değer geçerli değil."
+  },
+  "secondFactor": {
+    "codeLabel": "Doğrulama uygulamanızdaki kod",
+    "verify": "Devam et",
+    "verifying": "Kontrol ediliyor…",
+    "cancel": "Vazgeç ve çıkış yap",
+    "retry": "Tekrar dene",
+    "invalidCode": "Bu kod doğru değil. Uygulamayı kontrol edip tekrar deneyin.",
+    "codeRequired": "Kodu girin.",
+    "serverError": "Bir sorun oluştu. Lütfen tekrar deneyin.",
+    "code": {
+      "heading": "Kodunuzu girin",
+      "intro": "Doğrulama uygulamanızı açın ve ANEW HR için gösterilen 6 haneli kodu girin.",
+      "recoveryIntro": "Kaydettiğiniz kurtarma kodlarından birini girin. Her biri bir kez çalışır.",
+      "recoveryLabel": "Kurtarma kodu",
+      "useRecovery": "Bunun yerine kurtarma kodu kullan",
+      "useApp": "Bunun yerine doğrulama uygulamasını kullan"
+    },
+    "enrol": {
+      "heading": "İkinci adımı kurun",
+      "intro": "Rolünüz her girişte bir doğrulama uygulamasından kod gerektirir. Devam etmek için şimdi kurun.",
+      "loading": "Anahtarınız hazırlanıyor…",
+      "scan": "Bu görseli doğrulama uygulamanızla tarayın.",
+      "qrAlt": "Doğrulama uygulamanız için QR kod. Tarayamıyorsanız aşağıdaki anahtarı yazın.",
+      "typeKey": "Ya da bu anahtarı uygulamaya yazın:",
+      "codeHint": "Uygulamanın şimdi gösterdiği 6 haneli kodu girin.",
+      "submit": "Aç"
+    },
+    "recovery": {
+      "heading": "Kurtarma kodlarınızı saklayın",
+      "intro": "Telefonunuzu kaybederseniz bu kodların her biri sizi bir kez içeri alır. Yalnızca şimdi gösterilirler: güvenli bir yerde saklayın.",
+      "listLabel": "Kurtarma kodları",
+      "copy": "Kodları kopyala",
+      "copied": "Kodlar kopyalandı.",
+      "copyFailed": "Kopyalama olmadı. Kodları seçip kendiniz kopyalayın.",
+      "confirm": "Bu kurtarma kodlarını sakladım",
+      "continue": "Devam et"
+    },
+    "security": {
+      "heading": "Güvenliğim",
+      "loading": "Güvenlik ayarlarınız yükleniyor…",
+      "error": "Güvenlik ayarlarınız yüklenemedi.",
+      "factorHeading": "İkinci adım",
+      "on": "Açık: her girişte doğrulama uygulamanızdan kod istenir.",
+      "off": "Kapalı: giriş için yalnızca parolanız yeterli.",
+      "codesLeft_one": "{{count}} kurtarma kodu kaldı.",
+      "codesLeft_other": "{{count}} kurtarma kodu kaldı.",
+      "mandatory": "Rolünüz ikinci adımı gerektirir; bu yüzden kapatılamaz.",
+      "switchOn": "Aç",
+      "switchOff": "Kapat",
+      "switchOffHeading": "İkinci adımı kapat",
+      "confirmSwitchOff": "Kapat",
+      "back": "Geri",
+      "enrolHeading": "İkinci adımı aç",
+      "switchedOn": "İkinci adım açık.",
+      "switchedOff": "İkinci adım kapalı."
+    }
   }
 }

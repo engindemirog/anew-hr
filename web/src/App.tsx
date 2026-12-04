@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, Route, Routes } from 'react-router';
 import { useAuth } from './auth/useAuth';
+import { CodePage } from './pages/CodePage';
+import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
+import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
+import { SecurityPage } from './pages/SecurityPage';
 import { SetupPage } from './pages/SetupPage';
 import { SignInPage } from './pages/SignInPage';
 import { UsersPage } from './pages/UsersPage';
@@ -10,7 +14,7 @@ import { LanguageSwitch } from './shell/LanguageSwitch';
 import { StatusPanel } from './system/StatusPanel';
 
 /**
- * The shell (spec 0001) with the screens of spec 0002. Markup only: semantic elements and stable
+ * The shell (spec 0001) with the screens of specs 0002 and 0004. Markup only: semantic elements and stable
  * class names; the visual design is applied later without touching behaviour or tests.
  * The system status sits before <main>, so the shell's keyboard order stays as in spec 0001.
  */
@@ -36,6 +40,9 @@ export function App() {
                     <Link to="/users">{t('nav.users')}</Link>
                   </li>
                 )}
+                <li>
+                  <Link to="/security">{t('nav.security')}</Link>
+                </li>
               </ul>
             </nav>
             <div className="session-summary">
@@ -114,11 +121,33 @@ function Screens() {
           <Route path="*" element={<Navigate to="/sign-in" replace />} />
         </Routes>
       );
+    case 'second-factor':
+      return (
+        <Routes>
+          <Route path="/sign-in/code" element={<CodePage />} />
+          <Route path="*" element={<Navigate to="/sign-in/code" replace />} />
+        </Routes>
+      );
+    case 'enrolment':
+      return (
+        <Routes>
+          <Route path="/sign-in/enrol" element={<EnrolPage />} />
+          <Route path="*" element={<Navigate to="/sign-in/enrol" replace />} />
+        </Routes>
+      );
+    case 'recovery-codes':
+      return (
+        <Routes>
+          <Route path="/sign-in/recovery-codes" element={<RecoveryCodesPage codes={state.codes} />} />
+          <Route path="*" element={<Navigate to="/sign-in/recovery-codes" replace />} />
+        </Routes>
+      );
     case 'signed-in':
       return (
         <Routes>
           <Route path="/" element={<HomePage user={state.user} />} />
           <Route path="/users" element={<UsersPage organizationName={state.user.organizationName} />} />
+          <Route path="/security" element={<SecurityPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       );
