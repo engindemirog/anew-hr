@@ -15,21 +15,32 @@ public sealed record ReactivateUserCommand(Guid UserId) : IRequest<ReactivateUse
 
 public sealed record ReactivateUserResponse(UserStatus Status);
 
-public sealed class ReactivateUserCommandHandler(UserAdministration administration, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+public sealed class ReactivateUserCommandHandler(
+    UserAdministration administration,
+    IAdministratorGuard guard,
+    ISetupLinkRepository setupLinks,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
     : IRequestHandler<ReactivateUserCommand, ReactivateUserResponse>
 {
-    public async Task<ReactivateUserResponse> Handle(ReactivateUserCommand request, CancellationToken cancellationToken)
-    {
-        User user = await administration.FindAsync(request.UserId, cancellationToken);
-        if (user.Status != UserStatus.Deactivated)
+    public Task<ReactivateUserResponse> Handle(ReactivateUserCommand request, CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync(async ct =>
         {
-            throw new ConflictException(ConflictException.NotDeactivated);
-        }
+            // Serialized with link issues and deactivations of the organization (review round 1, L-1).
+            await guard.LockOrganizationAsync(administration.TenantId, ct);
+            User user = await administration.FindAsync(request.UserId, ct);
+            if (user.Status != UserStatus.Deactivated)
+            {
+                throw new ConflictException(ConflictException.NotDeactivated);
+            }
 
-        DateTimeOffset now = timeProvider.GetUtcNow();
-        user.Reactivate();
-        administration.Record(user, UserChangeKind.Reactivated, now);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return new ReactivateUserResponse(user.Status);
-    }
+            DateTimeOffset now = timeProvider.GetUtcNow();
+            user.Reactivate();
+
+            // No link from before the deactivation works again: an Administrator issues a new one (L-1).
+            await setupLinks.ReplaceUnusedAsync(user.Id, now, ct);
+            administration.Record(user, UserChangeKind.Reactivated, now);
+            await unitOfWork.SaveChangesAsync(ct);
+            return new ReactivateUserResponse(user.Status);
+        }, cancellationToken);
 }

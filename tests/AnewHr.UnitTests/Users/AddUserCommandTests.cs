@@ -19,7 +19,7 @@ public sealed class AddUserCommandTests
             .Handle(new AddUserCommand(name, email, role), Ct);
 
     private Task<IssuedSetupLink> IssueAsync(Guid userId) =>
-        new IssueSetupLinkCommandHandler(_bed.Administration, _bed.Store, _bed.Tokens, _bed.Store, _bed.Time)
+        new IssueSetupLinkCommandHandler(_bed.Administration, _bed.Store, _bed.Store, _bed.Tokens, _bed.Store, _bed.Time)
             .Handle(new IssueSetupLinkCommand(userId), Ct);
 
     [Fact]
@@ -98,6 +98,18 @@ public sealed class AddUserCommandTests
         _bed.Store.SetupLinks.Single(l => l.TokenHash == _bed.Tokens.HashOf(first.Token)).ReplacedAt.ShouldBe(Start.AddHours(1));
         _bed.Store.SetupLinks.Single(l => l.TokenHash == _bed.Tokens.HashOf(second.Token)).ReplacedAt.ShouldBeNull();
         _bed.Store.ChangeRecords.Count(r => r.Kind == UserChangeKind.SetupLinkIssued).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_link_is_issued_under_the_organization_lock()
+    {
+        // Review round 1, L-1: parallel issues and a deactivation of the same user serialize on it.
+        IssuedSetupLink first = await AddAsync("Rita", "rita@acme.test");
+        _bed.Store.OrganizationLocks.Clear();
+
+        await IssueAsync(first.UserId);
+
+        _bed.Store.OrganizationLocks.ShouldBe([_bed.TenantId]);
     }
 
     [Theory]

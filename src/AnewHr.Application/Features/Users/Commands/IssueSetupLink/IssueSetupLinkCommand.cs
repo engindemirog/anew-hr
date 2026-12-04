@@ -16,6 +16,7 @@ public sealed record IssueSetupLinkCommand(Guid UserId) : IRequest<IssuedSetupLi
 
 public sealed class IssueSetupLinkCommandHandler(
     UserAdministration administration,
+    IAdministratorGuard guard,
     ISetupLinkRepository setupLinks,
     ISetupLinkTokenFactory tokens,
     IUnitOfWork unitOfWork,
@@ -25,6 +26,9 @@ public sealed class IssueSetupLinkCommandHandler(
     public Task<IssuedSetupLink> Handle(IssueSetupLinkCommand request, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync(async ct =>
         {
+            // Held until commit: a parallel issue or deactivation of the same user waits here and then reads
+            // the user afresh, so at most one link stays usable (review round 1, L-1).
+            await guard.LockOrganizationAsync(administration.TenantId, ct);
             User user = await administration.FindAsync(request.UserId, ct);
             if (user.Status != UserStatus.Invited)
             {

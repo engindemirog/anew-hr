@@ -22,7 +22,7 @@ public sealed class UserLifecycleCommandTests
         new DeactivateUserCommandHandler(_bed.Administration, _bed.Store, _bed.Store, _bed.Store, _bed.Store, _bed.Time).Handle(new DeactivateUserCommand(userId), Ct);
 
     private Task<ReactivateUserResponse> ReactivateAsync(Guid userId) =>
-        new ReactivateUserCommandHandler(_bed.Administration, _bed.Store, _bed.Time).Handle(new ReactivateUserCommand(userId), Ct);
+        new ReactivateUserCommandHandler(_bed.Administration, _bed.Store, _bed.Store, _bed.Store, _bed.Time).Handle(new ReactivateUserCommand(userId), Ct);
 
     [Fact]
     public async Task A_role_change_ends_every_session_of_that_user_only_and_is_recorded()
@@ -159,6 +159,21 @@ public sealed class UserLifecycleCommandTests
         (await ReactivateAsync(rita.Id)).Status.ShouldBe(UserStatus.Invited);
         tom.CanSignIn.ShouldBeTrue();
         _bed.Store.ChangeRecords.Select(r => r.Kind).ShouldBe([UserChangeKind.Reactivated, UserChangeKind.Reactivated]);
+    }
+
+    [Fact]
+    public async Task Reactivation_takes_the_organization_lock_and_replaces_an_unused_link()
+    {
+        // Review round 1, L-1: a link left from before the deactivation does not work again.
+        User rita = _bed.Add("Rita", status: UserStatus.Invited);
+        rita.Deactivate();
+        var link = new SetupLink(Guid.NewGuid(), _bed.TenantId, rita.Id, "hash", Start);
+        _bed.Store.SetupLinks.Add(link);
+
+        await ReactivateAsync(rita.Id);
+
+        link.ReplacedAt.ShouldBe(Start);
+        _bed.Store.OrganizationLocks.ShouldBe([_bed.TenantId]);
     }
 
     [Fact]
