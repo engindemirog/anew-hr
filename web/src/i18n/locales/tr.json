@@ -321,5 +321,115 @@
     "saved": "Çeviri kaydedildi: {{text}}",
     "cleared": "Çeviri temizlendi: {{text}}",
     "serverError": "Bu çeviri kaydedilemedi. Lütfen tekrar deneyin."
+  },
+  "recruiting": {
+    "nav": "İşe Alım"
+  },
+  "positionStatus": {
+    "Draft": "Taslak",
+    "Open": "Açık",
+    "Closed": "Kapalı"
+  },
+  "positions": {
+    "heading": "Pozisyonlar",
+    "new": "Yeni pozisyon",
+    "loading": "Pozisyonlar yükleniyor…",
+    "error": "Pozisyonlar yüklenemedi.",
+    "retry": "Tekrar dene",
+    "noPermission": "Pozisyonları görme yetkiniz yok.",
+    "empty": "Henüz pozisyon yok. İlkini Yeni pozisyon ile oluşturun.",
+    "emptyHiringManager": "Sizi işe alım yöneticisi olarak belirten pozisyon yok.",
+    "caption": "{{organization}} pozisyonları",
+    "businessId": "No",
+    "title": "Başlık",
+    "unit": "Birim",
+    "hiringManager": "İşe alım yöneticisi",
+    "status": "Durum",
+    "none": "Yok"
+  },
+  "positionForm": {
+    "newHeading": "Yeni pozisyon",
+    "editHeading": "{{businessId}} düzenle",
+    "back": "Pozisyonlara dön",
+    "backToPosition": "Pozisyona dön",
+    "title": "Başlık",
+    "unit": "Birim",
+    "unitHint": "Kullanılan bir birimi seçin ya da yenisini yazın.",
+    "hiringManager": "İşe alım yöneticisi",
+    "hiringManagerNone": "Yok",
+    "hiringManagerHint": "İşe alım yöneticisi bu pozisyonu yalnızca görüntüler.",
+    "formerHiringManager": "{{name}} (artık işe alım yöneticisi değil)",
+    "postingText": "İlan metni",
+    "postingTextHint": "Pozisyon açılmadan önce gereklidir. Yazıldığı gibi gösterilir.",
+    "saveDraft": "Taslağı kaydet",
+    "save": "Kaydet",
+    "saving": "Kaydediliyor…",
+    "cancel": "Vazgeç",
+    "loading": "Yükleniyor…",
+    "error": "Form yüklenemedi.",
+    "retry": "Tekrar dene",
+    "noPermission": "Pozisyonları değiştirme yetkiniz yok.",
+    "notFound": "Bu pozisyon bulunamadı.",
+    "notDraft": "Bu pozisyon artık taslak değil; düzenlenemez.",
+    "changed": "Siz açtıktan sonra bu pozisyonu başka biri değiştirdi. Değişiklikleriniz kaydedilmedi. Güncel hâlini görmek için yeniden yükleyin.",
+    "reload": "Yeniden yükle",
+    "serverError": "Pozisyon kaydedilemedi. Lütfen tekrar deneyin.",
+    "required": "Bu alan zorunludur.",
+    "titleTooLong": "Bu çok uzun: en fazla 150 karakter.",
+    "unitTooLong": "Bu çok uzun: en fazla 100 karakter.",
+    "postingTextTooLong": "Bu çok uzun: en fazla 20.000 karakter.",
+    "hiringManagerInvalid": "Etkin bir işe alım yöneticisi ya da Yok seçin.",
+    "invalid": "Bu değer geçerli değil."
+  },
+  "positionDetails": {
+    "heading": "Pozisyon",
+    "back": "Pozisyonlara dön",
+    "loading": "Pozisyon yükleniyor…",
+    "error": "Pozisyon yüklenemedi.",
+    "retry": "Tekrar dene",
+    "notFound": "Bu pozisyon bulunamadı.",
+    "noPermission": "Pozisyonları görme yetkiniz yok.",
+    "card": "Pozisyon bilgileri",
+    "businessId": "Pozisyon no",
+    "unit": "Birim",
+    "hiringManager": "İşe alım yöneticisi",
+    "status": "Durum",
+    "created": "Oluşturuldu",
+    "opened": "Açıldı",
+    "closed": "Kapandı",
+    "none": "Yok",
+    "notYet": "Henüz değil",
+    "postingText": "İlan metni",
+    "postingTextEmpty": "Henüz ilan metni yok.",
+    "actions": "İşlemler",
+    "edit": "Düzenle",
+    "open": "Pozisyonu aç",
+    "close": "Pozisyonu kapat",
+    "reopen": "Pozisyonu yeniden aç",
+    "done": {
+      "open": "{{businessId}} açıldı.",
+      "close": "{{businessId}} kapatıldı.",
+      "reopen": "{{businessId}} yeniden açıldı."
+    }
+  },
+  "positionDialog": {
+    "open": {
+      "title": "{{businessId}} açılsın mı?",
+      "body": "“{{title}}” işe alıma açılır. Alanları artık düzenlenemez."
+    },
+    "close": {
+      "title": "{{businessId}} kapatılsın mı?",
+      "body": "“{{title}}” kapatılır: işe alım durur. Daha sonra yeniden açabilirsiniz.",
+      "bodyDraft": "“{{title}}” taslağı hiç açılmadan kapatılır. Numarası bir daha kullanılmaz."
+    },
+    "reopen": {
+      "title": "{{businessId}} yeniden açılsın mı?",
+      "body": "“{{title}}” yeniden işe alıma açılır."
+    },
+    "saving": "Kaydediliyor…",
+    "postingTextRequired": "Bu taslağın henüz ilan metni yok. Açmadan önce düzenleyip ekleyin.",
+    "changed": "Bu pozisyonu bu arada başka biri değiştirdi. Hiçbir şey değişmedi. Güncel durumunu görmek için yeniden yükleyin.",
+    "reload": "Yeniden yükle",
+    "serverError": "Değişiklik kaydedilemedi. Lütfen tekrar deneyin."
   }
 }

@@ -4,7 +4,8 @@ import { NavLink } from 'react-router';
 import type { CurrentUser } from '../auth/useAuth';
 import { useSystemStatus } from '../system/useSystemStatus';
 import { BrandMark } from './BrandMark';
-import { DashboardIcon, LanguagesIcon, ShieldIcon, UsersIcon } from './icons';
+import { seesRecruiting } from '../pages/positionBadges';
+import { BriefcaseIcon, DashboardIcon, LanguagesIcon, ShieldIcon, UsersIcon } from './icons';
 
 interface SidebarProps {
   id: string;
@@ -34,6 +35,15 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar
               {t('nav.home')}
             </NavLink>
           </li>
+          {/* HR and Hiring Managers: positions (spec 0008); the server applies the Hiring Manager's row rule. */}
+          {seesRecruiting(user.role) && (
+            <li>
+              <NavLink to="/positions" onClick={onNavigate}>
+                <BriefcaseIcon />
+                {t('recruiting.nav')}
+              </NavLink>
+            </li>
+          )}
           {user.role === 'Admin' && (
             <li>
               <NavLink to="/users" onClick={onNavigate}>

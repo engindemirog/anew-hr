@@ -1,0 +1,191 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router';
+import { ApiError } from '../auth/apiClient';
+import { useAuth, type Role } from '../auth/useAuth';
+import { BusinessId, managesPositions, PositionStatusBadge, POSITIONS_URL, type PositionDetails } from './positionBadges';
+import { PositionStatusDialog, type StatusChange } from './PositionStatusDialog';
+
+type DetailsState = { kind: 'loading' } | { kind: 'loaded'; position: PositionDetails } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
+
+/**
+ * Recruiting → Position details (spec 0008, Requirements 4–6): the details card, the posting text as
+ * written, and for HR the actions its status allows. A Hiring Manager reads it, with no action.
+ */
+export function PositionDetailsPage({ role }: { role: Role }) {
+  const { t, i18n } = useTranslation();
+  const { api } = useAuth();
+  const { id = '' } = useParams();
+  const cardId = useId();
+  const postingId = useId();
+  const [state, setState] = useState<DetailsState>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [confirming, setConfirming] = useState<StatusChange>();
+  const [done, setDone] = useState<string>();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // After a status change the button that opened the dialog may be gone: focus goes to the heading
+  // once the reloaded position is shown (as User details, spec 0005, L-4).
+  const focusHeading = useRef(false);
+
+  useEffect(() => {
+    let current = true;
+    api
+      .request<PositionDetails>(`${POSITIONS_URL}/${encodeURIComponent(id)}`)
+      .then((position) => {
+        if (current) setState({ kind: 'loaded', position });
+      })
+      .catch((error: unknown) => {
+        if (!current) return;
+        if (error instanceof ApiError && error.status === 404) setState({ kind: 'not-found' });
+        else if (error instanceof ApiError && error.status === 403) setState({ kind: 'forbidden' });
+        else setState({ kind: 'error' });
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, id, attempt]);
+
+  useEffect(() => {
+    if (state.kind === 'loaded' && focusHeading.current) {
+      focusHeading.current = false;
+      headingRef.current?.focus();
+    }
+  }, [state]);
+
+  const reload = () => setAttempt((value) => value + 1);
+  const when = (iso: string | null) =>
+    iso ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : t('positionDetails.notYet');
+
+  return (
+    <section aria-labelledby="position-details-heading" className="page position-details-page">
+      <p className="back-link">
+        <Link to="/positions">{t('positionDetails.back')}</Link>
+      </p>
+      <h2 id="position-details-heading" tabIndex={-1} ref={headingRef} className="position-heading">
+        {state.kind === 'loaded' ? (
+          <>
+            {state.position.title} — <BusinessId value={state.position.businessId} />
+          </>
+        ) : (
+          t('positionDetails.heading')
+        )}
+      </h2>
+      <div role="status" aria-live="polite" className="page-status" data-state={state.kind}>
+        {state.kind === 'loading' && <p className="state-card">{t('positionDetails.loading')}</p>}
+        {state.kind === 'error' && <p className="state-card state-card-error">{t('positionDetails.error')}</p>}
+        {state.kind === 'not-found' && <p className="state-card state-card-tinted">{t('positionDetails.notFound')}</p>}
+        {state.kind === 'forbidden' && <p className="no-permission state-card state-card-tinted">{t('positionDetails.noPermission')}</p>}
+        {done && <p className="form-message form-message-info">{done}</p>}
+      </div>
+      {state.kind === 'error' && (
+        <button
+          type="button"
+          onClick={() => {
+            setState({ kind: 'loading' });
+            reload();
+          }}
+        >
+          {t('positionDetails.retry')}
+        </button>
+      )}
+      {state.kind === 'loaded' && (
+        <>
+          <section className="card details-card" aria-labelledby={cardId}>
+            <h3 id={cardId} className="card-title details-card-title">
+              {t('positionDetails.card')}
+            </h3>
+            <dl className="details-list">
+              <div>
+                <dt>{t('positionDetails.businessId')}</dt>
+                <dd>
+                  <BusinessId value={state.position.businessId} />
+                </dd>
+              </div>
+              <div>
+                <dt>{t('positionDetails.unit')}</dt>
+                <dd>{state.position.unit}</dd>
+              </div>
+              <div>
+                <dt>{t('positionDetails.hiringManager')}</dt>
+                <dd className={state.position.hiringManager ? undefined : 'cell-muted'}>{state.position.hiringManager?.fullName ?? t('positionDetails.none')}</dd>
+              </div>
+              <div>
+                <dt>{t('positionDetails.status')}</dt>
+                <dd>
+                  <PositionStatusBadge status={state.position.status} />
+                </dd>
+              </div>
+              <div>
+                <dt>{t('positionDetails.created')}</dt>
+                <dd>{when(state.position.createdAt)}</dd>
+              </div>
+              <div>
+                <dt>{t('positionDetails.opened')}</dt>
+                <dd className={state.position.openedAt ? undefined : 'cell-muted'}>{when(state.position.openedAt)}</dd>
+              </div>
+              <div>
+                <dt>{t('positionDetails.closed')}</dt>
+                <dd className={state.position.closedAt ? undefined : 'cell-muted'}>{when(state.position.closedAt)}</dd>
+              </div>
+            </dl>
+            {managesPositions(role) && (
+              <div role="group" aria-label={t('positionDetails.actions')} className="details-actions inline-controls">
+                {state.position.status === 'Draft' && (
+                  <Link to={`/positions/${state.position.id}/edit`} className="button-secondary">
+                    {t('positionDetails.edit')}
+                  </Link>
+                )}
+                {state.position.status === 'Draft' && (
+                  <button type="button" className="button-primary button-inline" onClick={() => setConfirming('open')}>
+                    {t('positionDetails.open')}
+                  </button>
+                )}
+                {state.position.status !== 'Closed' && (
+                  <button type="button" className="button-danger" onClick={() => setConfirming('close')}>
+                    {t('positionDetails.close')}
+                  </button>
+                )}
+                {state.position.status === 'Closed' && (
+                  <button type="button" className="button-primary button-inline" onClick={() => setConfirming('reopen')}>
+                    {t('positionDetails.reopen')}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+          <section className="card posting-card" aria-labelledby={postingId}>
+            <h3 id={postingId} className="card-title">
+              {t('positionDetails.postingText')}
+            </h3>
+            {state.position.postingText.trim() === '' ? (
+              <p className="posting-empty">{t('positionDetails.postingTextEmpty')}</p>
+            ) : (
+              // Plain text in a text node: markup shows as written, never interpreted (BR-12b); its language is unknown (BR-12c).
+              <p className="posting-text" data-testid="posting-text">
+                {state.position.postingText}
+              </p>
+            )}
+          </section>
+        </>
+      )}
+      {confirming && state.kind === 'loaded' && (
+        <PositionStatusDialog
+          position={state.position}
+          change={confirming}
+          onClose={() => setConfirming(undefined)}
+          onDone={(change) => {
+            setDone(t(`positionDetails.done.${change}`, { businessId: state.position.businessId }));
+            focusHeading.current = true;
+            setConfirming(undefined);
+            reload();
+          }}
+          onReload={() => {
+            setDone(undefined);
+            setConfirming(undefined);
+            reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
