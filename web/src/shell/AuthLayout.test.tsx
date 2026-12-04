@@ -1,8 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { http, HttpResponse } from 'msw';
-import { SETUP_URL } from '../auth/AuthProvider';
+import { delay, http, HttpResponse } from 'msw';
+import { SETUP_URL, SIGN_IN_URL } from '../auth/AuthProvider';
 import { sessionEnded, setupRequired, signInFails } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -86,6 +86,33 @@ describe('Setup and Sign in layout (spec 0003, AC-5, AC-6)', () => {
     await user.type(screen.getByLabelText('Password'), 'correct horse battery');
     await user.click(screen.getByRole('button', { name: 'Set up' }));
     expect(await screen.findByText('Your organization is ready. Sign in to continue.')).toHaveClass('form-message', 'form-message-info');
+  });
+
+  it('marks the primary button busy while signing in, for its busy style', async () => {
+    server.use(http.post(SIGN_IN_URL, async () => (await delay('infinite'), new HttpResponse(null, { status: 204 }))));
+    renderApp();
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Sign in' });
+    expect(screen.getByRole('button', { name: 'Sign in' })).not.toHaveAttribute('aria-busy', 'true');
+    await user.type(screen.getByLabelText('E-mail address'), 'ada@acme.test');
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    const busy = await screen.findByRole('button', { name: 'Signing in…' });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    expect(busy).toHaveClass('button-primary');
+  });
+
+  it('marks the primary button busy while setting up', async () => {
+    server.use(setupRequired(true), http.post(SETUP_URL, async () => (await delay('infinite'), new HttpResponse(null, { status: 204 }))));
+    renderApp();
+    const user = userEvent.setup();
+    await screen.findByRole('heading', { name: 'Set up your organization' });
+    await user.type(screen.getByLabelText('Organization name'), 'Acme');
+    await user.type(screen.getByLabelText('Your name'), 'Ada Admin');
+    await user.type(screen.getByLabelText('E-mail address'), 'ada@acme.test');
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByRole('button', { name: 'Setting up…' })).toHaveAttribute('aria-busy', 'true');
   });
 
   it('shows the session-ended notice as a tinted panel', async () => {

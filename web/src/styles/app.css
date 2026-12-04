@@ -98,6 +98,29 @@ button:hover {
   cursor: progress;
 }
 
+/* Busy while submitting: a spinner before the "…ing" label, so the state shows by shape, not colour. */
+.button-primary[aria-busy='true']::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button-primary[aria-busy='true']::before {
+    animation: none;
+  }
+}
+
 /* ---------- language switch (AC-6): selected is filled and bold, the other outlined ---------- */
 .language-switch {
   display: inline-flex;
