@@ -1,3 +1,4 @@
+using AnewHr.Domain.Audit;
 using AnewHr.Domain.Common;
 
 namespace AnewHr.Domain.Recruiting;
@@ -13,6 +14,12 @@ public sealed class Position : ITenantOwned
     public const int TitleMaxLength = 150;
     public const int UnitMaxLength = 100;
     public const int PostingTextMaxLength = 20_000;
+
+    /// <summary>At most 30 criteria per position (spec 0009, Requirement 3).</summary>
+    public const int MaxCriteria = 30;
+
+    /// <summary>Every criterion ever added, removed ones included (they stay for their records); EF maps this field.</summary>
+    private readonly List<Criterion> _criteria = [];
 
     private Position()
     {
@@ -134,11 +141,113 @@ public sealed class Position : ITenantOwned
         ClosedAt = null;
     }
 
+    /// <summary>The criteria on the list, in their order; removed ones are not among them (spec 0009).</summary>
+    public IReadOnlyList<Criterion> Criteria => [.. _criteria.Where(c => !c.IsRemoved).OrderBy(c => c.SortOrder)];
+
+    /// <summary>
+    /// Counts the criteria changes. Each one updates the position's row, so its version moves: the criteria
+    /// are part of the position, and a change based on an older view of either is refused (spec 0009, Requirement 6).
+    /// </summary>
+    public int CriteriaRevision { get; private set; }
+
+    /// <summary>The criterion on this position's list, or none: a removed one, or one of another position (spec 0009, AC-3, AC-7).</summary>
+    public Criterion? FindCriterion(Guid criterionId) => _criteria.Find(c => c.Id == criterionId && !c.IsRemoved);
+
+    /// <summary>A new criterion goes last (spec 0009, Requirement 1); at most <see cref="MaxCriteria"/>, no text twice.</summary>
+    public CriterionChange AddCriterion(Guid id, string text, CriterionType type, string verifiabilityNote, DateTimeOffset now)
+    {
+        RequireDraft();
+        IReadOnlyList<Criterion> criteria = Criteria;
+        if (criteria.Count >= MaxCriteria)
+        {
+            throw new CriteriaChangeRefusedException(CriteriaRefusal.Limit);
+        }
+
+        RequireUniqueText(text, except: null);
+        var criterion = new Criterion(id, TenantId, Id, text, type, verifiabilityNote, criteria.Count + 1, now);
+        _criteria.Add(criterion);
+        CriteriaRevision++;
+        return new CriterionChange(id, CriterionChangeKind.Added, null, type, null, criterion.SortOrder);
+    }
+
+    public CriterionChange EditCriterion(Guid criterionId, string text, CriterionType type, string verifiabilityNote)
+    {
+        RequireDraft();
+        Criterion criterion = Require(criterionId);
+        RequireUniqueText(text, except: criterion);
+        CriterionType before = criterion.Type;
+        criterion.Set(text, type, verifiabilityNote);
+        CriteriaRevision++;
+        return new CriterionChange(criterionId, CriterionChangeKind.Edited, before, type, criterion.SortOrder, criterion.SortOrder);
+    }
+
+    /// <summary>One place up or down; the first does not move up, the last not down (spec 0009, Requirement 4).</summary>
+    public CriterionChange MoveCriterion(Guid criterionId, MoveDirection direction)
+    {
+        RequireDraft();
+        Criterion criterion = Require(criterionId);
+        IReadOnlyList<Criterion> criteria = Criteria;
+        int index = criterion.SortOrder - 1;
+        int target = direction == MoveDirection.Up ? index - 1 : index + 1;
+        if (target < 0 || target >= criteria.Count)
+        {
+            throw new CriteriaChangeRefusedException(CriteriaRefusal.CannotMove);
+        }
+
+        int before = criterion.SortOrder;
+        Criterion neighbour = criteria[target];
+        neighbour.PlaceAt(before);
+        criterion.PlaceAt(target + 1);
+        CriteriaRevision++;
+        return new CriterionChange(criterionId, CriterionChangeKind.Moved, criterion.Type, criterion.Type, before, criterion.SortOrder);
+    }
+
+    /// <summary>The criterion leaves the list, kept as removed; the rest close the gap and keep their order (spec 0009, Requirement 4).</summary>
+    public CriterionChange RemoveCriterion(Guid criterionId, DateTimeOffset now)
+    {
+        RequireDraft();
+        Criterion criterion = Require(criterionId);
+        int before = criterion.SortOrder;
+        criterion.Remove(now);
+        int place = 1;
+        foreach (Criterion rest in Criteria)
+        {
+            rest.PlaceAt(place++);
+        }
+
+        CriteriaRevision++;
+        return new CriterionChange(criterionId, CriterionChangeKind.Removed, criterion.Type, null, before, null);
+    }
+
     private void SetContent(string title, string unit, Guid? hiringManagerUserId, string postingText)
     {
         Title = title.Trim();
         Unit = unit.Trim();
         HiringManagerUserId = hiringManagerUserId;
         PostingText = postingText;
+    }
+
+    /// <summary>Only a draft's criteria change: once open, later assessments rest on them (spec 0009, Requirement 5).</summary>
+    private void RequireDraft()
+    {
+        if (Status != PositionStatus.Draft)
+        {
+            throw new CriteriaChangeRefusedException(CriteriaRefusal.NotDraft);
+        }
+    }
+
+    private Criterion Require(Guid criterionId) => FindCriterion(criterionId) ?? throw new CriteriaChangeRefusedException(CriteriaRefusal.NotFound);
+
+    /// <summary>
+    /// No other criterion on the list has the same text, ignoring case and surrounding spaces (spec 0009,
+    /// Requirement 2). Ordinal, not culture-aware: the text's language is unknown (plan 0009, Risks).
+    /// </summary>
+    private void RequireUniqueText(string text, Criterion? except)
+    {
+        string trimmed = text.Trim();
+        if (Criteria.Any(c => c != except && string.Equals(c.Text, trimmed, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new CriteriaChangeRefusedException(CriteriaRefusal.Duplicate);
+        }
     }
 }
