@@ -49,7 +49,7 @@ public static class ArchitectureRules
 
     /// <summary>A7: only the Tenancy namespaces may bypass the tenant filter (BR-09).</summary>
     public static IArchRule MustNotBypassTenantFilter(IObjectProvider<IType> from) =>
-        Types().That().Are(from).And().DoNotResideInNamespaceMatching(@"(^|.)Tenancy(..*)?$").Should()
+        Types().That().Are(from).And().DoNotResideInNamespaceMatching(@"(^|\.)Tenancy(\..*)?$").Should()
             // A custom condition over call dependencies: MethodMembers() holds only loaded assemblies and
             // EF Core is not loaded, so NotCallAny(MethodMembers()...) would never fire (self-test).
             .FollowCustomCondition(

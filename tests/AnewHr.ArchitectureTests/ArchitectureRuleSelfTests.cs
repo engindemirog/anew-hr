@@ -42,6 +42,14 @@ public sealed class ArchitectureRuleSelfTests
     }
 
     [Fact]
+    public void A7_rule_does_not_exempt_a_namespace_that_merely_contains_tenancy()
+    {
+        var rule = MustNotBypassTenantFilter(TypesInNamespace($"{Planted}.MultiTenancyHelpers"));
+        rule.HasNoViolations(Architecture).ShouldBeFalse();
+        Violations(rule).ShouldContain("HelperBypassingTenantFilter");
+    }
+
+    [Fact]
     public void Default_deny_reports_a_request_without_declared_access()
     {
         UndeclaredRequests([typeof(UndeclaredRequest), typeof(AnonymousRequest)])

@@ -42,3 +42,12 @@ namespace AnewHr.ArchitectureTests.Planted.PersistenceLayer
         public object AllTenants(AnewHrDbContext context) => context.Users.IgnoreQueryFilters();
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.MultiTenancyHelpers
+{
+    /// <summary>A namespace that merely contains "Tenancy" is not the Tenancy module (review round 1, L-5).</summary>
+    public sealed class HelperBypassingTenantFilter
+    {
+        public object AllTenants(AnewHrDbContext context) => context.Users.IgnoreQueryFilters();
+    }
+}
