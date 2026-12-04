@@ -9,8 +9,8 @@ namespace AnewHr.IntegrationTests.Auth;
 [Trait("Category", "Integration")]
 public sealed class PasswordSecrecyTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
-    private const string Password = "Unmistakable-Pa55phrase-7319";
-    private const string WrongPassword = "Unmistakable-Wrong-8642";
+    private const string Password = "Unmistakable-Pa55phrase-7319"; // gitleaks:allow test fixture, not a credential
+    private const string WrongPassword = "Unmistakable-Wrong-8642"; // gitleaks:allow test fixture, not a credential
 
     [Fact]
     public async Task Passwords_appear_in_no_response_log_or_stored_value()
