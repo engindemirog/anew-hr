@@ -49,6 +49,27 @@ public sealed class LanguageRepositoryTests(PostgresFixture postgres) : IClassFi
     }
 
     [Fact]
+    public async Task Default_language_cannot_be_removed()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        var api = new AuthApi(bed.Factory.CreateApiClient());
+        string admin = (await api.SignInFullyAsync("ada@acme.test")).AccessToken;
+        await api.AddLanguageAsync(admin, "de", "Deutsch");
+        await api.MakeDefaultAsync(admin, "de");
+
+        foreach (string tag in new[] { "de", "en" })
+        {
+            ApiResult refused = await api.RemoveLanguageAsync(admin, tag);
+            refused.Status.ShouldBe(System.Net.HttpStatusCode.Conflict, tag);
+            refused.Code.ShouldBe("languages.default-or-english", tag);
+        }
+
+        List<Language> rows = await bed.ReadAsync(c => c.Languages.AsNoTracking().ToListAsync(Ct));
+        rows.ShouldAllBe(l => l.RemovedAt == null);
+        rows.Where(l => l.IsDefault).Select(l => l.Tag).ShouldBe(["de"]);
+    }
+
+    [Fact]
     public async Task A_removed_default_does_not_count_toward_the_one_default()
     {
         await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
