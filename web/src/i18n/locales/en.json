@@ -1,0 +1,24 @@
+{
+  "shell": {
+    "title": "ANEW HR",
+    "tagline": "Every decision has evidence.",
+    "language": {
+      "label": "Language",
+      "en": "English",
+      "tr": "Türkçe"
+    }
+  },
+  "status": {
+    "heading": "System status",
+    "loading": "Checking system status…",
+    "healthy": "All systems running",
+    "degraded": "Running with problems",
+    "version": "Version {{version}}",
+    "database": {
+      "reachable": "Database reachable",
+      "unreachable": "Database unreachable"
+    },
+    "error": "The system could not be reached.",
+    "retry": "Try again"
+  }
+}

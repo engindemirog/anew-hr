@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A2: Application references Domain only; it talks to Persistence/Infrastructure through interfaces. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="NArchitecture.Core.Application" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AnewHr.Domain\AnewHr.Domain.csproj" />
+  </ItemGroup>
+</Project>

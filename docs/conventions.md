@@ -87,9 +87,15 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
 - Double caching — nArchitecture `ICachableRequest` is never applied to engine requests — from bootstrap.
 - i18next shows the raw key when a translation is missing — configure the fallback chain; missing-key warnings fail tests (BR-12b) — from bootstrap.
 - Mixed Windows/Linux contributors — line endings via `.gitattributes`, no `\` in script paths, treat file names as case-sensitive — from bootstrap.
+- `dotnet test` on Microsoft Testing Platform forwards unknown flags (`-nr:false`, `--disable-build-servers`) to the test app, which refuses them — put build switches on the build step and run tests with `--no-build` — from spec 0001.
+- ArchUnitNET `Types()` holds only loaded assemblies; a rule about an external package (an SDK) finds nothing — use `Types(true)` (referenced types) and plant the self-test violation in an assembly the architecture does not load — from spec 0001, review round 1 (H-1).
+- A feature folder named `System` shadows the `System` namespace — name it after the capability (`SystemStatus`) — from spec 0001.
 
 ## Enforced by tooling
-<!-- Wired into scripts/check by the walking skeleton; listed here once active. -->
-- Planned (activated by the walking skeleton): compiler warnings as errors, `.editorconfig` +
-  `dotnet format --verify-no-changes`, NetArchTest architecture rules A1–A7, ESLint, `tsc --noEmit`,
-  gitleaks.
+<!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->
+- Compiler warnings are errors (`Directory.Build.props`, and `-warnaserror` in the build step).
+- Code style: `.editorconfig`, checked by `dotnet format --verify-no-changes`.
+- Architecture rules A1, A2, A3 and default deny: ArchUnitNET tests with planted-violation self-tests.
+- Front end: ESLint (`--max-warnings 0`), `tsc --noEmit`, and i18n tests that fail on a missing key.
+- Secrets: gitleaks (full profile). Vulnerable packages: NuGet and pnpm audits (full profile).
+- Package versions: central management (`Directory.Packages.props`), packages from nuget.org only (`nuget.config`).

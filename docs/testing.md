@@ -12,15 +12,16 @@
 | Layer | Tools | Location | Profile |
 |---|---|---|---|
 | Unit (Domain, BusinessRules, handlers) | xUnit v3 + Shouldly + NSubstitute | `tests/AnewHr.UnitTests` | `[fast]` |
-| Architecture (A1–A7, default-deny) | NetArchTest | `tests/AnewHr.ArchitectureTests` | `[fast]` |
+| Architecture (A1–A7, default-deny) | ArchUnitNET (rules + planted-violation self-tests) | `tests/AnewHr.ArchitectureTests` | `[fast]` |
 | Integration (API + real PostgreSQL/pgvector, tenant isolation, migrations) | xUnit + Testcontainers (`pgvector/pgvector` image) + `WebApplicationFactory` | `tests/AnewHr.IntegrationTests` | full |
 | Engine evaluation set (synthetic candidates, **replayed** LLM responses) | xUnit | `tests/AnewHr.EngineEvaluation` | full |
 | Front-end components | Vitest + React Testing Library + MSW | `web/src/**/*.test.tsx` | `[fast]` |
 | Lint / format / types | `dotnet format --verify-no-changes`, ESLint, `tsc --noEmit` | — | `[fast]` |
 
 - **Split selector** (Two speeds, rule 4): integration and engine-evaluation tests carry
-  `[Trait("Category","Integration")]`; the fast step runs `Category!=Integration`, the full-only
-  step `Category=Integration`.
+  `[Trait("Category","Integration")]`; the fast step runs `--filter-not-trait "Category=Integration"`, the full-only
+  step `--filter-trait "Category=Integration"` (xUnit v3 on Microsoft Testing Platform; exit code 8,
+  "a module ran zero tests", is expected per module and ignored, nothing else is).
 - Test names: `<Unit>_<Scenario>_<Expected>`; rule tests start with the rule id (`BR04_…`, `A3_…`).
 - **Engine replay:** LLM responses are replayed from recorded files; check never calls a real LLM.
   When the model or a prompt changes, responses are **re-recorded** (Ollama or BYO-key) as an

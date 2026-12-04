@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AnewHr.Application/AnewHr.Application.csproj" />
+    <Project Path="src/AnewHr.Domain/AnewHr.Domain.csproj" />
+    <Project Path="src/AnewHr.Infrastructure/AnewHr.Infrastructure.csproj" />
+    <Project Path="src/AnewHr.Persistence/AnewHr.Persistence.csproj" />
+    <Project Path="src/AnewHr.WebAPI/AnewHr.WebAPI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AnewHr.ArchitectureTests.FakeLlmSdk/AnewHr.ArchitectureTests.FakeLlmSdk.csproj" />
+    <Project Path="tests/AnewHr.ArchitectureTests/AnewHr.ArchitectureTests.csproj" />
+    <Project Path="tests/AnewHr.IntegrationTests/AnewHr.IntegrationTests.csproj" />
+    <Project Path="tests/AnewHr.UnitTests/AnewHr.UnitTests.csproj" />
+  </Folder>
+</Solution>

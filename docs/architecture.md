@@ -60,7 +60,7 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
 
 ## Forbidden dependencies (make them testable)
 
-Asserted by NetArchTest in `tests/AnewHr.ArchitectureTests` (fast profile).
+Asserted by ArchUnitNET (rules in `tests/AnewHr.ArchitectureTests/ArchitectureRules.cs`, fast profile). Each rule also has a self-test that plants a violation and expects it reported, so a rule that cannot fail is caught.
 
 - **A1:** `Domain` references no other project layer (`Application`, `Persistence`, `Infrastructure`, `WebAPI`).
 - **A2:** `Application` references neither `Persistence`, `Infrastructure` nor `WebAPI` — interfaces only.
@@ -70,7 +70,7 @@ Asserted by NetArchTest in `tests/AnewHr.ArchitectureTests` (fast profile).
 - **A6:** The audit log is written only via `IAuditLog.Append`; no update/delete path exists (BR-08).
 - **A7:** Every tenant-owned entity passes the EF global tenant query filter; `IgnoreQueryFilters` only inside `Tenancy`, with a rationale comment (BR-09).
 - **A8:** `web/` reaches the backend only via WebAPI (reviewed; no direct DB or service access exists to test).
-- Every command/query declares its roles/operation claims (`ISecuredRequest`) or is explicitly marked anonymous (`docs/security.md`).
+- Every command/query declares its roles/operation claims (`ISecuredRequest`) or is explicitly marked anonymous (`IAnonymousRequest`, `Application/Common/Security`; `docs/security.md`).
 
 ## Deliberately out of scope
 
