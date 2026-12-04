@@ -48,6 +48,10 @@ export function UserDetailsPage() {
   const [message, setMessage] = useState<{ kind: 'done' | 'refused' | 'error'; text: string; at: number }>();
   const [issued, setIssued] = useState<IssuedSetupLink>();
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // After a status change the button that opened the confirmation is gone: focus goes to the heading
+  // once the reloaded details are shown, not to the page body (review round 1, L-4).
+  const focusHeading = useRef(false);
 
   useEffect(() => {
     let current = true;
@@ -73,6 +77,13 @@ export function UserDetailsPage() {
     if (message && message.kind !== 'done') alertRef.current?.focus();
   }, [message]);
 
+  useEffect(() => {
+    if (state.kind === 'loaded' && focusHeading.current) {
+      focusHeading.current = false;
+      headingRef.current?.focus();
+    }
+  }, [state]);
+
   const reload = () => setAttempt((value) => value + 1);
 
   function refused(error: unknown) {
@@ -92,6 +103,7 @@ export function UserDetailsPage() {
         await api.request(`${USERS_URL}/${user.id}/${change.kind}`, { method: 'POST' });
       }
       setMessage({ kind: 'done', text: t(`userDetails.done.${change.kind}`, { name: user.fullName }), at: Date.now() });
+      focusHeading.current = change.kind !== 'role';
       reload();
     } catch (error) {
       refused(error);
@@ -119,7 +131,9 @@ export function UserDetailsPage() {
       <p className="back-link">
         <Link to="/users">{t('userDetails.back')}</Link>
       </p>
-      <h2 id="user-details-heading">{heading}</h2>
+      <h2 id="user-details-heading" tabIndex={-1} ref={headingRef}>
+        {heading}
+      </h2>
       <div role="status" aria-live="polite" className="page-status" data-state={state.kind}>
         {state.kind === 'loading' && <p className="state-card">{t('userDetails.loading')}</p>}
         {state.kind === 'error' && <p className="state-card state-card-error">{t('userDetails.error')}</p>}

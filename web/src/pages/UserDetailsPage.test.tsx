@@ -96,6 +96,31 @@ describe('User details (spec 0005, AC-6, AC-7, AC-8, AC-9, AC-12)', () => {
     expect(await screen.findByText('Tom Staff is reactivated.')).toBeInTheDocument();
   });
 
+  it('moves focus to the page heading after deactivating and after reactivating (review round 1, L-4)', async () => {
+    const { user, store } = await openDetails();
+    server.use(
+      http.post(`${USERS_URL}/t-1/deactivate`, () => {
+        store.set({ status: 'Deactivated' });
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(`${USERS_URL}/t-1/reactivate`, () => {
+        store.set({ status: 'Active' });
+        return HttpResponse.json({ status: 'Active' });
+      }),
+    );
+    const heading = screen.getByRole('heading', { name: 'Tom Staff' });
+
+    await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Deactivate user' })).getByRole('button', { name: 'Deactivate' }));
+    await screen.findByRole('button', { name: 'Reactivate' });
+    await waitFor(() => expect(heading).toHaveFocus());
+
+    await user.click(screen.getByRole('button', { name: 'Reactivate' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Reactivate user' })).getByRole('button', { name: 'Reactivate' }));
+    await screen.findByRole('button', { name: 'Deactivate' });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
   it('cancels a confirmation with Escape and returns focus to the button', async () => {
     const { user } = await openDetails();
     const deactivate = screen.getByRole('button', { name: 'Deactivate' });
