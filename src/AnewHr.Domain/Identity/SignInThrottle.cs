@@ -4,7 +4,9 @@ namespace AnewHr.Domain.Identity;
 /// Consecutive failed sign-ins per normalized e-mail, whether or not the e-mail belongs to a login,
 /// so the locked answer never reveals whether an account exists (spec 0002, Requirement 3).
 /// An attempt is reserved before the password is checked; the persistence layer performs these
-/// same rules in one atomic statement each (review round 1, H-1).
+/// same rules in one atomic statement each (review round 1, H-1). These methods are the reference
+/// model: `SignInThrottleRepository` mirrors them in SQL and the unit-test double runs them; a change
+/// here must be made in both, and `SignInLockEndpointTests` proves the SQL (review round 2).
 /// </summary>
 public sealed class SignInThrottle
 {
