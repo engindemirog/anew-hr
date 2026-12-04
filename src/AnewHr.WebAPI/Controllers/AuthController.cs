@@ -3,14 +3,18 @@ using AnewHr.Application.Features.Auth.Commands.ContinueSession;
 using AnewHr.Application.Features.Auth.Commands.SignIn;
 using AnewHr.Application.Features.Auth.Commands.SignOut;
 using AnewHr.Application.Features.Auth.Queries.GetCurrentUser;
+using AnewHr.Domain.Identity;
 using AnewHr.WebAPI.Security;
 using Microsoft.AspNetCore.Mvc;
 using NArchitecture.Core.Mediator;
 
 namespace AnewHr.WebAPI.Controllers;
 
-/// <summary>The access token goes in the body; the session token only in the HttpOnly cookie.</summary>
-public sealed record AccessTokenResponse(string AccessToken, DateTimeOffset ExpiresAt);
+/// <summary>
+/// The access token goes in the body; the session token only in the HttpOnly cookie. The stage
+/// tells the web app whether a second step is still due (spec 0004).
+/// </summary>
+public sealed record AccessTokenResponse(string AccessToken, DateTimeOffset ExpiresAt, SessionStage Stage);
 
 public sealed record SignInRequest(string Email, string Password)
 {
@@ -44,7 +48,12 @@ public sealed class AuthController(ISender sender, TimeProvider timeProvider) : 
 
     private OkObjectResult Started(SessionStartedResponse started)
     {
-        RefreshCookie.Write(Response, started.SessionToken, timeProvider.GetUtcNow());
-        return Ok(new AccessTokenResponse(started.AccessToken.Token, started.AccessToken.ExpiresAt));
+        // A pending sign-in has no session token yet: no cookie until the second step (spec 0004).
+        if (started.SessionToken is not null)
+        {
+            RefreshCookie.Write(Response, started.SessionToken, timeProvider.GetUtcNow());
+        }
+
+        return Ok(new AccessTokenResponse(started.AccessToken.Token, started.AccessToken.ExpiresAt, started.Stage));
     }
 }

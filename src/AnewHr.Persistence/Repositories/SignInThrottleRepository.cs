@@ -42,6 +42,12 @@ internal sealed class SignInThrottleRepository(AnewHrDbContext context) : ISignI
             """, cancellationToken);
     }
 
+    public async Task ForgiveAttemptAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+        await context.Database.ExecuteSqlAsync($"""
+            UPDATE sign_in_throttles SET consecutive_failures = GREATEST(consecutive_failures - 1, 0)
+            WHERE normalized_email = {normalizedEmail} AND locked_until IS NULL
+            """, cancellationToken);
+
     public async Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken) =>
         await context.Database.ExecuteSqlAsync($"""
             UPDATE sign_in_throttles SET consecutive_failures = 0, locked_until = NULL

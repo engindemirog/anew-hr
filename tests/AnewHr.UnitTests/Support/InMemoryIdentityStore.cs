@@ -61,6 +61,12 @@ public sealed class InMemoryIdentityStore :
         return Task.CompletedTask;
     }
 
+    public Task ForgiveAttemptAsync(string normalizedEmail, CancellationToken cancellationToken)
+    {
+        Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.Forgive();
+        return Task.CompletedTask;
+    }
+
     public Task ResetAsync(string normalizedEmail, CancellationToken cancellationToken)
     {
         Throttles.Find(t => t.NormalizedEmail == normalizedEmail)?.Reset();
@@ -71,6 +77,9 @@ public sealed class InMemoryIdentityStore :
         Task.FromResult(Users.Find(u => u.NormalizedEmail == normalizedEmail));
 
     public Task<User?> FindUserAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Users.Find(u => u.Id == userId));
+
+    public Task<bool> HasEnabledSecondFactorAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(SecondFactors.Exists(f => f.UserId == userId && f.IsEnabled));
 
     public Task<Session?> FindSessionByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
         Task.FromResult(Sessions.Find(s => s.CurrentTokenHash == tokenHash || s.PreviousTokenHash == tokenHash));
