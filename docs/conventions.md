@@ -1,39 +1,95 @@
 # Conventions
 
-> **Template — filled during bootstrap.** Only rules that are real: every rule here should be
-> either enforced by tooling (preferred) or checked in review. Aspirations don't belong here.
+> Only rules that are real: every rule here is either enforced by tooling (preferred) or checked
+> in review.
 
 ## Language
 <!-- Set at bootstrap (step 0) and mirrored in AGENTS.md. Changing it later is allowed — edit both
      places; existing documents are not translated retroactively. -->
-- Chat language (interviews, sessions): <!-- e.g. Turkish -->
-- Document language (docs/, specs, plans, ADRs, review and verify reports): <!-- e.g. Turkish -->
+- Chat language (interviews, sessions): Turkish (`tr`)
+- Document language (docs/, specs, plans, ADRs, review and verify reports): English (`en`)
 - Always English (protocol, not prose): ANEW core files, template headings and field labels,
   `Status:` values (Draft / Approved / In progress / Shipped), `Approved by / on:`, `Source:`.
-- Code identifiers, branch names, commit messages: <!-- default English; decide consciously -->
+- Code identifiers, database objects, enum values, branch names, commit messages: English, always.
+  Product UI text is never in code: it comes from resource keys (`docs/domain.md`, BR-12).
 - Agent messages (handoff summaries, refusals, `Next:` lines): chat language; command names, file
   paths and protocol fields verbatim.
 
 ## Language & framework versions
-<!-- Pin what matters. -->
+
+Majors are pinned here; exact versions live in lockfiles created by the walking skeleton
+(`global.json`, `Directory.Packages.props` — central package management, `pnpm-lock.yaml`).
+
+| Area | Version |
+|---|---|
+| .NET SDK / runtime | .NET 10 (LTS), C# 14 |
+| Architecture template | nArchitecture (`NArchitecture.Core.*`) — .NET 10 compatibility to verify (backlog B-7) |
+| ORM | EF Core 10 + Npgsql |
+| Database | PostgreSQL 18 + pgvector 0.8 |
+| AI | Microsoft.Extensions.AI (`IChatClient`, `IEmbeddingGenerator`); Ollama for local dev |
+| Telemetry | OpenTelemetry → Grafana |
+| Front end | React 19, TypeScript 5, Vite, i18next; Node 24 LTS; pnpm |
+| Packaging | Docker + docker compose |
 
 ## Naming
-<!-- Files, types, tests, branches — whatever the team must keep consistent. -->
+
+- C#: .NET conventions, enforced by `.editorconfig`. nArchitecture layout:
+  `Features/<Module>/Commands/Create<X>/Create<X>Command.cs`, `…/Rules/<X>BusinessRules.cs`.
+- Database: `snake_case`, plural tables (`match_assessments`), via the Npgsql naming convention.
+- API: `/api/v1/<kebab-case-resource>`; JSON `camelCase`.
+- TypeScript/React: components `PascalCase` (file name = component name), hooks `useX`.
+- Resource keys: `<module>.<screen>.<element>`, e.g. `recruiting.pipeline.silentRejectionWarning`;
+  error keys `errors.<module>.<reason>`.
+- Tests: `<Unit>_<Scenario>_<Expected>`; business-rule tests name the rule (`BR04_...`).
+- Commit scopes are module names: `feat(recruiting): …`, `fix(candidate-engine): …`.
 
 ## Error handling
-<!-- The one blessed pattern. What never leaks to users. -->
+
+- Business rule violations: nArchitecture `BusinessException` thrown from `*BusinessRules`;
+  input validation: FluentValidation via the validation behavior; authorization:
+  `AuthorizationException` via the authorization behavior.
+- The API returns **ProblemDetails (RFC 9457)**. Messages carry a resource key and are translated
+  in the client's language (BR-12). Never leaked: stack traces, SQL, personal data, or the
+  existence of another tenant's records (cross-tenant access returns 404).
+- No swallowed errors: no empty `catch`, no log-and-continue.
+- LLM calls: schema-invalid output → bounded retries → `EngineUnavailable`; never a guessed or
+  defaulted value (BR-05).
 
 ## Data rules
-<!-- e.g. money/percentages use decimal types; timestamps are UTC; IDs are ... -->
+
+1. **Ids:** database keys are `Guid` (v7, sortable). Business ids (`POZ-YYYY-NNN`, `A-NNNN`) are
+   separate fields, unique per tenant.
+2. **Time:** stored in UTC as `DateTimeOffset`; converted to the user's time zone in the front end.
+   Never `DateTime.Now`/`UtcNow` — inject `TimeProvider`.
+3. **Calendar dates** (leave entitlement, retention end) use `DateOnly`.
+4. **Tenancy:** every tenant-owned entity has a required `TenantId` (architecture A7). The current
+   tenant comes from the token, never the request body.
+5. **Deletion:** soft delete by default. KVKK deletion/anonymization is a **hard delete or
+   irreversible masking** — soft delete never counts as KVKK deletion (S3).
+6. **Data minimization:** no national ID, no health data, no raw photo storage. A new personal
+   data field needs a written justification in its spec.
+7. **Enums** are stored as strings (`Met`, `NotMet`, `Uncertain`); display text comes from
+   resource keys.
+8. **No money fields** in v1 (payroll is out of scope). Introducing one requires an ADR
+   (`decimal` + currency).
 
 ## Known traps
-<!-- Starts empty. One line per trap of this stack that a builder can know up front:
-     "<trap> — <what to do instead> — from <spec/finding>". A line is added when triage marks a
-     finding real and the reviewer says a build-time rule would have caught it; the human
-     approves it at triage as Amendment A-n and the Developer writes it in the fix round.
-     Builders read this section before the first plan step.
-     A trap that tooling can catch moves to "Enforced by tooling" instead. -->
+<!-- "<trap> — <what to do instead> — from <spec/finding>". Builders read this section before the
+     first plan step. A trap that tooling can catch moves to "Enforced by tooling". -->
+- EF `IgnoreQueryFilters()` also drops the tenant filter — use it only in `Tenancy`, with a rationale comment — from bootstrap.
+- EF `FromSqlRaw`/`ExecuteSqlRaw` bypass global query filters — use `FromSqlInterpolated` and write the `TenantId` condition explicitly — from bootstrap.
+- `DateTime.Now`/`UtcNow` makes tests nondeterministic — use the injected `TimeProvider` — from bootstrap.
+- Npgsql accepts only UTC offsets for `timestamptz` — normalize `DateTimeOffset` to UTC before saving — from bootstrap.
+- Changing the embedding model changes the pgvector dimension — plan a migration + re-embedding, never a silent swap — from bootstrap.
+- MEAI cache keys must include prompt template and engine version — otherwise stale assessments are reused silently (`MatchAssessment.engine_version`) — from bootstrap.
+- Unmasked personal data reaching the prompt (S2, S7) — build prompt input only from a dedicated masked DTO — from bootstrap.
+- "Almost valid" structured-output JSON — schema validation rejects and retries; never default a missing field (BR-05) — from bootstrap.
+- Double caching — nArchitecture `ICachableRequest` is never applied to engine requests — from bootstrap.
+- i18next shows the raw key when a translation is missing — configure the fallback chain; missing-key warnings fail tests (BR-12b) — from bootstrap.
+- Mixed Windows/Linux contributors — line endings via `.gitattributes`, no `\` in script paths, treat file names as case-sensitive — from bootstrap.
 
 ## Enforced by tooling
-<!-- List what the compiler/linter/analyzers already enforce, so review doesn't re-litigate it.
-Wire new rules into `scripts/check` whenever possible — prose is advice, tooling is law. -->
+<!-- Wired into scripts/check by the walking skeleton; listed here once active. -->
+- Planned (activated by the walking skeleton): compiler warnings as errors, `.editorconfig` +
+  `dotnet format --verify-no-changes`, NetArchTest architecture rules A1–A7, ESLint, `tsc --noEmit`,
+  gitleaks.

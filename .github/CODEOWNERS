@@ -1,0 +1,14 @@
+# Core team approval (docs/git.md, Pull requests). Replace @engindemirog with the core-team
+# handle/team once it exists. Sensitive-area paths (S1–S7, docs/domain.md) need 2 core approvals
+# — set "Required approvals" in the branch ruleset; CODEOWNERS names who may give them.
+*                                          @engindemirog
+/src/AnewHr.Application/Features/CandidateEngine/   @engindemirog
+/src/AnewHr.Application/Features/Recruiting/        @engindemirog
+/src/AnewHr.Application/Features/TalentPool/        @engindemirog
+/src/AnewHr.Application/Features/Tenancy/           @engindemirog
+/src/AnewHr.Application/Features/Identity/          @engindemirog
+/src/AnewHr.Application/Features/Audit/             @engindemirog
+/src/AnewHr.Persistence/                            @engindemirog
+/src/AnewHr.Infrastructure/                         @engindemirog
+/docs/                                              @engindemirog
+/scripts/                                           @engindemirog

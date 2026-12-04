@@ -1,6 +1,6 @@
 # Testing
 
-> **Template — filled during bootstrap.**
+> Filled at bootstrap (2026-12-04).
 
 ## The contract
 - Every acceptance criterion maps to at least one test (criterion ↔ test map lives in the plan).
@@ -8,11 +8,41 @@
 - The whole suite runs inside `scripts/check` — one command, everywhere.
 
 ## Frameworks & layout
-<!-- Test framework(s), where tests live, naming pattern. -->
+
+| Layer | Tools | Location | Profile |
+|---|---|---|---|
+| Unit (Domain, BusinessRules, handlers) | xUnit v3 + Shouldly + NSubstitute | `tests/AnewHr.UnitTests` | `[fast]` |
+| Architecture (A1–A7, default-deny) | NetArchTest | `tests/AnewHr.ArchitectureTests` | `[fast]` |
+| Integration (API + real PostgreSQL/pgvector, tenant isolation, migrations) | xUnit + Testcontainers (`pgvector/pgvector` image) + `WebApplicationFactory` | `tests/AnewHr.IntegrationTests` | full |
+| Engine evaluation set (synthetic candidates, **replayed** LLM responses) | xUnit | `tests/AnewHr.EngineEvaluation` | full |
+| Front-end components | Vitest + React Testing Library + MSW | `web/src/**/*.test.tsx` | `[fast]` |
+| Lint / format / types | `dotnet format --verify-no-changes`, ESLint, `tsc --noEmit` | — | `[fast]` |
+
+- **Split selector** (Two speeds, rule 4): integration and engine-evaluation tests carry
+  `[Trait("Category","Integration")]`; the fast step runs `Category!=Integration`, the full-only
+  step `Category=Integration`.
+- Test names: `<Unit>_<Scenario>_<Expected>`; rule tests start with the rule id (`BR04_…`, `A3_…`).
+- **Engine replay:** LLM responses are replayed from recorded files; check never calls a real LLM.
+  When the model or a prompt changes, responses are **re-recorded** (Ollama or BYO-key) as an
+  authoring action outside check; the recording diff is reviewed in the PR.
+- **Deterministic mode:** `FakeTimeProvider` for time; fixed culture per test (every BR-12 test
+  runs in `en` and `tr`); fixed random seeds; `IChatClient`/`IEmbeddingGenerator` are always stubs
+  or replays; a fresh database per integration run (Testcontainers, cleaned up by Ryuk). Front-end
+  test build: `prefers-reduced-motion` + the app's own `animations: off` switch; i18next
+  missing-key warnings fail the test.
+- **UI evidence screenshots** (Evidence for UI criteria): Playwright, headless, run by VERIFY
+  outside the repo and outside check.
 
 ## What must be tested
-<!-- e.g. every business rule (BR-n), every boundary/forbidden dependency; the e2e journeys and
-     budget, if the project has e2e at all (Test layers). -->
+- Every business rule BR-01…BR-12 (`docs/domain.md`) by at least one test.
+- Every forbidden dependency A1–A7 (`docs/architecture.md`) and default-deny authorization by an
+  architecture test.
+- Tenant isolation (two tenants; cross-reads return nothing / 404) and "the engine cannot change
+  an application's state" are also proven at the integration layer (S4, S1).
+- Engine behavior by the evaluation set: an engine/prompt change passes check like any code.
+- **e2e: none in v1.** Critical journeys (no silent rejection, masking, decision package) are
+  proven at API-integration and component level. Introducing e2e needs an ADR with journeys and
+  a budget.
 
 ## Test layers
 1. **The cheapest test that proves the criterion.** Unit first, then component or integration

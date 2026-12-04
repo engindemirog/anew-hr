@@ -1,6 +1,6 @@
 # Git
 
-> **Template — adjust at bootstrap.** Defaults below are safe; loosen consciously, not accidentally.
+> Adjusted at bootstrap (2026-12-04). Defaults below are safe; loosen consciously, not accidentally.
 
 ## Branching
 - `feature/<spec-no>-<short-name>` — **no branch without a spec.** Also for CHANGE-lane mini-specs.
@@ -47,11 +47,23 @@
 ## Trivial changes
 <!-- Set at bootstrap. Applies only to requests the change-request triage rubric
      (workflows/change-request.md) classifies as TRIVIAL: no acceptance criterion changes, no shared code. -->
-- Policy: **(1) PR + one reviewer, no spec** — default; alternatives: (2) direct commit allowed on a
-  `trivial/<short-name>` branch · (3) everything goes through a mini-spec (`specs/TEMPLATE-mini.md`,
-  its number from `./scripts/number spec`; no ANALYZE here: run the self-critique pass of
-  `prompts/spec.md`, then `Self-critique: done`).
+- Policy: **(1) PR + one reviewer, no spec** (decided at bootstrap, 2026-12-04).
+- Correcting an existing translation text is trivial. Adding a resource key or a language is
+  **not** trivial (BR-12).
 - Always: one narrow commit, `scripts/check` green. A second file or a new test means re-triage.
 
 ## Pull requests
 - PR template checklist completed; `scripts/check` green in CI; squash-merge.
+- **DCO:** every commit carries `Signed-off-by:` (`git commit -s`), checked by the GitHub DCO app.
+  License: MIT (`LICENSE`).
+- **Branch protection on `main`** (GitHub settings): PR required; CI `check` (full) green; branch
+  up to date with the target; at least **1 approval from the core team** (`.github/CODEOWNERS`);
+  **2 core-team approvals** for paths in sensitive areas S1–S7; "the last pusher cannot approve"
+  on — nobody verifies their own PR.
+- A PR turned back at a gate is returned with its rationale, in triage language
+  (real / noise / defer / investigate).
+- Commit scopes are module names (`docs/conventions.md`, Naming).
+
+## Releases
+- Every Friday on CHECK GREEN (full): a tag from `main`, `v0.<week>.0` (SemVer). `v1.0.0` ships
+  in week 10 with the SHIP.
