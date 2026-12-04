@@ -21,6 +21,7 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             AuthenticationFailedException { Code: AuthenticationFailedException.SecondFactorRequired } e => (StatusCodes.Status403Forbidden, e.Code, null),
             AuthenticationFailedException e => (StatusCodes.Status401Unauthorized, e.Code, null),
             AccessDeniedException => (StatusCodes.Status403Forbidden, AccessDeniedException.Code, null),
+            NotFoundException => (StatusCodes.Status404NotFound, NotFoundException.Code, null),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, null),
             ValidationException e => (StatusCodes.Status400BadRequest, "validation", Errors(e)),
             _ => (0, string.Empty, null),
