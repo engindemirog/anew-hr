@@ -42,6 +42,17 @@ export function AppFrame({ user, children }: { user: CurrentUser; children: Reac
       >
         {t('shell.skipToContent')}
       </a>
+      {/* Pointer users close the open menu by tapping beside it; keyboard users have Escape. */}
+      {menuOpen && (
+        <div
+          className="menu-backdrop"
+          aria-hidden="true"
+          onClick={() => {
+            setMenuOpen(false);
+            menuButton.current?.focus();
+          }}
+        />
+      )}
       <Sidebar id={SIDEBAR_ID} ref={sidebar} user={user} onNavigate={() => setMenuOpen(false)} />
       <div className="app-body">
         <TopBar

@@ -300,6 +300,10 @@ button:hover {
   font-size: var(--text-sm);
 }
 
+.menu-backdrop {
+  display: none;
+}
+
 .menu-button {
   display: none;
   padding: var(--space-2);
@@ -402,6 +406,10 @@ button:hover {
   text-transform: none;
 }
 
+.role-badge {
+  white-space: nowrap;
+}
+
 .role-badge-Admin {
   background: var(--color-violet-bg);
   color: var(--color-violet-text);
@@ -426,6 +434,7 @@ button:hover {
 .status-panel [role='status'] {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
@@ -474,6 +483,11 @@ button:hover {
 /* ---------- users table (AC-4) ---------- */
 .users-page > button {
   align-self: flex-start;
+}
+
+/* The live region stays in the page when empty (so announcements work); it takes no gap then. */
+.users-page .page-status:empty {
+  margin-top: calc(-1 * var(--space-5));
 }
 
 /* A screen state (loading, error, no permission) shown as a card. */
@@ -527,6 +541,11 @@ button:hover {
 .users-table td {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
+  overflow-wrap: break-word;
+}
+
+/* An e-mail address has no spaces: it may break anywhere, so narrow screens never scroll sideways. */
+.users-table td:nth-child(2) {
   overflow-wrap: anywhere;
 }
 
@@ -665,11 +684,17 @@ button:hover {
     display: none;
     width: min(var(--sidebar-width), 85vw);
     height: 100%;
-    box-shadow: 0 0 0 100vmax rgb(15 23 42 / 0.4);
   }
 
   .app-frame[data-menu-open] .sidebar {
     display: flex;
+  }
+
+  .menu-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background: rgb(15 23 42 / 0.4);
   }
 
   .menu-button {
