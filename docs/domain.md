@@ -1,6 +1,6 @@
 # Domain
 
-> The shared language between business, humans, and agents. Source: `anew-hr-domain-brief.pdf`
+> The shared language between business, humans, and agents. Source: `docs/brief/anew-hr-domain-brief.pdf`
 > v1.0 (Dec 2026) + bootstrap interview 2026-12-04. If a term isn't here, expect the AI to invent
 > its own meaning for it.
 
