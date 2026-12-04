@@ -5,10 +5,6 @@ using AnewHr.Persistence.Contexts;
 using AnewHr.WebAPI.Services;
 using NArchitecture.Core.Mediator;
 
-namespace OpenAI.PlantedSdk
-{
-    public sealed class ChatClient;
-}
 
 namespace AnewHr.ArchitectureTests.Planted.DomainLayer
 {

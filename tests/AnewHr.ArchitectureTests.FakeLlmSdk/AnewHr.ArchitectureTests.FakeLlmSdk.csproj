@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stands in for an external LLM provider SDK: an assembly the architecture rules never load,
+       exactly like a real NuGet SDK. Used only by ArchitectureRuleSelfTests (A3). -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="Xunit" />
+  </ItemGroup>
+</Project>

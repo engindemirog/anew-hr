@@ -7,6 +7,7 @@
     <Project Path="src/AnewHr.WebAPI/AnewHr.WebAPI.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/AnewHr.ArchitectureTests.FakeLlmSdk/AnewHr.ArchitectureTests.FakeLlmSdk.csproj" />
     <Project Path="tests/AnewHr.ArchitectureTests/AnewHr.ArchitectureTests.csproj" />
     <Project Path="tests/AnewHr.IntegrationTests/AnewHr.IntegrationTests.csproj" />
     <Project Path="tests/AnewHr.UnitTests/AnewHr.UnitTests.csproj" />

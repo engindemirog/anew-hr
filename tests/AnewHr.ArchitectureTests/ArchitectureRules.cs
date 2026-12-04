@@ -41,7 +41,8 @@ public static class ArchitectureRules
 
     public static IArchRule MustNotUseLlmProviderSdk(IObjectProvider<IType> from) =>
         Types().That().Are(from).Should()
-            .NotDependOnAny(Types().That().ResideInNamespaceMatching(LlmProviderNamespacePattern))
+            // Types(true): SDK types live in assemblies the architecture never loads (referenced types).
+            .NotDependOnAny(Types(true).That().ResideInNamespaceMatching(LlmProviderNamespacePattern))
             .Because("A3: LLM provider SDKs are used only from Infrastructure")
             .WithoutRequiringPositiveResults();
 

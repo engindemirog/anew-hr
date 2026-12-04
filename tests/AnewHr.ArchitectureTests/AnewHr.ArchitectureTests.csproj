@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\AnewHr.WebAPI\AnewHr.WebAPI.csproj" />
+    <ProjectReference Include="..\AnewHr.ArchitectureTests.FakeLlmSdk\AnewHr.ArchitectureTests.FakeLlmSdk.csproj" />
   </ItemGroup>
 </Project>
