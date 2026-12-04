@@ -94,20 +94,40 @@ public sealed class AdministratorGuardTests(PostgresFixture postgres) : IClassFi
     [Fact]
     public async Task Two_administrators_demoting_each_other_at_once_leave_one_active_administrator()
     {
+        // Review round 1, L-2: one round may not overlap at all, so it proves nothing. Several rounds run,
+        // each from two active Administrators; at least one must have met the guard itself.
+        const int Rounds = 12;
         (AnewHrApiFactory factory, AuthApi api, User ada, User bo) = await TwoAdministratorsAsync(postgres.NewInstallation());
         await using AnewHrApiFactory owned = factory;
         string adaToken = (await api.SignInFullyAsync("ada@acme.test")).AccessToken;
         string boToken = (await api.SignInFullyAsync("bo@acme.test")).AccessToken;
+        var refusals = new List<string?>();
 
-        ApiResult[] answers = await Task.WhenAll(
-            Task.Run(() => api.ChangeRoleAsync(adaToken, bo.Id, "Employee"), Ct),
-            Task.Run(() => api.DeactivateAsync(boToken, ada.Id), Ct));
+        for (int round = 0; round < Rounds; round++)
+        {
+            // Back to two active Administrators with live sessions: the previous round's winner ended the other's.
+            await TestTenants.QueryAsync(factory, async c =>
+            {
+                await c.Database.ExecuteSqlInterpolatedAsync($"UPDATE users SET role = 'Admin', status = 'Active' WHERE id IN ({ada.Id}, {bo.Id})", Ct);
+                return await c.Database.ExecuteSqlInterpolatedAsync($"UPDATE sessions SET ended_at = NULL WHERE user_id IN ({ada.Id}, {bo.Id})", Ct);
+            });
 
-        answers.Count(a => a.Status == HttpStatusCode.NoContent).ShouldBe(1);
-        // The other is refused: by the guard, or because the winner's change already ended its session.
-        answers.Single(a => a.Status != HttpStatusCode.NoContent).Code.ShouldBeOneOf("users.last-administrator", "auth.session-ended");
-        int activeAdministrators = (await ReadAsync(factory, ada.Id)).IsActiveAdministrator.CompareTo(false)
-            + (await ReadAsync(factory, bo.Id)).IsActiveAdministrator.CompareTo(false);
-        activeAdministrators.ShouldBe(1);
+            using var start = new Barrier(2);
+            ApiResult[] answers = await Task.WhenAll(
+                Task.Run(() => { start.SignalAndWait(Ct); return api.ChangeRoleAsync(adaToken, bo.Id, "Employee"); }, Ct),
+                Task.Run(() => { start.SignalAndWait(Ct); return api.DeactivateAsync(boToken, ada.Id); }, Ct));
+
+            answers.Count(a => a.Status == HttpStatusCode.NoContent).ShouldBe(1, $"round {round}");
+            // The other is refused: by the guard, or because the winner's change already ended its session.
+            string? refusal = answers.Single(a => a.Status != HttpStatusCode.NoContent).Code;
+            refusal.ShouldBeOneOf("users.last-administrator", "auth.session-ended");
+            refusals.Add(refusal);
+            int activeAdministrators = (await ReadAsync(factory, ada.Id)).IsActiveAdministrator.CompareTo(false)
+                + (await ReadAsync(factory, bo.Id)).IsActiveAdministrator.CompareTo(false);
+            activeAdministrators.ShouldBe(1, $"round {round}");
+        }
+
+        refusals.ShouldContain("users.last-administrator", "no round overlapped: the race was never met");
+        TestContext.Current.TestOutputHelper?.WriteLine(string.Join(", ", refusals));
     }
 }
