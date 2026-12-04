@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A3: the only project allowed to reference LLM provider SDKs. -->
+  <ItemGroup>
+    <ProjectReference Include="..\AnewHr.Application\AnewHr.Application.csproj" />
+  </ItemGroup>
+</Project>

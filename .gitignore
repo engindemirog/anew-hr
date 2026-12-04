@@ -15,3 +15,14 @@ Thumbs.db
 # Claude Code personal settings (shared settings.json IS committed after init)
 .claude/settings.local.json
 
+
+# .NET build output
+bin/
+obj/
+TestResults/
+*.user
+
+# Web
+web/node_modules/
+web/dist/
+web/coverage/
