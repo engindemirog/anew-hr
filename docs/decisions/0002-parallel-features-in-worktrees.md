@@ -34,6 +34,12 @@ Features run in parallel, each in its own git worktree, branch, pull request, re
   already.
 - **Show the worktree on the dashboard.** Its spec row names the branch and worktree, so watchers
   see what runs in parallel.
+- **The secrets step runs on CI or a fresh clone, not in a worktree.** In a worktree `.git` is a
+  file that points outside the Docker mount, so gitleaks scans nothing and reports no leaks. A
+  local secrets run is meaningful only in a fresh clone (learned in spec 0003, A-5).
+- **An allowlist entry reaches every open branch.** CI checks out with full history and scans
+  every fetched branch, so a `.gitleaksignore` entry made on one branch must also be on every
+  other open branch, or their checks fail (learned in spec 0003, A-5).
 
 ## Consequences
 
