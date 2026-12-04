@@ -1,0 +1,51 @@
+/**
+ * WCAG 2.x contrast (spec 0003, AC-7). PAIRS lists every text colour token app.css uses, with each
+ * background it is drawn on; contrast.test.ts checks them against tokens.css.
+ */
+export interface ColourPair {
+  text: string;
+  background: string;
+  /** Large text (≥ 18.66 px bold or ≥ 24 px) needs 3:1 instead of 4.5:1. */
+  large?: boolean;
+}
+
+export const PAIRS: ColourPair[] = [
+  { text: '--color-text', background: '--color-surface' },
+  { text: '--color-text', background: '--color-page' },
+  { text: '--color-text-muted', background: '--color-surface' },
+  { text: '--color-text-muted-page', background: '--color-page' },
+  { text: '--color-text-muted-page', background: '--color-surface' },
+  { text: '--color-nav-text', background: '--color-sidebar' },
+  { text: '--color-nav-text', background: '--color-sidebar-divider' },
+  { text: '--color-sidebar-muted', background: '--color-sidebar' },
+  { text: '--color-mark-text', background: '--color-sidebar' },
+  { text: '--color-mark-accent', background: '--color-sidebar' },
+  { text: '--color-on-accent', background: '--color-accent' },
+  { text: '--color-on-accent', background: '--color-accent-hover' },
+  { text: '--color-accent', background: '--color-surface' },
+  { text: '--color-accent', background: '--color-tint' },
+  { text: '--color-tint-text', background: '--color-tint' },
+  { text: '--color-success-text', background: '--color-success-bg' },
+  { text: '--color-warning-text', background: '--color-warning-bg' },
+  { text: '--color-danger-text', background: '--color-danger-bg' },
+  { text: '--color-danger-text', background: '--color-surface' },
+  { text: '--color-violet-text', background: '--color-violet-bg' },
+];
+
+/** Reads the `--name: #rrggbb;` declarations of a stylesheet. */
+export function parseTokens(css: string): Record<string, string> {
+  return Object.fromEntries([...css.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)].map((m) => [m[1], m[2].toLowerCase()]));
+}
+
+function luminance(hex: string): number {
+  const channel = (offset: number) => {
+    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+export function contrastRatio(foreground: string, background: string): number {
+  const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+}
