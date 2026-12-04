@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { disableAccepts, enrolmentConfirms, enrolmentStarts, meReturns, sam, ada, securityStatus, sessionContinues } from '../test/handlers';
@@ -56,6 +56,16 @@ describe('My security (spec 0004, AC-7, AC-9)', () => {
 
     expect(await screen.findByText('Your role requires the second factor, so it cannot be switched off.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Switch off' })).not.toBeInTheDocument();
+  });
+
+  it('is a sidebar destination of the frame, named in the top bar and marked current (fix-4, A-12)', async () => {
+    server.use(sessionContinues(), meReturns(sam), securityStatus({ enabled: false, mandatory: false, recoveryCodesLeft: 0 }));
+    renderApp();
+    await openSecurity();
+
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'My security' })).toHaveAttribute('aria-current', 'page');
+    expect(document.querySelector('.topbar-title')).toHaveTextContent('My security');
   });
 
   it('works in Turkish', async () => {
