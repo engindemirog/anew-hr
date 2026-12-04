@@ -9,6 +9,7 @@ namespace AnewHr.IntegrationTests.Auth;
 /// <summary>
 /// Spec 0002, AC-9: every route except the anonymous ones refuses a caller without a session. Spec 0005 adds
 /// one anonymous route, the invited person's set-password, and routes with an id, which are called with one.
+/// Spec 0006 adds two: the languages and the texts Setup and Sign in show.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class DefaultDenyEndpointTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
@@ -21,6 +22,8 @@ public sealed class DefaultDenyEndpointTests(PostgresFixture postgres) : IClassF
         "POST api/v1/auth/sign-in",
         "POST api/v1/auth/session",
         "POST api/v1/setup-links/password",
+        "GET api/v1/languages",
+        "GET api/v1/languages/{tag}/texts",
     ];
 
     [Fact]

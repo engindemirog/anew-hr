@@ -14,7 +14,9 @@ public sealed class RunSetupCommandHandlerTests
     private readonly InMemoryIdentityStore _store = new();
     private readonly FakePasswordHasher _hasher = new();
 
-    private RunSetupCommandHandler Handler() => new(_store, _store, _hasher, _store, new FakeTimeProvider());
+    private readonly InMemoryLanguageStore _languages = new();
+
+    private RunSetupCommandHandler Handler() => new(_store, _store, _languages, _hasher, _store, new FakeTimeProvider());
 
     [Fact]
     public async Task Setup_creates_the_tenant_and_its_administrator_with_a_hashed_password()
@@ -53,5 +55,16 @@ public sealed class RunSetupCommandHandlerTests
             Handler().Handle(new RunSetupCommand("Acme", "Ada", "ada@acme.test", "correct horse battery"), TestContext.Current.CancellationToken));
 
         refused.Code.ShouldBe(ConflictException.SetupAlreadyDone);
+    }
+
+    [Fact]
+    public async Task Setup_offers_english_as_the_default_and_turkish()
+    {
+        // Spec 0006, AC-1.
+        await Handler().Handle(new RunSetupCommand("Acme", "Ada", "ada@acme.test", "correct horse battery"), TestContext.Current.CancellationToken);
+
+        Tenant tenant = _store.Tenants.ShouldHaveSingleItem();
+        _languages.Languages.Select(l => (l.TenantId, l.Tag, l.Name, l.IsDefault, l.IsBuiltIn)).ShouldBe(
+            [(tenant.Id, "en", "English", true, true), (tenant.Id, "tr", "Türkçe", false, true)]);
     }
 }

@@ -29,6 +29,9 @@ public static class PersistenceServiceRegistration
         services.AddScoped<ISetupLinkDirectory, SetupLinkDirectory>();
         services.AddScoped<IUserChangeLog, UserChangeLog>();
         services.AddScoped<IAdministratorGuard, AdministratorGuard>();
+        services.AddScoped<ILanguageRepository, LanguageRepository>();
+        services.AddScoped<ITranslationRepository, TranslationRepository>();
+        services.AddScoped<IPublicLanguageDirectory, PublicLanguageDirectory>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

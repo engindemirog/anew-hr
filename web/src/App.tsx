@@ -4,21 +4,25 @@ import { useAuth } from './auth/useAuth';
 import { CodePage } from './pages/CodePage';
 import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
+import { LanguagesPage } from './pages/LanguagesPage';
 import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 import { SetupPage } from './pages/SetupPage';
 import { SignedInLinkNotice } from './pages/SignedInLinkNotice';
 import { SignInPage } from './pages/SignInPage';
+import { TranslatePage } from './pages/TranslatePage';
 import { UserDetailsPage } from './pages/UserDetailsPage';
 import { UsersPage } from './pages/UsersPage';
 import { AuthLayout } from './shell/AuthLayout';
 import { AppFrame } from './shell/AppFrame';
+import { LanguagesProvider } from './i18n/LanguagesProvider';
 import { SystemStatusProvider } from './system/SystemStatusProvider';
 
 /**
  * The shell (spec 0001) with the screens of specs 0002, 0004 and 0005 (the second-factor steps and
- * Set your password in the centred card; My security, Users and User details in the frame), in the visual frame of spec 0003: Setup and
+ * Set your password in the centred card; My security, Users and User details in the frame) and spec 0006 (Languages and
+ * the translation screen, in the frame), in the visual frame of spec 0003: Setup and
  * Sign in in the centred card, every signed-in screen in the sidebar + top bar frame. One system
  * status request serves the status card and the sidebar's version.
  */
@@ -28,6 +32,7 @@ export function App() {
 
   return (
     <SystemStatusProvider>
+      <LanguagesProvider>
       {state.kind === 'signed-in' && pathname === '/set-password' ? (
         // A setup link opened while signed in: the centred card says so and keeps the link (L-3).
         <AuthLayout busy={false}>
@@ -42,6 +47,7 @@ export function App() {
           <Screens />
         </AuthLayout>
       )}
+      </LanguagesProvider>
     </SystemStatusProvider>
   );
 }
@@ -107,6 +113,8 @@ function Screens() {
           <Route path="/" element={<HomePage user={state.user} />} />
           <Route path="/users" element={<UsersPage organizationName={state.user.organizationName} />} />
           <Route path="/users/:id" element={<UserDetailsPage />} />
+          <Route path="/languages" element={<LanguagesPage organizationName={state.user.organizationName} />} />
+          <Route path="/languages/:tag" element={<TranslatePage />} />
           <Route path="/security" element={<SecurityPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

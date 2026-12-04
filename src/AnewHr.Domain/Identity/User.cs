@@ -61,6 +61,14 @@ public sealed class User : ITenantOwned
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>
+    /// The person's own language tag, chosen in any switch while signed in (spec 0006, AC-7); none means
+    /// the organization's default. Cleared when the organization removes that language (AC-8).
+    /// </summary>
+    public string? PreferredLanguage { get; private set; }
+
+    public void ChooseLanguage(string tag) => PreferredLanguage = tag;
+
     /// <summary>Only an active login with a password signs in; any other gets the wrong-password answer (spec 0005, AC-5).</summary>
     public bool CanSignIn => Status == UserStatus.Active && PasswordHash is not null;
 

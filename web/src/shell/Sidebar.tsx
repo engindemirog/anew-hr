@@ -4,7 +4,7 @@ import { NavLink } from 'react-router';
 import type { CurrentUser } from '../auth/useAuth';
 import { useSystemStatus } from '../system/useSystemStatus';
 import { BrandMark } from './BrandMark';
-import { DashboardIcon, ShieldIcon, UsersIcon } from './icons';
+import { DashboardIcon, LanguagesIcon, ShieldIcon, UsersIcon } from './icons';
 
 interface SidebarProps {
   id: string;
@@ -39,6 +39,15 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar
               <NavLink to="/users" onClick={onNavigate}>
                 <UsersIcon />
                 {t('nav.users')}
+              </NavLink>
+            </li>
+          )}
+          {/* Administrators only: the organization's languages (spec 0006, AC-1). */}
+          {user.role === 'Admin' && (
+            <li>
+              <NavLink to="/languages" onClick={onNavigate}>
+                <LanguagesIcon />
+                {t('nav.languages')}
               </NavLink>
             </li>
           )}

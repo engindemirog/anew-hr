@@ -37,6 +37,10 @@
   data and photo never reach the LLM (S2, S7).
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
+- **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as
+  given and rendered **as text only**: React escapes them, there is no `dangerouslySetInnerHTML` (an
+  ESLint rule refuses it) and no `<Trans>` with markup. The server checks the length (at most 1000)
+  and that the placeholders equal those of the English original.
 - **Logs** contain no personal data; candidates appear by business id (`A-NNNN`) only. The audit
   log (S6) is separate from application logs.
 
@@ -124,6 +128,12 @@
   `SecuredRequestAuthorizationBehavior`: no session → 401, role not listed → 403, neither secured nor
   anonymous → refused. **No role is a superuser**: nArchitecture `AuthorizationBehavior` (which lets
   the claim `Admin` pass every request) is not registered. Controller attributes are a second line only.
+- **Languages (spec 0006):** two requests are anonymous on purpose, because Setup and Sign in
+  show them: the organization's languages (`GET api/v1/languages`) and an added language's texts
+  (`GET api/v1/languages/{tag}/texts`). They return language names and product texts only, nothing
+  personal. Before sign-in they read the installation's organization, the one setup made, through
+  `Persistence/Tenancy/PublicLanguageDirectory` (A7). Everything else about languages is for
+  Administrators only, and an architecture test pins each request's roles.
 - **Row-level rules:** a Hiring Manager sees only own positions; an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).

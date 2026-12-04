@@ -35,7 +35,8 @@
     "label": "Main",
     "home": "Dashboard",
     "users": "Users",
-    "security": "My security"
+    "security": "My security",
+    "languages": "Languages"
   },
   "session": {
     "signOut": "Sign out",
@@ -99,7 +100,14 @@
     "password-length": "The password must be 12 to 128 characters long.",
     "invalid": "This value is not valid.",
     "email-taken": "This e-mail address is already used.",
-    "passwords-differ": "The two passwords differ."
+    "passwords-differ": "The two passwords differ.",
+    "language-tag": "Enter a language tag such as de or pt-BR.",
+    "language-rtl": "Right-to-left languages are not supported yet.",
+    "language-tag-taken": "This language is already offered.",
+    "language-name-too-long": "This is too long: at most 50 characters.",
+    "translation-too-long": "This is too long: at most 1000 characters.",
+    "placeholders": "Keep exactly the placeholders of the English text: the names in double curly braces.",
+    "translation-syntax": "Use only plain text. A placeholder is just a name in double curly braces, with nothing else inside."
   },
   "secondFactor": {
     "codeLabel": "Code from your authenticator app",
@@ -251,5 +259,67 @@
     "invalid": "This link is no longer valid. Ask your Administrator for a new one.",
     "serverError": "The password could not be set. Please try again.",
     "signedIn": "You are signed in as {{name}}. Sign out to use this link."
+  },
+  "languages": {
+    "heading": "Languages",
+    "loading": "Loading languages…",
+    "error": "The languages could not be loaded.",
+    "retry": "Try again",
+    "noPermission": "You do not have permission to manage languages.",
+    "caption": "Languages of {{organization}}",
+    "name": "Language",
+    "tag": "Tag",
+    "translated": "Translated",
+    "actions": "Actions",
+    "default": "Default",
+    "builtIn": "Built in",
+    "progress": "{{translated}} of {{total}}",
+    "add": "Add language",
+    "translate": "Translate",
+    "translateLabel": "Translate {{name}}",
+    "makeDefault": "Make default",
+    "makeDefaultLabel": "Make {{name}} the default",
+    "remove": "Remove",
+    "removeLabel": "Remove {{name}}",
+    "madeDefault": "{{name}} is now the default language.",
+    "added": "{{name}} was added.",
+    "removed": "{{name}} was removed.",
+    "actionError": "The change could not be saved. Please try again."
+  },
+  "addLanguage": {
+    "heading": "Add language",
+    "tag": "Language tag",
+    "tagHint": "For example de, fr or pt-BR.",
+    "name": "Name in the language itself",
+    "nameHint": "For example Deutsch.",
+    "save": "Add language",
+    "saving": "Adding…",
+    "serverError": "The language could not be added. Please try again."
+  },
+  "removeLanguage": {
+    "heading": "Remove {{name}}?",
+    "body": "{{name}} leaves every language switch. People who chose it see {{default}} from their next screen on. Its translations are kept and come back if you add {{tag}} again.",
+    "confirm": "Remove",
+    "removing": "Removing…",
+    "serverError": "The language could not be removed. Please try again."
+  },
+  "translate": {
+    "heading": "Translate {{name}}",
+    "back": "Back to Languages",
+    "loading": "Loading texts…",
+    "error": "The texts could not be loaded.",
+    "retry": "Try again",
+    "notFound": "This language is not offered.",
+    "progress": "{{translated}} of {{total}} texts translated",
+    "search": "Search texts",
+    "untranslatedOnly": "Untranslated only",
+    "nothingMatches": "No text matches the search or filter.",
+    "listLabel": "Texts of {{name}}",
+    "save": "Save",
+    "saving": "Saving…",
+    "savedMark": "Saved",
+    "saved": "Translation saved: {{text}}",
+    "cleared": "Translation cleared: {{text}}",
+    "serverError": "This translation could not be saved. Please try again."
   }
 }
