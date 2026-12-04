@@ -140,13 +140,14 @@ describe('narrow navigation (spec 0003, AC-9)', () => {
     expect(document.querySelector('.menu-backdrop')).toBeNull();
   });
 
-  it('closes when a destination is chosen', async () => {
+  it('closes when a destination is chosen and returns focus to the menu button', async () => {
     await signedIn();
     const user = userEvent.setup();
     const button = screen.getByRole('button', { name: 'Open menu' });
     await user.click(button);
     await user.click(screen.getByRole('link', { name: 'Users' }));
     expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveFocus();
   });
 });
 

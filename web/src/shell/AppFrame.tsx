@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CurrentUser } from '../auth/useAuth';
 import { Sidebar } from './Sidebar';
@@ -16,6 +16,22 @@ export function AppFrame({ user, children }: { user: CurrentUser; children: Reac
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
+  const returnFocus = useRef(false);
+
+  /**
+   * Closes the open menu; focus goes back to the menu button once the page beside the drawer is no
+   * longer inert (an inert button cannot take focus), so the effect below moves it after render.
+   */
+  const closeMenu = useCallback(() => {
+    returnFocus.current = true;
+    setMenuOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (menuOpen || !returnFocus.current) return;
+    returnFocus.current = false;
+    menuButton.current?.focus();
+  }, [menuOpen]);
 
   // Open: focus goes to the first destination and Tab stays in the drawer (the page beside it is
   // inert). Escape closes and returns focus to the button.
@@ -24,8 +40,7 @@ export function AppFrame({ user, children }: { user: CurrentUser; children: Reac
     sidebar.current?.querySelector('a')?.focus();
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setMenuOpen(false);
-        menuButton.current?.focus();
+        closeMenu();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -44,7 +59,7 @@ export function AppFrame({ user, children }: { user: CurrentUser; children: Reac
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
+  }, [menuOpen, closeMenu]);
 
   return (
     <div className="app-frame" data-menu-open={menuOpen ? '' : undefined}>
@@ -63,13 +78,12 @@ export function AppFrame({ user, children }: { user: CurrentUser; children: Reac
         <div
           className="menu-backdrop"
           aria-hidden="true"
-          onClick={() => {
-            setMenuOpen(false);
-            menuButton.current?.focus();
-          }}
+          onClick={closeMenu}
         />
       )}
-      <Sidebar id={SIDEBAR_ID} ref={sidebar} user={user} onNavigate={() => setMenuOpen(false)} />
+      <Sidebar id={SIDEBAR_ID} ref={sidebar} user={user} onNavigate={() => {
+          if (menuOpen) closeMenu();
+        }} />
       <div className="app-body" inert={menuOpen}>
         <TopBar
           user={user}
