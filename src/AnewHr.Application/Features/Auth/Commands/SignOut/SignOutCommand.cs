@@ -6,10 +6,12 @@ using NArchitecture.Core.Mediator;
 
 namespace AnewHr.Application.Features.Auth.Commands.SignOut;
 
-/// <summary>Ends the session of this device only (spec 0002, Requirement 4).</summary>
-public sealed record SignOutCommand : IRequest<SignOutResponse>, ISecuredRequest
+/// <summary>Ends the session of this device only (spec 0002, Requirement 4); also a pending one (spec 0004, Requirement 1).</summary>
+public sealed record SignOutCommand : IRequest<SignOutResponse>, ISecuredRequest, ISecondFactorStepRequest
 {
     public string[] Roles => Common.Security.Roles.AnySignedIn;
+
+    public SessionStage[] PendingStages => [SessionStage.PendingSecondFactor, SessionStage.PendingEnrolment];
 }
 
 public sealed record SignOutResponse;
