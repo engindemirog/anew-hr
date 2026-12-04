@@ -194,7 +194,7 @@ public sealed class UserLifecycleCommandTests
         await Should.ThrowAsync<NotFoundException>(() => ChangeRoleAsync(unknown, Role.HrManager));
         await Should.ThrowAsync<NotFoundException>(() => DeactivateAsync(unknown));
         await Should.ThrowAsync<NotFoundException>(() => ReactivateAsync(unknown));
-        await Should.ThrowAsync<NotFoundException>(() => new GetUserQueryHandler(_bed.Administration).Handle(new GetUserQuery(unknown), Ct));
+        await Should.ThrowAsync<NotFoundException>(() => new GetUserQueryHandler(_bed.Administration, _bed.Store).Handle(new GetUserQuery(unknown), Ct));
     }
 
     [Fact]
@@ -202,8 +202,32 @@ public sealed class UserLifecycleCommandTests
     {
         User tom = _bed.Add("Tom");
 
-        (await new GetUserQueryHandler(_bed.Administration).Handle(new GetUserQuery(_bed.Administrator.Id), Ct)).IsSelf.ShouldBeTrue();
-        UserDetails details = await new GetUserQueryHandler(_bed.Administration).Handle(new GetUserQuery(tom.Id), Ct);
-        details.ShouldBe(new UserDetails(tom.Id, "Tom", "tom@acme.test", Role.Employee, UserStatus.Active, IsSelf: false));
+        (await new GetUserQueryHandler(_bed.Administration, _bed.Store).Handle(new GetUserQuery(_bed.Administrator.Id), Ct)).IsSelf.ShouldBeTrue();
+        UserDetails details = await new GetUserQueryHandler(_bed.Administration, _bed.Store).Handle(new GetUserQuery(tom.Id), Ct);
+        details.ShouldBe(new UserDetails(tom.Id, "Tom", "tom@acme.test", Role.Employee, UserStatus.Active, IsSelf: false, SecondFactorOn: false, SecondFactorRequired: false));
+    }
+
+    [Fact]
+    public async Task User_details_show_whether_the_second_factor_is_on_and_whether_it_is_required()
+    {
+        // Spec 0007, AC-7: on only once enrolment completed; required for Administrators and HR Managers.
+        User tom = _bed.Add("Tom");
+        User hana = _bed.Add("Hana", Role.HrManager);
+        User pia = _bed.Add("Pia");
+        var enabled = new SecondFactor(tom.Id, _bed.TenantId, "k1.tom", Start);
+        enabled.TryEnable(100, Start);
+        _bed.Store.SecondFactors.Add(enabled);
+        _bed.Store.SecondFactors.Add(new SecondFactor(pia.Id, _bed.TenantId, "k1.pia", Start)); // pending: off
+
+        async Task<(bool On, bool Required)> StateOf(User user)
+        {
+            UserDetails details = await new GetUserQueryHandler(_bed.Administration, _bed.Store).Handle(new GetUserQuery(user.Id), Ct);
+            return (details.SecondFactorOn, details.SecondFactorRequired);
+        }
+
+        (await StateOf(tom)).ShouldBe((true, false));
+        (await StateOf(hana)).ShouldBe((false, true));
+        (await StateOf(pia)).ShouldBe((false, false));
+        (await StateOf(_bed.Administrator)).ShouldBe((false, true));
     }
 }
