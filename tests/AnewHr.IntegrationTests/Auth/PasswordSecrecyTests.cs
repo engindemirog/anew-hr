@@ -1,6 +1,8 @@
 using AnewHr.IntegrationTests.Support;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Shouldly;
 
 namespace AnewHr.IntegrationTests.Auth;
@@ -24,6 +26,20 @@ public sealed class PasswordSecrecyTests(PostgresFixture postgres) : IClassFixtu
         ];
 
         carriers.ShouldAllBe(carrier => !carrier.ToString()!.Contains(Password));
+    }
+
+    [Fact]
+    public async Task Log_capture_sees_every_level_the_host_can_write()
+    {
+        var logs = new CapturingLoggerProvider();
+        await using var factory = new AnewHrApiFactory(postgres.NewInstallation(), logs: logs);
+        var logger = factory.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AnewHr.Probe");
+
+        logger.LogTrace("trace-marker");
+        logger.LogDebug("debug-marker");
+
+        logs.Lines.ShouldContain(line => line.Contains("trace-marker"));
+        logs.Lines.ShouldContain(line => line.Contains("debug-marker"));
     }
 
     [Fact]

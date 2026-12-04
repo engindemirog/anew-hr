@@ -38,7 +38,12 @@ public sealed class AnewHrApiFactory(
 
             if (logs is not null)
             {
-                services.AddLogging(logging => logging.AddProvider(logs).SetMinimumLevel(LogLevel.Trace));
+                // A provider rule: appsettings.json's "Default: Information" would otherwise hide Debug/Trace lines
+                // from the capture, and a secret logged at those levels would pass unseen (VERIFY F-1).
+                services.AddLogging(logging => logging
+                    .AddProvider(logs)
+                    .SetMinimumLevel(LogLevel.Trace)
+                    .AddFilter<Support.CapturingLoggerProvider>(null, LogLevel.Trace));
             }
         });
     }
