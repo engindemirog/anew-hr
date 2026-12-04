@@ -30,6 +30,8 @@ export const PAIRS: ColourPair[] = [
   { text: '--color-danger-text', background: '--color-danger-bg' },
   { text: '--color-danger-text', background: '--color-surface' },
   { text: '--color-violet-text', background: '--color-violet-bg' },
+  // Spec 0005: the confirm button of a deactivation.
+  { text: '--color-surface', background: '--color-danger-text' },
 ];
 
 /**

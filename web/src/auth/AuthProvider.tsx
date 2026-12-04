@@ -105,14 +105,15 @@ export function AuthProvider({ children, api: given }: { children: ReactNode; ap
   }, [api]);
 
   const setupCompleted = useCallback(() => setState({ kind: 'signed-out', notice: 'setup-done' }), []);
+  const accountReady = useCallback(() => setState({ kind: 'signed-out', notice: 'account-ready' }), []);
   const retry = useCallback(() => {
     setState({ kind: 'checking' });
     setAttempt((value) => value + 1);
   }, []);
 
   const auth = useMemo<Auth>(
-    () => ({ state, api, signIn, verifySecondFactor, enrolmentConfirmed, recoveryCodesSaved, signOut, setupCompleted, retry }),
-    [state, api, signIn, verifySecondFactor, enrolmentConfirmed, recoveryCodesSaved, signOut, setupCompleted, retry],
+    () => ({ state, api, signIn, verifySecondFactor, enrolmentConfirmed, recoveryCodesSaved, signOut, setupCompleted, accountReady, retry }),
+    [state, api, signIn, verifySecondFactor, enrolmentConfirmed, recoveryCodesSaved, signOut, setupCompleted, accountReady, retry],
   );
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }

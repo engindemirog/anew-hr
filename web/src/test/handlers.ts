@@ -29,7 +29,7 @@ export const signInFails = (status: number, code: string, errors?: Record<string
 
 export const meReturns = (user: CurrentUser) => http.get(ME_URL, () => HttpResponse.json(user));
 export const signOutSucceeds = () => http.post(SIGN_OUT_URL, () => new HttpResponse(null, { status: 204 }));
-export const usersReturn = (users: Array<{ id: string; fullName: string; email: string; role: string }>) =>
+export const usersReturn = (users: Array<{ id: string; fullName: string; email: string; role: string; status?: string }>) =>
   http.get(USERS_URL, () => HttpResponse.json({ users }));
 
 export const authDefaults = [setupRequired(false), noSession(), signOutSucceeds()];

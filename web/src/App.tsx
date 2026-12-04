@@ -6,16 +6,18 @@ import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
 import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
 import { SecurityPage } from './pages/SecurityPage';
+import { SetPasswordPage } from './pages/SetPasswordPage';
 import { SetupPage } from './pages/SetupPage';
 import { SignInPage } from './pages/SignInPage';
+import { UserDetailsPage } from './pages/UserDetailsPage';
 import { UsersPage } from './pages/UsersPage';
 import { AuthLayout } from './shell/AuthLayout';
 import { AppFrame } from './shell/AppFrame';
 import { SystemStatusProvider } from './system/SystemStatusProvider';
 
 /**
- * The shell (spec 0001) with the screens of specs 0002 and 0004 (the second-factor steps in the
- * centred card, My security in the frame), in the visual frame of spec 0003: Setup and
+ * The shell (spec 0001) with the screens of specs 0002, 0004 and 0005 (the second-factor steps and
+ * Set your password in the centred card; My security, Users and User details in the frame), in the visual frame of spec 0003: Setup and
  * Sign in in the centred card, every signed-in screen in the sidebar + top bar frame. One system
  * status request serves the status card and the sidebar's version.
  */
@@ -67,6 +69,7 @@ function Screens() {
       return (
         <Routes>
           <Route path="/sign-in" element={<SignInPage notice={state.notice} />} />
+          <Route path="/set-password" element={<SetPasswordPage />} />
           <Route path="*" element={<Navigate to="/sign-in" replace />} />
         </Routes>
       );
@@ -96,6 +99,7 @@ function Screens() {
         <Routes>
           <Route path="/" element={<HomePage user={state.user} />} />
           <Route path="/users" element={<UsersPage organizationName={state.user.organizationName} />} />
+          <Route path="/users/:id" element={<UserDetailsPage />} />
           <Route path="/security" element={<SecurityPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

@@ -2,7 +2,14 @@ import { forwardRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 /** Server validation codes the web app knows; any other code shows the generic text. */
-const KNOWN_CODES = ['validation.required', 'validation.too-long', 'validation.email', 'validation.password-length'];
+const KNOWN_CODES = [
+  'validation.required',
+  'validation.too-long',
+  'validation.email',
+  'validation.password-length',
+  'validation.email-taken',
+  'validation.passwords-differ',
+];
 
 export function errorText(t: (key: string) => string, code: string | undefined): string | undefined {
   if (!code) return undefined;
