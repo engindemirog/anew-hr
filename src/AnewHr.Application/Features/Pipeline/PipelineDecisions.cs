@@ -88,7 +88,7 @@ public sealed partial class PipelineDecisions(
                 }
 
                 // The candidate by business id only, never the rationale (docs/security.md, Logs; AC-8).
-                LogDecided(logger, entry.ApplicationId, entry.CandidateBusinessId, entry.Action, entry.FromStage, entry.ToStage);
+                LogDecided(logger, found.Application.Id, found.CandidateBusinessId, entry.Action, decision.From, decision.To);
                 return await views.ViewAsync(found, token);
             },
             cancellationToken);

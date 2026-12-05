@@ -124,3 +124,14 @@ export function LockIcon() {
     </Icon>
   );
 }
+
+/** The engine provider (spec 0013): a chip, the provider's model behind the organization's key. */
+export function EngineIcon() {
+  return (
+    <Icon>
+      <rect x="6" y="6" width="12" height="12" rx="2" />
+      <path d="M10 10h4v4h-4z" />
+      <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />
+    </Icon>
+  );
+}

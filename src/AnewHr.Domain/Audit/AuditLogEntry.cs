@@ -11,6 +11,9 @@ namespace AnewHr.Domain.Audit;
 /// TRUNCATE. <see cref="Sequence"/> is the order the entries were written in, also within one instant.
 /// It holds <b>no free text and no personal data</b>: its only text is the candidate's business id, checked to be
 /// one; the rationale lives beside it in <see cref="AuditRationale"/>, so the entry never needs to change.
+/// <para>Since spec 0013 the log also records engine calls and engine provider set-up changes. Such an entry is about
+/// no application: its application fields are empty (the database checks that they are all set for a decision and
+/// all empty otherwise), and its provider, model and call figures live beside it in <see cref="AuditEngineDetail"/>.</para>
 /// </summary>
 public sealed partial class AuditLogEntry : ITenantOwned
 {
@@ -18,7 +21,7 @@ public sealed partial class AuditLogEntry : ITenantOwned
     {
     }
 
-    private AuditLogEntry(Guid id, Guid tenantId, Guid actorUserId, AuditAction action, DateTimeOffset at, Guid applicationId, Guid candidateId, string candidateBusinessId, Guid positionId, ApplicationStage fromStage, ApplicationStage toStage, ArchiveReason? archiveReason)
+    private AuditLogEntry(Guid id, Guid tenantId, Guid actorUserId, AuditAction action, DateTimeOffset at, Guid? applicationId, Guid? candidateId, string? candidateBusinessId, Guid? positionId, ApplicationStage? fromStage, ApplicationStage? toStage, ArchiveReason? archiveReason)
     {
         Id = id;
         TenantId = tenantId;
@@ -47,6 +50,11 @@ public sealed partial class AuditLogEntry : ITenantOwned
             throw new ArgumentException("An audit entry names a candidate by business id only.", nameof(candidateBusinessId));
         }
 
+        if (!decision.Action.IsApplicationDecision())
+        {
+            throw new ArgumentException("An application entry records a decision on the application.", nameof(decision));
+        }
+
         return new AuditLogEntry(
             id,
             application.TenantId,
@@ -62,6 +70,20 @@ public sealed partial class AuditLogEntry : ITenantOwned
             decision.Reason);
     }
 
+    /// <summary>
+    /// The entry for an engine call or an engine provider set-up change (spec 0013, Clarify, Audit): who, when and
+    /// what only; the provider, the model and the call's figures go into its <see cref="AuditEngineDetail"/>.
+    /// </summary>
+    public static AuditLogEntry ForEngine(Guid id, Guid tenantId, Guid actorUserId, AuditAction action, DateTimeOffset at)
+    {
+        if (!action.IsEngineAction())
+        {
+            throw new ArgumentException("An engine entry records an engine action.", nameof(action));
+        }
+
+        return new AuditLogEntry(id, tenantId, actorUserId, action, at.ToUniversalTime(), null, null, null, null, null, null, null);
+    }
+
     public Guid Id { get; }
 
     /// <summary>The order of writing, given by the database (an identity column): later entries have larger numbers.</summary>
@@ -75,18 +97,19 @@ public sealed partial class AuditLogEntry : ITenantOwned
 
     public DateTimeOffset At { get; }
 
-    public Guid ApplicationId { get; }
+    /// <summary>Set for an application decision; empty for an engine entry (spec 0013).</summary>
+    public Guid? ApplicationId { get; }
 
-    public Guid CandidateId { get; }
+    public Guid? CandidateId { get; }
 
     /// <summary><c>A-NNNN</c>: the candidate as logs and the audit log name them (docs/security.md, Logs).</summary>
-    public string CandidateBusinessId { get; } = string.Empty;
+    public string? CandidateBusinessId { get; }
 
-    public Guid PositionId { get; }
+    public Guid? PositionId { get; }
 
-    public ApplicationStage FromStage { get; }
+    public ApplicationStage? FromStage { get; }
 
-    public ApplicationStage ToStage { get; }
+    public ApplicationStage? ToStage { get; }
 
     public ArchiveReason? ArchiveReason { get; }
 

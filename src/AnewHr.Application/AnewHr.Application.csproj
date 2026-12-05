@@ -3,8 +3,17 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="NArchitecture.Core.Application" />
+    <!-- Spec 0013: IChatClient and ChatOptions, an abstraction, not a provider SDK (A3). -->
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AnewHr.Domain\AnewHr.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Spec 0013, review M-1: the EngineTask constructor is internal. Tests build probe tasks; the architecture tests
+         plant tasks built outside a task list. In the product, A9 (PromptBoundaryTests) pins who may build one. -->
+    <InternalsVisibleTo Include="AnewHr.UnitTests" />
+    <InternalsVisibleTo Include="AnewHr.IntegrationTests" />
+    <InternalsVisibleTo Include="AnewHr.ArchitectureTests" />
   </ItemGroup>
 </Project>

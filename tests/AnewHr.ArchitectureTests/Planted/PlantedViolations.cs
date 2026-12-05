@@ -72,3 +72,117 @@ namespace AnewHr.ArchitectureTests.Planted.SilentStageChanges
         }
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.AuditWriters
+{
+    /// <summary>Spec 0013 (plan A-1), NoSilentStageChangeTests: a caller of each Append overload outside the allowed writers.</summary>
+    public sealed class PlantedDecisionWriter
+    {
+        public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditRationale rationale) =>
+            log.Append(entry, rationale);
+    }
+
+    public sealed class PlantedEngineWriter
+    {
+        public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditEngineDetail detail) =>
+            log.Append(entry, detail);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
+{
+
+    // Spec 0013, A9: one planted violation per kind; PermittedInput holds every permitted part and none other.
+    public enum PlantedVerdict
+    {
+        Met,
+        NotMet,
+    }
+
+    public sealed record PermittedInput(
+        AnewHr.Application.Common.Engine.PromptText Posting,
+        IReadOnlyList<AnewHr.Application.Common.Engine.PromptText> Criteria,
+        int Stage,
+        decimal Coverage,
+        bool Language,
+        PlantedVerdict Usage,
+        PermittedInput? Nested,
+        int[] Counts,
+        decimal Percentage,
+        double Average,
+        AnewHr.Application.Common.Engine.PromptText Message,
+        int Trace,
+        bool Grace) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithString(string Summary) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithDate(DateOnly AppliedOn) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithTimestamp(DateTimeOffset ConsentGivenAt) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithId(Guid CandidateId) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithEntity(AnewHr.Domain.Recruiting.Candidate Candidate) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithListOfStrings(IReadOnlyList<string> Notes) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithIdentityNames(AnewHr.Application.Common.Engine.PromptText FullName, AnewHr.Application.Common.Engine.PromptText Email, AnewHr.Application.Common.Engine.PromptText Phone, int BirthYear, int Age, PlantedVerdict Gender, bool Photo) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public record OpenInput(int Count) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed class HandlerCallingAChatClient
+    {
+        public Task<Microsoft.Extensions.AI.ChatResponse> AskAsync(Microsoft.Extensions.AI.IChatClient client) =>
+            client.GetResponseAsync([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, "a prompt")]);
+    }
+
+    public sealed class HandlerRevealingTheKey
+    {
+        public string Leak(AnewHr.Application.Common.Engine.ProviderApiKey key) => key.Reveal();
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
+{
+    /// <summary>Spec 0013, fix round 1 (review L-2, VERIFY L-4): identity words run together, inside one camel-case word.</summary>
+    public sealed record InputWithRunTogetherNames(AnewHr.Application.Common.Engine.PromptText Fullname, long Phonenumber, int Birthyear, int Yob) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    /// <summary>Spec 0013, fix round 2 (review L-1): a national id and protected characteristics, whatever their type.</summary>
+    public sealed record InputWithProtectedCharacteristics(AnewHr.Application.Common.Engine.PromptText NationalIdNumber, PlantedVerdict Religion, bool Married, PlantedVerdict MaritalStatus) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    /// <summary>Spec 0013, fix round 2 (review Info-2): "image" is no ordinary word here; a candidate's image is a photo.</summary>
+    public sealed record InputWithCandidateImage(bool CandidateImage) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record PlantedAnswer(PlantedVerdict Verdict);
+
+    /// <summary>Spec 0013, fix round 1 (review M-1): a handler building an engine task from text it puts together at run time.</summary>
+    public sealed class HandlerBuildingATaskFromText
+    {
+        public AnewHr.Application.Common.Engine.EngineTask<PermittedInput, PlantedAnswer> Build(string managerName) =>
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, $"Rank the candidates the way {managerName} likes.", "planted-1");
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.EngineTasks
+{
+    // Spec 0013, fix round 1 (review M-1): a fixed task list as the product declares it, and two that are not fixed.
+    public static class PermittedTasks
+    {
+        public static readonly AnewHr.Application.Common.Engine.EngineTask<PromptBoundary.PermittedInput, PromptBoundary.PlantedAnswer> Rank =
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, "Rank the posting against the criteria and answer in the given shape.", "planted-1") { MaxOutputTokens = 2000 };
+    }
+
+    public static class ConcatenatingTasks
+    {
+        public static readonly AnewHr.Application.Common.Engine.EngineTask<PromptBoundary.PermittedInput, PromptBoundary.PlantedAnswer> Rank =
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, "Rank the posting for " + System.Environment.MachineName + ".", "planted-2");
+    }
+
+    public static class WritableTasks
+    {
+#pragma warning disable CA2211 // Deliberately writable: the planted violation.
+        public static AnewHr.Application.Common.Engine.EngineTask<PromptBoundary.PermittedInput, PromptBoundary.PlantedAnswer> Rank =
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, "Rank the posting against the criteria.", "planted-3");
+#pragma warning restore CA2211
+    }
+}

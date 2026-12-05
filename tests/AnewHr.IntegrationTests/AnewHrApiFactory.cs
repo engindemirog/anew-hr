@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using AnewHr.Infrastructure.Engine;
 using AnewHr.Infrastructure.Security;
 using AnewHr.Persistence;
 using AnewHr.Persistence.Services;
@@ -14,6 +15,8 @@ namespace AnewHr.IntegrationTests;
 /// <summary>
 /// The real host in Production mode. A fresh signing key and secret key per factory (never a committed one);
 /// optionally migrated by the owner identity of the same database (spec 0012), with a movable clock and captured logs.
+/// Spec 0013, AC-9: the provider client's network is <see cref="ProviderNetwork"/>, which refuses every request, so no
+/// test reaches a real provider.
 /// </summary>
 public sealed class AnewHrApiFactory(
     string connectionString,
@@ -23,6 +26,9 @@ public sealed class AnewHrApiFactory(
     Action<IServiceCollection>? replaceServices = null,
     string? migrationsConnectionString = null) : WebApplicationFactory<Program>
 {
+    /// <summary>The network of the provider client: refuses and counts every request (spec 0013, AC-9).</summary>
+    public Support.RefusingProviderHandler ProviderNetwork { get; } = new();
+
     /// <summary>
     /// One attempt: a test host never waits for an unreachable database. The retry itself is proven by
     /// <c>Database/IdentityCheckConnectTests</c> on a clock the test moves.
@@ -51,6 +57,8 @@ public sealed class AnewHrApiFactory(
 
             services.RemoveAll<DatabaseConnectRetry>();
             services.AddSingleton(OneAttempt);
+
+            services.AddHttpClient(AnthropicProviderAdapter.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => ProviderNetwork);
 
             replaceServices?.Invoke(services);
 

@@ -40,6 +40,10 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
 
     public void Append(AuditLogEntry entry, AuditRationale rationale) => _pending.Add((entry, rationale));
 
+    /// <summary>The pipeline appends no engine entry (spec 0013): its store refuses one, so a test would see it.</summary>
+    public void Append(AuditLogEntry entry, AuditEngineDetail detail) =>
+        throw new InvalidOperationException("The pipeline's write path appends no engine entry.");
+
     public Task LockAsync(Guid applicationId, CancellationToken cancellationToken)
     {
         Calls.Add($"lock:{applicationId}");
@@ -78,7 +82,7 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
             .. candidates.ApplicationRecords.Where(r => r.ApplicationId == applicationId).OrderBy(r => r.At)
                 .Select(r => new StoredHistoryLine(r.At, r.ActorUserId, ApplicationHistoryAction.Added, null, r.NewStage, null, null)),
             .. Entries.Where(e => e.Entry.ApplicationId == applicationId)
-                .Select(e => new StoredHistoryLine(e.Entry.At, e.Entry.ActorUserId, ActionOf(e.Entry.Action), e.Entry.FromStage, e.Entry.ToStage, e.Entry.ArchiveReason, e.Rationale.Text)),
+                .Select(e => new StoredHistoryLine(e.Entry.At, e.Entry.ActorUserId, ActionOf(e.Entry.Action), e.Entry.FromStage, e.Entry.ToStage!.Value, e.Entry.ArchiveReason, e.Rationale.Text)),
         ]);
 
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
@@ -117,7 +121,7 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
         Calls.Add("save");
         foreach ((AuditLogEntry entry, AuditRationale _) in _pending)
         {
-            _versions[entry.ApplicationId] = ++_nextVersion;
+            _versions[entry.ApplicationId!.Value] = ++_nextVersion;
         }
 
         Entries.AddRange(_pending);
