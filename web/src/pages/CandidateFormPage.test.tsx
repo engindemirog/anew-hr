@@ -6,7 +6,12 @@ import { ada, candidateOrganization, hilal, meReturns, mert, problem, sam, sena,
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+import en from '../i18n/locales/en.json';
+import tr from '../i18n/locales/tr.json';
 import { CANDIDATES_URL, shiftDate, utcToday } from './candidateApi';
+
+/** The hint's example number, its spaces no-break, so it never wraps inside the number. */
+const EXAMPLE_PHONE = '+90 532 123 45 67';
 
 function openForm(user = sena) {
   const organization = candidateOrganization();
@@ -69,8 +74,16 @@ describe('New candidate (spec 0010, AC-1, AC-3, AC-10)', () => {
     );
     expect(screen.getByRole('group', { name: 'Consent to keep their data (KVKK)' })).toBeInTheDocument();
     expect(screen.getByLabelText('Phone')).toHaveAccessibleDescription(
-      'Give an e-mail, a phone, or both. 7 to 20 characters: digits, spaces and + - ( ). For example: +90 532 123 45 67.',
+      `Give an e-mail, a phone, or both. 7 to 20 characters: digits, spaces and + - ( ). For example: ${EXAMPLE_PHONE}.`,
     );
+  });
+
+  it.each([
+    ['en', en.candidateForm.phoneHint],
+    ['tr', tr.candidateForm.phoneHint],
+  ])('keeps the example phone number in the %s hint on one line (VERIFY round 1, Info-2)', (_, hint) => {
+    expect(hint).toContain(EXAMPLE_PHONE);
+    expect(hint).not.toContain('+90 532');
   });
 
   it('sends Not given without a date, even one typed under Given before', async () => {

@@ -523,7 +523,7 @@
     "email": "E-posta",
     "phone": "Telefon",
     "contactHint": "Bir e-posta, bir telefon ya da ikisini birden girin.",
-    "phoneHint": "7 ile 20 karakter: rakam, boşluk ve + - ( ). Örneğin: +90 532 123 45 67.",
+    "phoneHint": "7 ile 20 karakter: rakam, boşluk ve + - ( ). Örneğin: +90 532 123 45 67.",
     "source": "Kaynak",
     "sourceChoose": "Bir kaynak seçin",
     "consent": "Verilerinin saklanmasına açık rıza (KVKK)",

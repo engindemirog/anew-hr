@@ -523,7 +523,7 @@
     "email": "E-mail",
     "phone": "Phone",
     "contactHint": "Give an e-mail, a phone, or both.",
-    "phoneHint": "7 to 20 characters: digits, spaces and + - ( ). For example: +90 532 123 45 67.",
+    "phoneHint": "7 to 20 characters: digits, spaces and + - ( ). For example: +90 532 123 45 67.",
     "source": "Source",
     "sourceChoose": "Choose a source",
     "consent": "Consent to keep their data (KVKK)",
