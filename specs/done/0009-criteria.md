@@ -1,6 +1,6 @@
 # Spec 0009 — Criteria
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0009-plan.md`
@@ -207,28 +207,28 @@ None left open.
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An HR Specialist and an HR Manager each add a criterion to a *Draft* position with text, type and note. It appears last, with its type badge and note. The 30th criterion is accepted. A 31st is refused with "limit reached" and nothing changes.
-- [ ] AC-2 — Add and edit are refused, with the reason at the field and nothing changed, for each of these inputs. The text: empty, 201 characters, or holding a line break. The note: empty or 501 characters. The type: missing or unknown. A text equal to another criterion's text of the same position, ignoring case and surrounding spaces. 200- and 500-character values are accepted. The same text on another position is accepted. On edit, a criterion's own text is accepted.
-- [ ] AC-3 — HR edits a criterion's text, type and note, and the details show the new values. HR removes a criterion: it leaves the list, and the rest keep their order with no gap. Its id then answers "not found" to every request.
-- [ ] AC-4 — HR moves a criterion one place up or down, and every viewer sees the new order. Moving the first up or the last down is refused, and the UI offers neither.
-- [ ] AC-5 — Every criteria change is refused on an *Open* and on a *Closed* position. A change sent with an outdated position version is refused with "changed meanwhile", and the other change stays. The other change may be a criteria change, a position edit or a status change. Two changes at the same moment are refused for one of them: two criteria changes, or a criteria change and opening the position. Exactly one succeeds; the other gets "changed meanwhile".
-- [ ] AC-6 — A Hiring Manager sees the criteria, in order, of every position that names them, whatever its status. They are offered no criteria action, and every criteria change request of theirs is refused. On any other position they get "not found", exactly as for an unknown id.
-- [ ] AC-7 — An Administrator and an Employee are refused every criteria request. A position or criterion id of another organization answers "not found" to every role and action, and changes nothing. So does a criterion id sent with another position of the same organization.
-- [ ] AC-8 — Add, edit, move and remove each write exactly one record. It holds actor, time, position, criterion, kind, the type before and after, and the place before and after. A refused change writes none. No record can be changed or removed, and none holds criterion text or note.
-- [ ] AC-9 — The Criteria card, the criterion dialog and the remove dialog show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). Type badges are never green, amber or red. Text and note are shown as plain text with the note's line breaks. Markup in them is shown as written, never interpreted. Fields are labelled. Dialogs trap and return focus, and focus lands as described after a move and a removal. Messages are announced, and every action works from the keyboard. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
+- [x] AC-1 — An HR Specialist and an HR Manager each add a criterion to a *Draft* position with text, type and note. It appears last, with its type badge and note. The 30th criterion is accepted. A 31st is refused with "limit reached" and nothing changes.
+- [x] AC-2 — Add and edit are refused, with the reason at the field and nothing changed, for each of these inputs. The text: empty, 201 characters, or holding a line break. The note: empty or 501 characters. The type: missing or unknown. A text equal to another criterion's text of the same position, ignoring case and surrounding spaces. 200- and 500-character values are accepted. The same text on another position is accepted. On edit, a criterion's own text is accepted.
+- [x] AC-3 — HR edits a criterion's text, type and note, and the details show the new values. HR removes a criterion: it leaves the list, and the rest keep their order with no gap. Its id then answers "not found" to every request.
+- [x] AC-4 — HR moves a criterion one place up or down, and every viewer sees the new order. Moving the first up or the last down is refused, and the UI offers neither.
+- [x] AC-5 — Every criteria change is refused on an *Open* and on a *Closed* position. A change sent with an outdated position version is refused with "changed meanwhile", and the other change stays. The other change may be a criteria change, a position edit or a status change. Two changes at the same moment are refused for one of them: two criteria changes, or a criteria change and opening the position. Exactly one succeeds; the other gets "changed meanwhile".
+- [x] AC-6 — A Hiring Manager sees the criteria, in order, of every position that names them, whatever its status. They are offered no criteria action, and every criteria change request of theirs is refused. On any other position they get "not found", exactly as for an unknown id.
+- [x] AC-7 — An Administrator and an Employee are refused every criteria request. A position or criterion id of another organization answers "not found" to every role and action, and changes nothing. So does a criterion id sent with another position of the same organization.
+- [x] AC-8 — Add, edit, move and remove each write exactly one record. It holds actor, time, position, criterion, kind, the type before and after, and the place before and after. A refused change writes none. No record can be changed or removed, and none holds criterion text or note.
+- [x] AC-9 — The Criteria card, the criterion dialog and the remove dialog show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). Type badges are never green, amber or red. Text and note are shown as plain text with the note's line breaks. Markup in them is shown as written, never interpreted. Fields are labelled. Dialogs trap and return focus, and focus lands as described after a move and a removal. Messages are announced, and every action works from the keyboard. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 3 (each re-reviewed: rounds 2–4); VERIFY 3 rounds; one matcher fix at ship (L-4) |
+| Review findings: real / noise / deferred | 20 / 6 / 2 (review and VERIFY; B-55, Info-9 on B-51) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |

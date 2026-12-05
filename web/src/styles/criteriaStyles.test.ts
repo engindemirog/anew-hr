@@ -6,6 +6,9 @@ const css = readFileSync(join(import.meta.dirname, 'app.css'), 'utf8').replace(/
 
 type Rule = { selectors: string; declarations: string; media?: string };
 
+/** The Criteria card's own size query, by its exact container name: another name would never apply (VERIFY round 3, L-4). */
+const CARD_QUERY = /^@container criteria-card \(/;
+
 /** Every rule as its selector list and its declarations, with the media block it sits in, if any. */
 const rules: Rule[] = [];
 {
@@ -72,7 +75,7 @@ describe('Criterion row actions (spec 0009, AC-9; VERIFY round 1, L-2)', () => {
 
   it('packs the actions to the start, with no empty slot, once the row is one column on a narrow screen', () => {
     // The narrow card is a container query since VERIFY round 2, M-2.
-    const narrow = rules.find((rule) => rule.media?.startsWith('@container criteria-card') && rule.selectors === '.criterion-actions');
+    const narrow = rules.find((rule) => CARD_QUERY.test(rule.media ?? '') && rule.selectors === '.criterion-actions');
     expect(narrow?.declarations).toMatch(/display:\s*flex/);
   });
 });
@@ -94,7 +97,7 @@ describe('Criterion type options (spec 0009, AC-9; VERIFY round 1, Info-5)', () 
 
 describe('Criterion rows on a narrow card (spec 0009, AC-9; VERIFY round 2, M-2)', () => {
   const card = readFileSync(join(import.meta.dirname, '..', 'pages', 'CriteriaCard.tsx'), 'utf8');
-  const inCardQuery = (selector: string) => rules.find((rule) => rule.selectors === selector && rule.media?.startsWith('@container criteria-card'));
+  const inCardQuery = (selector: string) => rules.find((rule) => rule.selectors === selector && CARD_QUERY.test(rule.media ?? ''));
 
   it('stacks the row — text and badge, then the note, then the actions — whenever the card is narrower than at a 1024 px viewport, by the card’s own width', () => {
     expect(rulesOf('.criteria-card')).toMatch(/container:\s*criteria-card\s*\/\s*inline-size;/);
