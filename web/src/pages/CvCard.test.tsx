@@ -354,12 +354,28 @@ describe('CV card (spec 0015, AC-1, AC-3, AC-5, AC-6, AC-10)', () => {
       'Gönderiliyor…',
       'Gönderiliyor ve okunuyor…',
       'Yenile',
-      'Özgeçmiş yükleniyor…',
+      'Özgeçmiş bilgileri alınıyor…',
     ]);
+    // VERIFY R2-F7: loading never shares the upload verb.
+    expect(tr('cv.loading')).not.toMatch(/yükl/i);
+    expect(tr('cv.evidence.loading')).not.toMatch(/yükl/i);
     for (const key of ['errors.cvs.already-exists', 'errors.cvs.changed', 'cv.remove.changed']) {
       expect(tr(key)).toContain('Yenile’ye basın');
       expect(tr(key)).not.toMatch(/yeniden yükle/i);
     }
+  });
+
+  it('names the file kind in the unpacking refusals and asks for an unprotected copy (VERIFY R2-F6, spec Revision 1)', async () => {
+    const { i18n } = show();
+    for (const lng of ['en', 'tr']) {
+      await i18n.changeLanguage(lng);
+      expect(i18n.t('errors.cvs.pdf-limits')).toContain('PDF');
+      expect(i18n.t('errors.cvs.pdf-limits')).not.toContain('DOCX');
+      expect(i18n.t('errors.cvs.archive-limits')).toContain('DOCX');
+      expect(i18n.t('errors.cvs.archive-limits')).not.toContain('PDF');
+    }
+    expect(i18n.t('errors.cvs.protected', { lng: 'en' })).toBe('The PDF is password-protected or encrypted and was not read. Ask the candidate for an unprotected copy and upload that.');
+    expect(i18n.t('errors.cvs.protected', { lng: 'tr' })).toBe('PDF parolalı ya da şifreli olduğu için okunmadı. Adaydan korumasız bir kopya isteyip onu yükleyin.');
   });
 
   it('has a Turkish message for every refusal', async () => {

@@ -41,6 +41,9 @@ public sealed record DocxContent
     /// <summary>A document type declaration at the top of <c>word/document.xml</c>, with an external entity.</summary>
     public bool DocumentType { get; init; }
 
+    /// <summary>Further content type overrides: (part name, content type) (spec 0015, fix round 2, review L-3).</summary>
+    public IReadOnlyList<(string PartName, string ContentType)> ContentTypeOverrides { get; init; } = [];
+
     /// <summary>Further archive entries (name → bytes), stored with deflate.</summary>
     public IReadOnlyList<(string Name, byte[] Content)> Extra { get; init; } = [];
 }
@@ -160,6 +163,11 @@ public static class SyntheticDocx
         types.Append($"""<Override PartName="/word/document.xml" ContentType="{content.MainContentType}"/>""");
         types.Append("""<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>""");
         types.Append("""<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>""");
+        foreach ((string part, string type) in content.ContentTypeOverrides)
+        {
+            types.Append(CultureInfo.InvariantCulture, $"""<Override PartName="{part}" ContentType="{type}"/>""");
+        }
+
         if (content.VbaProject)
         {
             types.Append("""<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>""");

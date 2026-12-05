@@ -30,6 +30,12 @@ public sealed class FileRefusedException(string code) : Exception(code)
     /// <summary>A DOCX that unpacks past 25 MB, holds over 1,000 entries, or has an entry expanding over 100 times.</summary>
     public const string ArchiveLimits = "cvs.archive-limits";
 
+    /// <summary>
+    /// A PDF whose compressed streams inflate past 50 MB in total, or that holds more streams than the scan measures (fix
+    /// round 2, VERIFY R2-F6: its own message, not the DOCX one).
+    /// </summary>
+    public const string PdfLimits = "cvs.pdf-limits";
+
     /// <summary>An XML part of the DOCX declares a document type.</summary>
     public const string DocumentType = "cvs.doctype";
 

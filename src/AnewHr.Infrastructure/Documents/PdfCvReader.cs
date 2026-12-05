@@ -12,10 +12,11 @@ namespace AnewHr.Infrastructure.Documents;
 /// <summary>
 /// The text of a PDF CV, page by page (spec 0015, Clarify, Extraction), with PdfPig: managed code only, no native library
 /// and no external process. Only the pages' text is read, in content order: no annotation, attachment, form, link, action
-/// or image is followed or decoded, and nothing in the file runs. A PDF that needs a password is refused as protected; one
-/// with only usage restrictions (it opens with the empty password) is read. A PDF over the page limit, or one that does
-/// not parse (damaged, truncated), is refused; so is one whose compressed streams inflate past the budget or whose objects
-/// nest too deep, checked before PdfPig reads it (<see cref="PdfStreamScan"/>).
+/// or image is followed or decoded, and nothing in the file runs. Every encrypted PDF is refused as protected — one that
+/// needs a password, and one with only usage restrictions too (spec Revision 1: its streams cannot be measured before
+/// decryption). A PDF over the page limit, or one that does not parse (damaged, truncated), is refused; so is one whose
+/// compressed streams inflate past the budget or whose objects nest too deep, checked before PdfPig reads it
+/// (<see cref="PdfStreamScan"/>) and again where PdfPig decodes (<see cref="PdfDecodeGuard"/>).
 /// </summary>
 internal static class PdfCvReader
 {
@@ -27,10 +28,16 @@ internal static class PdfCvReader
             throw new FileRefusedException(FileRefusedException.Damaged);
         }
 
-        // PdfPig has no decompression or nesting limit: a 5 MB PDF is not a 5 MB parse (review M-1).
-        PdfStreamScan.Check(file, limits, deadline);
+        PdfDecodeGuard guard = PdfDecodeGuard.For(limits);
         try
         {
+            // PdfPig has no decompression or nesting limit: a 5 MB PDF is not a 5 MB parse (review M-1). A failure of the
+            // scan itself is a damaged file, never an error answer (review L-2 of round 2).
+            if (PdfStreamScan.Check(file, limits, deadline))
+            {
+                throw new FileRefusedException(FileRefusedException.Protected);
+            }
+
             using PdfDocument document = PdfDocument.Open(file, new ParsingOptions
             {
                 UseLenientParsing = true,
@@ -38,7 +45,14 @@ internal static class PdfCvReader
                 ClipPaths = false,
                 Password = string.Empty,
                 Logger = SilentLog.Instance,
+                FilterProvider = guard,
             });
+            Refused(guard);
+            if (document.IsEncrypted)
+            {
+                throw new FileRefusedException(FileRefusedException.Protected);
+            }
+
             int pageCount = document.NumberOfPages;
             if (pageCount < 1)
             {
@@ -56,6 +70,7 @@ internal static class PdfCvReader
                 deadline.Check();
                 Page page = document.GetPage(number);
                 pages.Add(new CvSection(number, Lines(ContentOrderTextExtractor.GetText(page))));
+                Refused(guard);
             }
 
             deadline.Check();
@@ -71,8 +86,18 @@ internal static class PdfCvReader
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            // Any other parsing failure: the file is damaged. The exception's message is not kept (it can quote the file).
-            throw new FileRefusedException(FileRefusedException.Damaged);
+            // Any other parsing failure (a refusal PdfPig wrapped included): the guard's refusal, else damaged. The exception's
+            // message is not kept (it can quote the file).
+            throw new FileRefusedException(guard.Refusal ?? FileRefusedException.Damaged);
+        }
+    }
+
+    /// <summary>A refusal the guard kept while PdfPig decoded, even if PdfPig swallowed the exception.</summary>
+    private static void Refused(PdfDecodeGuard guard)
+    {
+        if (guard.Refusal is { } code)
+        {
+            throw new FileRefusedException(code);
         }
     }
 

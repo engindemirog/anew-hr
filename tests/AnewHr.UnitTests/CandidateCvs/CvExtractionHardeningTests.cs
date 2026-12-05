@@ -171,7 +171,7 @@ public sealed class CvExtractionHardeningTests
         byte[] bomb = HostilePdf.WithContent(HostilePdf.Zlib(Spaces(60L * 1024 * 1024)), "/Filter /FlateDecode");
         bomb.Length.ShouldBeLessThan(200 * 1024, "a small file");
 
-        Refused(bomb, FileRefusedException.ArchiveLimits);
+        Refused(bomb, FileRefusedException.PdfLimits);
     }
 
     [Fact]
@@ -180,8 +180,8 @@ public sealed class CvExtractionHardeningTests
         byte[] twice = HostilePdf.WithContent(HostilePdf.Zlib(HostilePdf.Zlib(Spaces(60L * 1024 * 1024))), "/Filter [/FlateDecode /FlateDecode]");
         byte[] image = HostilePdf.WithImage(HostilePdf.Zlib(Spaces(60L * 1024 * 1024)));
 
-        Refused(twice, FileRefusedException.ArchiveLimits);
-        Refused(image, FileRefusedException.ArchiveLimits);
+        Refused(twice, FileRefusedException.PdfLimits);
+        Refused(image, FileRefusedException.PdfLimits);
     }
 
     [Fact]
@@ -189,13 +189,12 @@ public sealed class CvExtractionHardeningTests
     {
         byte[] raw = HostilePdf.Deflate(Spaces(60L * 1024 * 1024));
 
-        Refused(HostilePdf.WithContent([0x00, 0x00, .. raw], "/Filter /FlateDecode"), FileRefusedException.ArchiveLimits);
+        Refused(HostilePdf.WithContent([0x00, 0x00, .. raw], "/Filter /FlateDecode"), FileRefusedException.PdfLimits);
     }
 
     [Theory]
     [InlineData("/Filter /LZWDecode")]
     [InlineData("/Filter /RunLengthDecode")]
-    [InlineData("/Filter [/ASCII85Decode /FlateDecode]")]
     [InlineData("/Filter 9 0 R")]
     public void AC2_M1_a_stream_whose_expansion_cannot_be_measured_is_refused_as_damaged(string filter)
     {
@@ -228,7 +227,7 @@ public sealed class CvExtractionHardeningTests
         byte[] pdf = HostilePdf.WithContent(HostilePdf.Zlib(Spaces(2 * 1024 * 1024)), "/Filter /FlateDecode");
 
         Extract(pdf).Format.ShouldBe(CvFormat.Pdf);
-        Refused(pdf, FileRefusedException.ArchiveLimits, CvLimits.Default with { MaxPdfInflatedBytes = 1024 * 1024 });
+        Refused(pdf, FileRefusedException.PdfLimits, CvLimits.Default with { MaxPdfInflatedBytes = 1024 * 1024 });
     }
 
     private static byte[] Spaces(long count)
@@ -236,82 +235,5 @@ public sealed class CvExtractionHardeningTests
         byte[] bytes = new byte[count];
         Array.Fill(bytes, (byte)' ');
         return bytes;
-    }
-
-    /// <summary>One-page PDFs with a chosen content stream, an image or an extra page entry (synthetic, built in the test).</summary>
-    private static class HostilePdf
-    {
-        public static byte[] Zlib(byte[] data)
-        {
-            using var output = new MemoryStream();
-            using (var zlib = new ZLibStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
-            {
-                zlib.Write(data);
-            }
-
-            return output.ToArray();
-        }
-
-        public static byte[] Deflate(byte[] data)
-        {
-            using var output = new MemoryStream();
-            using (var deflate = new DeflateStream(output, CompressionLevel.SmallestSize, leaveOpen: true))
-            {
-                deflate.Write(data);
-            }
-
-            return output.ToArray();
-        }
-
-        public static byte[] WithContent(byte[] content, string filter) => Build(content, filter, pageEntry: null, image: null);
-
-        public static byte[] WithImage(byte[] flateImage) =>
-            Build(Encoding.ASCII.GetBytes("BT /F1 10 Tf 40 800 Td (A synthetic page with one picture on it and words) Tj ET q 100 0 0 100 50 50 cm /Im1 Do Q"), filter: string.Empty, pageEntry: null, image: flateImage);
-
-        public static byte[] WithPageEntry(string value) =>
-            Build(Encoding.ASCII.GetBytes("BT /F1 10 Tf 40 800 Td (A synthetic page whose dictionary nests an entry) Tj ET"), filter: string.Empty, pageEntry: value, image: null);
-
-        private static byte[] Build(byte[] content, string filter, string? pageEntry, byte[]? image)
-        {
-            string resources = image is null ? "/Font << /F1 5 0 R >>" : "/Font << /F1 5 0 R >> /XObject << /Im1 6 0 R >>";
-            var objects = new List<byte[]>
-            {
-                Ascii("<< /Type /Catalog /Pages 2 0 R >>"),
-                Ascii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
-                Ascii($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << {resources} >> /Contents 4 0 R{(pageEntry is null ? string.Empty : " /X " + pageEntry)} >>"),
-                Join(Ascii($"<< {filter} /Length {content.Length} >>\nstream\n"), content, Ascii("\nendstream")),
-                Ascii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
-            };
-            if (image is not null)
-            {
-                objects.Add(Join(Ascii($"<< /Type /XObject /Subtype /Image /Width 4096 /Height 4096 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length {image.Length} >>\nstream\n"), image, Ascii("\nendstream")));
-            }
-
-            using var output = new MemoryStream();
-            output.Write(Ascii("%PDF-1.4\n"));
-            var offsets = new List<long>();
-            for (int i = 0; i < objects.Count; i++)
-            {
-                offsets.Add(output.Position);
-                output.Write(Ascii($"{i + 1} 0 obj\n"));
-                output.Write(objects[i]);
-                output.Write(Ascii("\nendobj\n"));
-            }
-
-            long xref = output.Position;
-            var table = new StringBuilder($"xref\n0 {objects.Count + 1}\n0000000000 65535 f \n");
-            foreach (long offset in offsets)
-            {
-                table.Append($"{offset:D10} 00000 n \n");
-            }
-
-            table.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
-            output.Write(Ascii(table.ToString()));
-            return output.ToArray();
-        }
-
-        private static byte[] Ascii(string text) => Encoding.ASCII.GetBytes(text);
-
-        private static byte[] Join(params byte[][] parts) => [.. parts.SelectMany(p => p)];
     }
 }

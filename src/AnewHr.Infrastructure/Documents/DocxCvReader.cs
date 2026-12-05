@@ -11,9 +11,11 @@ namespace AnewHr.Infrastructure.Documents;
 /// archive is checked before any part is read — at most 1,000 entries, 25 MB unpacked by the sizes it declares — and
 /// every byte actually unpacked is counted again while streaming (declared sizes can lie): past 25 MB in total, or past
 /// 100 times an entry's packed size, the file is refused. XML is read with document types prohibited and no resolver, so
-/// no entity is expanded or fetched. A macro-carrying document is refused, and so is one with ActiveX parts or a
-/// relationship that makes Word fetch a template, an object, a sub-document, a frame or a chunk from outside the file. Only <c>word/document.xml</c> is read: its
-/// paragraphs, tables and text boxes, never headers, footers, comments or embedded objects; images are never read.
+/// no entity is expanded or fetched. A macro-carrying document is refused, and so is one with ActiveX (a part under
+/// <c>word/activeX/</c>, an ActiveX content type or a control relationship) or with any relationship to something outside
+/// the file other than a hyperlink (Word would fetch a template, an object, a picture, a frame…; review L-3 of round 2).
+/// Only <c>word/document.xml</c> is read: its paragraphs, tables and text boxes, never headers, footers, comments or
+/// embedded objects; images are never read.
 /// </summary>
 internal static class DocxCvReader
 {
@@ -23,8 +25,11 @@ internal static class DocxCvReader
     private const string DocumentContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
     private const string RelationshipsNamespace = "http://schemas.openxmlformats.org/package/2006/relationships";
 
-    /// <summary>Relationship types that make Word fetch or run something from outside the file when they point outside it.</summary>
-    private static readonly string[] ExternalActiveTypes = ["/attachedTemplate", "/oleObject", "/subDocument", "/frame", "/aFChunk"];
+    /// <summary>The one relationship type that may point outside the file: a hyperlink, which Word only follows when clicked.</summary>
+    private const string HyperlinkType = "/hyperlink";
+
+    /// <summary>A relationship to an ActiveX control, wherever its part lies.</summary>
+    private const string ControlType = "/control";
 
     /// <summary>The paragraphs of a Word document; a zip archive that is not one is refused (its limits are checked first).</summary>
     public static IReadOnlyList<CvSection> Read(byte[] file, CvLimits limits, CvReadDeadline deadline)
@@ -123,7 +128,7 @@ internal static class DocxCvReader
             }
 
             string? type = reader.GetAttribute("ContentType");
-            if (type is not null && type.Contains("macroEnabled", StringComparison.OrdinalIgnoreCase))
+            if (type is not null && (type.Contains("macroEnabled", StringComparison.OrdinalIgnoreCase) || type.Contains("activeX", StringComparison.OrdinalIgnoreCase)))
             {
                 throw new FileRefusedException(FileRefusedException.Macros);
             }
@@ -138,18 +143,24 @@ internal static class DocxCvReader
     }
 
     /// <summary>
-    /// A relationship to an attached template, an OLE object, a sub-document, a frame or an alternative-format chunk
-    /// outside the file is refused like macros (review L-2): Word would fetch it, or run what it brings, on opening.
+    /// A relationship to anything outside the file but a hyperlink — an attached template, an OLE object, a sub-document, a
+    /// frame, a chunk, a picture, a font (reviews L-2 and L-3) — is refused like macros, and so is a control relationship
+    /// (ActiveX): Word would fetch it, or run what it brings, on opening.
     /// </summary>
     private static void RefuseExternalActiveContent(byte[] relationships, CvReadDeadline deadline)
     {
         using XmlReader reader = SafeReader(relationships);
         while (Next(reader, deadline))
         {
-            if (reader.NodeType == XmlNodeType.Element && reader.NamespaceURI == RelationshipsNamespace && reader.LocalName == "Relationship"
-                && string.Equals(reader.GetAttribute("TargetMode"), "External", StringComparison.OrdinalIgnoreCase)
-                && reader.GetAttribute("Type") is { } type
-                && ExternalActiveTypes.Any(t => type.EndsWith(t, StringComparison.OrdinalIgnoreCase)))
+            if (reader.NodeType != XmlNodeType.Element || reader.NamespaceURI != RelationshipsNamespace || reader.LocalName != "Relationship")
+            {
+                continue;
+            }
+
+            string type = reader.GetAttribute("Type") ?? string.Empty;
+            bool external = string.Equals(reader.GetAttribute("TargetMode"), "External", StringComparison.OrdinalIgnoreCase);
+            if (type.EndsWith(ControlType, StringComparison.OrdinalIgnoreCase)
+                || (external && !type.EndsWith(HyperlinkType, StringComparison.OrdinalIgnoreCase)))
             {
                 throw new FileRefusedException(FileRefusedException.Macros);
             }

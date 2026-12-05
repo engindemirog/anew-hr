@@ -36,10 +36,10 @@ export interface CvEvidenceText {
   sections: Array<{ number: number; text: string }>;
 }
 
-/** What the file buttons accept; the server decides by content, not by name (Requirement 2). */
 /** The largest CV file (spec 0015, AC-2): a larger one is refused before it is sent, so no body over the server's limit is ever sent. */
 export const CV_MAX_BYTES = 5 * 1024 * 1024;
 
+/** What the file buttons accept; the server decides by content, not by name (Requirement 2). */
 export const CV_ACCEPT = '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /** The server's refusal codes, each with its own message (Requirement 2). */
@@ -60,6 +60,7 @@ export const CV_REFUSALS = [
   'cvs.changed',
   'cvs.no-text',
   'cvs.unreadable',
+  'cvs.pdf-limits',
 ] as const;
 
 export type CvRefusal = (typeof CV_REFUSALS)[number];

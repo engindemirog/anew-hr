@@ -102,11 +102,13 @@ public sealed class CvTextExtractorTests
     }
 
     [Fact]
-    public void AC1_a_pdf_with_only_usage_restrictions_is_read()
+    public void AC2_R1_a_pdf_with_only_usage_restrictions_is_refused_as_protected()
     {
+        // Spec Revision 1 (fix round 2, review M-1): the streams of an encrypted PDF cannot be measured before decryption,
+        // so a PDF that opens without a password but is encrypted is refused too; HR asks for an unprotected copy.
         byte[] restricted = SyntheticPdf.Build([PdfPage.Text(SyntheticCvs.EnglishPage)], new PdfPasswords(User: string.Empty, Owner: "owner-only"));
 
-        Extract(restricted).Sections.Single().Text.Split('\n').ShouldBe(SyntheticCvs.EnglishPage);
+        Refused(restricted, FileRefusedException.Protected);
     }
 
     [Fact]

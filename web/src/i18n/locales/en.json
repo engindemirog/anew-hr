@@ -951,7 +951,7 @@
       "unsupported-format": "Only PDF and DOCX files can be uploaded. This file is neither.",
       "macros": "This DOCX file contains macros. Save it without macros and upload it again.",
       "too-many-pages": "The PDF has more than 20 pages. Upload a shorter CV.",
-      "protected": "The PDF needs a password. Upload a copy without a password.",
+      "protected": "The PDF is password-protected or encrypted and was not read. Ask the candidate for an unprotected copy and upload that.",
       "damaged": "The file is damaged and could not be read.",
       "archive-limits": "The DOCX file is too large when unpacked and was not read.",
       "doctype": "The DOCX file declares a document type and was not read.",
@@ -961,7 +961,8 @@
       "retention-ended": "The retention period has ended: the CV can only be removed.",
       "changed": "The CV was replaced or removed meanwhile. Nothing was changed. Reload to see the current CV.",
       "no-text": "No text was found in this CV, so there is no evidence text.",
-      "unreadable": "The stored CV could not be opened. Please contact your administrator."
+      "unreadable": "The stored CV could not be opened. Please contact your administrator.",
+      "pdf-limits": "The PDF file is too large when decompressed and was not read."
     }
   },
   "applicationEvidence": {

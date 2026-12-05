@@ -60,7 +60,7 @@ public sealed class TextCatalogueTests
         string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
         string[] cv = [.. keys.Where(k => k.StartsWith("cv.", StringComparison.Ordinal) || k.StartsWith("errors.cvs.", StringComparison.Ordinal) || k.StartsWith("applicationEvidence.", StringComparison.Ordinal))];
 
-        cv.Length.ShouldBe(65);
+        cv.Length.ShouldBe(66);
         keys[^cv.Length..].ShouldBe(cv, "the spec's keys come last, after every earlier key");
         IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
         foreach (string key in cv)
