@@ -7,6 +7,7 @@ import { SECOND_FACTOR_DISABLE_URL, SECOND_FACTOR_STATUS_URL } from '../pages/Se
 import { USERS_URL } from '../pages/UsersPage';
 import type { Criterion, CriterionType } from '../pages/criterionBadges';
 import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
+import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus, type MaskedApplication } from '../pages/candidateApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
@@ -135,7 +136,11 @@ export function aPosition(overrides: Partial<PositionDetails> = {}): PositionDet
  * create numbers from the next id, edit and status changes check the version and bump it. Tests that
  * need a specific refusal put their own handler in front.
  */
-export function positionOrganization({ positions = [aPosition()], hiringManagers = [HILAL, OYA] }: { positions?: PositionDetails[]; hiringManagers?: Array<{ id: string; fullName: string }> } = {}) {
+export function positionOrganization({
+  positions = [aPosition()],
+  hiringManagers = [HILAL, OYA],
+  applications = {},
+}: { positions?: PositionDetails[]; hiringManagers?: Array<{ id: string; fullName: string }>; applications?: Record<string, MaskedApplication[]> } = {}) {
   let rows = positions.map((p) => ({ ...p }));
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   const find = (id: unknown) => rows.find((p) => p.id === id);
@@ -166,6 +171,10 @@ export function positionOrganization({ positions = [aPosition()], hiringManagers
         HttpResponse.json({
           positions: rows.map(({ id, businessId, title, unit, hiringManager, status, createdAt }) => ({ id, businessId, title, unit, hiringManager, status, createdAt })),
         }),
+      ),
+      // Spec 0010: a position's applications, masked, as the server answers them.
+      http.get(`${POSITIONS_URL}/:id/applications`, ({ params }) =>
+        find(params.id) ? HttpResponse.json({ applications: applications[String(params.id)] ?? [] }) : problem(404, 'not-found'),
       ),
       http.get(`${POSITIONS_URL}/:id`, ({ params }) => {
         if (params.id === 'hiring-managers') return HttpResponse.json({ hiringManagers });
@@ -259,3 +268,95 @@ export function aCriterion(overrides: Partial<Criterion> = {}): Criterion {
 /** Spec 0009: n criteria named "Criterion 1" … "Criterion n", ids c-1 … c-n. */
 export const criteriaNamed = (count: number): Criterion[] =>
   Array.from({ length: count }, (_, i) => aCriterion({ id: `c-${i + 1}`, text: `Criterion ${i + 1}`, type: i % 3 === 2 ? 'Preferred' : 'Required', note: `Note ${i + 1}` }));
+
+// Spec 0010: candidates.
+
+/** A candidate as the record answers them; any field can be overridden. */
+export function aCandidate(overrides: Partial<CandidateDetails> = {}): CandidateDetails {
+  return {
+    id: 'cand-1',
+    businessId: 'A-0001',
+    fullName: 'Ayşe Yılmaz',
+    email: 'ayse@example.test',
+    phone: '+90 532 123 45 67',
+    source: 'Referral',
+    consentStatus: 'Given',
+    consentDate: '2026-11-20',
+    retentionEndsOn: '2027-12-05',
+    retentionEnded: false,
+    createdAt: '2026-12-04T09:00:00Z',
+    version: 7,
+    applications: [],
+    ...overrides,
+  };
+}
+
+/** A masked application as a position's Applications card receives it. */
+export function aMaskedApplication(overrides: Partial<MaskedApplication> = {}): MaskedApplication {
+  return { id: 'app-1', candidateBusinessId: 'A-0001', stage: 'Screening', masked: true, appliedAt: '2026-12-04T10:00:00Z', ...overrides };
+}
+
+/**
+ * An organization's candidates as the candidates API answers them (spec 0010), changeable by the handlers:
+ * recording numbers from the next id, a consent change checks the version and the allowed change, an add
+ * checks the position (from `positions`) is Open and not applied to already. Tests that need another
+ * refusal put their own handler in front.
+ */
+export function candidateOrganization({ candidates = [aCandidate()], positions = [] as PositionDetails[] } = {}) {
+  let rows = candidates.map((c) => ({ ...c, applications: [...c.applications] }));
+  const requests: Array<{ method: string; path: string; body: unknown }> = [];
+  const find = (id: unknown) => rows.find((c) => c.id === id);
+  const replace = (next: CandidateDetails) => {
+    rows = rows.map((c) => (c.id === next.id ? next : c));
+    return HttpResponse.json(next);
+  };
+  return {
+    rows: () => rows,
+    requests,
+    handlers: [
+      http.get(CANDIDATES_URL, () =>
+        HttpResponse.json({
+          candidates: rows.map(({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded }) => ({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded })),
+        }),
+      ),
+      http.get(`${CANDIDATES_URL}/:id`, ({ params }) => {
+        const row = find(params.id);
+        return row ? HttpResponse.json(row) : problem(404, 'not-found');
+      }),
+      http.post(CANDIDATES_URL, async ({ request }) => {
+        const body = (await request.json()) as { fullName: string; email: string | null; phone: string | null; source: CandidateDetails['source']; consentStatus: ConsentStatus; consentDate: string | null; retentionEndsOn: string };
+        requests.push({ method: 'POST', path: CANDIDATES_URL, body });
+        const id = `cand-${rows.length + 1}`;
+        const businessId = `A-${String(rows.length + 1).padStart(4, '0')}`;
+        rows = [
+          aCandidate({ id, businessId, fullName: body.fullName.trim(), email: body.email?.trim() ?? null, phone: body.phone?.trim() ?? null, source: body.source, consentStatus: body.consentStatus, consentDate: body.consentDate, retentionEndsOn: body.retentionEndsOn, version: 1 }),
+          ...rows,
+        ];
+        return HttpResponse.json({ id, businessId }, { status: 201 });
+      }),
+      http.post(`${CANDIDATES_URL}/:id/consent`, async ({ params, request }) => {
+        const body = (await request.json()) as { status: ConsentStatus; date: string; version: number };
+        requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/consent`, body });
+        const row = find(params.id);
+        if (!row) return problem(404, 'not-found');
+        if (!body.date) return problem(400, 'validation', { date: ['validation.required'] });
+        if (row.version !== body.version) return problem(409, 'candidates.changed');
+        if (NEXT_CONSENT[row.consentStatus] !== body.status) return problem(409, 'candidates.consent-transition');
+        if (row.consentDate && body.date < row.consentDate) return problem(409, 'candidates.consent-date-order');
+        return replace({ ...row, consentStatus: body.status, consentDate: body.date, version: row.version + 1 });
+      }),
+      http.post(`${CANDIDATES_URL}/:id/applications`, async ({ params, request }) => {
+        const body = (await request.json()) as { positionId: string };
+        requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/applications`, body });
+        const row = find(params.id);
+        const position = positions.find((p) => p.id === body.positionId);
+        if (!row || !position) return problem(404, 'not-found');
+        if (position.status !== 'Open') return problem(409, 'applications.position-not-open');
+        if (row.applications.some((a) => a.positionId === position.id)) return problem(409, 'applications.already-applied');
+        if (row.retentionEnded) return problem(409, 'applications.retention-ended');
+        const application = { id: `app-${row.applications.length + 1}`, positionId: position.id, positionBusinessId: position.businessId, positionTitle: position.title, stage: 'Screening' as const, appliedAt: '2026-12-05T09:00:00Z' };
+        return replace({ ...row, applications: [application, ...row.applications] });
+      }),
+    ],
+  };
+}

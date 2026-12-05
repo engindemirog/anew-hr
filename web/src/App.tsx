@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from './auth/useAuth';
+import { CandidateDetailsPage } from './pages/CandidateDetailsPage';
+import { CandidateFormPage } from './pages/CandidateFormPage';
+import { CandidatesPage } from './pages/CandidatesPage';
 import { CodePage } from './pages/CodePage';
 import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
@@ -123,6 +126,9 @@ function Screens() {
           <Route path="/positions/new" element={<PositionFormPage />} />
           <Route path="/positions/:id" element={<PositionDetailsPage role={state.user.role} />} />
           <Route path="/positions/:id/edit" element={<PositionFormPage />} />
+          <Route path="/candidates" element={<CandidatesPage organizationName={state.user.organizationName} />} />
+          <Route path="/candidates/new" element={<CandidateFormPage role={state.user.role} />} />
+          <Route path="/candidates/:id" element={<CandidateDetailsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       );

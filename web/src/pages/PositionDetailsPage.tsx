@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
+import { ApplicationsCard } from './ApplicationsCard';
 import { CriteriaCard } from './CriteriaCard';
 import { BusinessId, managesPositions, PositionStatusBadge, POSITIONS_URL, type PositionDetails } from './positionBadges';
 import { PositionStatusDialog, type StatusChange } from './PositionStatusDialog';
@@ -182,6 +183,8 @@ export function PositionDetailsPage({ role }: { role: Role }) {
               reload();
             }}
           />
+          {/* Spec 0010: the position's applications, masked, below the criteria. */}
+          <ApplicationsCard position={state.position} />
         </>
       )}
       {confirming && state.kind === 'loaded' && (

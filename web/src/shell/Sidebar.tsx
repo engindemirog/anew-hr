@@ -5,7 +5,8 @@ import type { CurrentUser } from '../auth/useAuth';
 import { useSystemStatus } from '../system/useSystemStatus';
 import { BrandMark } from './BrandMark';
 import { seesRecruiting } from '../pages/positionBadges';
-import { BriefcaseIcon, DashboardIcon, LanguagesIcon, ShieldIcon, UsersIcon } from './icons';
+import { managesCandidates } from '../pages/candidateApi';
+import { BriefcaseIcon, DashboardIcon, LanguagesIcon, PersonIcon, ShieldIcon, UsersIcon } from './icons';
 
 interface SidebarProps {
   id: string;
@@ -41,6 +42,15 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar
               <NavLink to="/positions" onClick={onNavigate}>
                 <BriefcaseIcon />
                 {t('recruiting.nav')}
+              </NavLink>
+            </li>
+          )}
+          {/* HR only: candidates (spec 0010, Requirement 8); the server refuses everyone else. */}
+          {managesCandidates(user.role) && (
+            <li>
+              <NavLink to="/candidates" onClick={onNavigate}>
+                <PersonIcon />
+                {t('candidates.nav')}
               </NavLink>
             </li>
           )}
