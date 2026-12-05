@@ -257,6 +257,33 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
     expect(isInsideInert(cardHeading())).toBe(false);
   });
 
+  it('clears a move refusal on Reload even when the position comes back unchanged, and keeps focus in the card', async () => {
+    // The move was refused, yet Reload finds the same version (review round 2, Info-B): the refusal still goes.
+    let loads = 0;
+    server.use(
+      sessionContinues(),
+      meReturns(sena),
+      http.get(`${POSITIONS_URL}/p-1`, () => {
+        loads += 1;
+        return HttpResponse.json(aPosition({ criteria: THREE }));
+      }),
+      http.post(`${POSITIONS_URL}/p-1/criteria/:criterionId/move`, () => problem(409, 'positions.changed')),
+    );
+    renderApp(undefined, { route: '/positions/p-1' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Move “English B2+” up' }));
+    expect(await within(card()).findByRole('alert')).toBeInTheDocument();
+    await user.click(within(card()).getByRole('button', { name: 'Reload' }));
+
+    await waitFor(() => expect(loads).toBe(2));
+    await waitFor(() => expect(cardHeading()).toHaveFocus());
+    expect(texts()).toEqual(['5+ years of backend experience', 'Microservice architecture', 'English B2+']);
+    expect(within(card()).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(card()).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
+    expect(cardHeading()).toHaveFocus();
+  });
+
   it('says a move failed on a server error, without Reload', async () => {
     const organization = positionOrganization({ positions: [aPosition({ criteria: THREE })] });
     server.use(sessionContinues(), meReturns(sena), http.post(`${POSITIONS_URL}/p-1/criteria/:criterionId/move`, () => problem(500, 'server-error')), ...organization.handlers);
