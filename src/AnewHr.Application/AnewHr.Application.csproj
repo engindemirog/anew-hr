@@ -3,6 +3,8 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="NArchitecture.Core.Application" />
+    <!-- Spec 0013: IChatClient and ChatOptions, an abstraction, not a provider SDK (A3). -->
+    <PackageReference Include="Microsoft.Extensions.AI.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AnewHr.Domain\AnewHr.Domain.csproj" />
