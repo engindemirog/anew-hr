@@ -2025,3 +2025,399 @@ a.button-secondary:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- pipeline (spec 0011): brief Screen 2's board and Screen 1's application; tokens only ---------- */
+/* The archive reason and ARCHIVED in grey, with their words. */
+.archive-reason-badge,
+.archived-badge {
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
+}
+
+.archived-badge {
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The page is the board's container: the columns follow the content width, not the viewport's. */
+.pipeline-page {
+  container: pipeline-page / inline-size;
+}
+
+/* The live regions stay in the page when empty (so announcements work); they take no gap then. */
+.pipeline-page .page-status:empty,
+.application-page .page-status:empty {
+  margin-top: calc(-1 * var(--space-5));
+}
+
+.pipeline-heading-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pipeline-subline {
+  color: var(--color-text-muted-page);
+}
+
+.pipeline-retry,
+.application-retry {
+  align-self: flex-start;
+}
+
+.pipeline-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Brief Screen 2's picker pill: the label, then the chosen position in bold. */
+.picker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.picker-pill > span {
+  flex: none;
+}
+
+.picker-pill select {
+  min-width: 0;
+  padding: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.pipeline-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+/* A stage column on the grey column background, its count in the header. */
+.pipeline-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-border);
+}
+
+.pipeline-column-title {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text-muted-page);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.pipeline-none {
+  color: var(--color-text-muted-page);
+  font-size: var(--text-sm);
+}
+
+.pipeline-cards,
+.pipeline-archived-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Brief Screen 2's white masked card; the whole card is the link. */
+.pipeline-card,
+.masked-card-link {
+  text-decoration: none;
+}
+
+.pipeline-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+}
+
+.pipeline-card:hover,
+.masked-card-link:hover,
+.pipeline-archived-row:hover {
+  border-color: var(--color-accent);
+}
+
+.pipeline-card-date {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.pipeline-archived {
+  overflow: hidden;
+}
+
+.pipeline-archived summary {
+  padding: var(--space-4) var(--space-5);
+  color: var(--color-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pipeline-archived-list {
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+/* An archived application: id, [Masked profile], the stage and reason pills, the date; wraps between parts only. */
+.pipeline-archived-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.pipeline-archived-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The violet notice strip with the lock (brief Screen 2). */
+.pipeline-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-tint-border);
+  border-radius: var(--radius);
+  background: var(--color-tint);
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+}
+
+.pipeline-notice .icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+}
+
+/* Below a 56rem content width four columns leave a card too narrow for its dates: two, then one. */
+@container pipeline-page (width < 56rem) {
+  .pipeline-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container pipeline-page (width < 30rem) {
+  .pipeline-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The Applications card's header: the masked pill and the link to the pipeline. */
+.applications-card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.applications-open-pipeline {
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.masked-card-link {
+  height: 100%;
+  color: var(--color-text);
+}
+
+/* ---------- the Application screen (brief Screen 1 without the engine) ---------- */
+.application-page {
+  container: application-page / inline-size;
+}
+
+.application-heading-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.application-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* History where the matrix will sit (left, wider); information and the decision on the right. */
+.application-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.application-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.application-info {
+  margin: 0;
+}
+
+.application-info dd {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.decision-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.decision-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.decision-actions .button-secondary {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+}
+
+.decision-retention {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  font-size: var(--text-sm);
+}
+
+/* Brief Screen 1's violet "İnsan kararı bekleniyor" box. */
+.decision-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-tint-border);
+  border-radius: var(--radius);
+  background: var(--color-tint);
+  color: var(--color-tint-text);
+}
+
+.decision-note-title {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.history-line:first-child {
+  border-top: 0;
+}
+
+.history-meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.history-action {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* The rationale exactly as written: line breaks kept, long words wrap, never interpreted. */
+.history-rationale {
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.decision-line {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.reason-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.decision-form textarea {
+  min-height: 8rem;
+}
+
+@container application-page (width < 48rem) {
+  .application-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Position details' heading with the Pipeline button on its right (spec 0011), as brief Screen 2's top-right button. */
+.position-heading-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.position-heading-line .position-heading {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.position-pipeline-link {
+  flex: none;
+}

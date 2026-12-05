@@ -8,6 +8,7 @@ import { USERS_URL } from '../pages/UsersPage';
 import type { Criterion, CriterionType } from '../pages/criterionBadges';
 import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
 import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus, type MaskedApplication } from '../pages/candidateApi';
+import { APPLICATIONS_URL, nextStage, previousStage, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
@@ -357,6 +358,129 @@ export function candidateOrganization({ candidates = [aCandidate()], positions =
         const application = { id: `app-${row.applications.length + 1}`, positionId: position.id, positionBusinessId: position.businessId, positionTitle: position.title, stage: 'Screening' as const, appliedAt: '2026-12-05T09:00:00Z' };
         return replace({ ...row, applications: [application, ...row.applications] });
       }),
+    ],
+  };
+}
+
+// Spec 0011: the pipeline and its decisions.
+
+/** An application as its Application screen receives it (masked); any field can be overridden. */
+export function anApplication(overrides: Partial<ApplicationDetails> = {}): ApplicationDetails {
+  return {
+    id: 'app-1',
+    candidateBusinessId: 'A-0001',
+    positionId: 'p-1',
+    positionBusinessId: 'POZ-2026-001',
+    positionTitle: 'Backend Developer',
+    stage: 'Screening',
+    masked: true,
+    appliedAt: '2026-12-01T09:00:00Z',
+    inStageSince: '2026-12-01T09:00:00Z',
+    archived: false,
+    archivedAt: null,
+    archiveReason: null,
+    retentionEnded: false,
+    version: 11,
+    history: [{ at: '2026-12-01T09:00:00Z', actorName: 'Sena Specialist', action: 'Added', fromStage: null, toStage: 'Screening', archiveReason: null, rationale: null }],
+    ...overrides,
+  };
+}
+
+/** The card the pipeline shows for an application. */
+export const cardOf = ({ id, candidateBusinessId, stage, masked, appliedAt, inStageSince, archived, archivedAt, archiveReason }: ApplicationDetails): PipelineCard => ({
+  id,
+  candidateBusinessId,
+  stage,
+  masked,
+  appliedAt,
+  inStageSince,
+  archived,
+  archivedAt,
+  archiveReason,
+});
+
+/**
+ * A position's pipeline and its applications as the pipeline API answers them (spec 0011), changeable by the
+ * decisions: each checks the version, the one-step move, the archive state, the retention end and the rationale's
+ * bounds as the server does, and appends its history line. Every request is recorded.
+ */
+export function pipelineOrganization({ positions = [aPosition({ status: 'Open' })], applications = [anApplication()], now = '2026-12-05T10:00:00Z' } = {}) {
+  let rows = applications.map((a) => ({ ...a, history: [...a.history] }));
+  const requests: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const find = (id: unknown) => rows.find((a) => a.id === id);
+  const save = (next: ApplicationDetails) => {
+    rows = rows.map((a) => (a.id === next.id ? next : a));
+    return HttpResponse.json(next);
+  };
+  const rationaleError = (rationale: unknown) => {
+    const text = typeof rationale === 'string' ? rationale.trim() : '';
+    if (text === '') return problem(400, 'validation', { rationale: ['validation.required'] });
+    if (text.length < 10) return problem(400, 'validation', { rationale: ['applications.rationale-too-short'] });
+    if (text.length > 1000) return problem(400, 'validation', { rationale: ['applications.rationale-too-long'] });
+    return undefined;
+  };
+  const line = (action: ApplicationDetails['history'][number]['action'], from: ApplicationDetails['stage'] | null, to: ApplicationDetails['stage'], reason: ArchiveReason | null, rationale: string) => ({
+    at: now,
+    actorName: 'Sena Specialist',
+    action,
+    fromStage: from,
+    toStage: to,
+    archiveReason: reason,
+    rationale: rationale.trim(),
+  });
+  async function decide(params: Record<string, unknown>, request: Request, path: string) {
+    const body = (await request.json()) as Record<string, unknown>;
+    requests.push({ path: `${APPLICATIONS_URL}/${String(params.id)}/${path}`, body });
+    const row = find(params.id);
+    if (!row) return { row: undefined, body, refused: problem(404, 'not-found') };
+    return { row, body, refused: rationaleError(body.rationale) ?? (row.version !== body.version ? problem(409, 'applications.changed') : undefined) };
+  }
+  return {
+    rows: () => rows,
+    requests,
+    handlers: [
+      http.get(`${POSITIONS_URL}/:id/pipeline`, ({ params }) => {
+        const position = positions.find((p) => p.id === params.id);
+        if (!position) return problem(404, 'not-found');
+        return HttpResponse.json({
+          positionId: position.id,
+          positionBusinessId: position.businessId,
+          positionTitle: position.title,
+          positionStatus: position.status,
+          applications: rows.filter((a) => a.positionId === position.id).map(cardOf),
+        });
+      }),
+      http.get(`${APPLICATIONS_URL}/:id`, ({ params }) => {
+        const row = find(params.id);
+        return row ? HttpResponse.json(row) : problem(404, 'not-found');
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/moves`, async ({ params, request }) => {
+        const { row, body, refused } = await decide(params, request, 'moves');
+        if (!row || refused) return refused;
+        if (row.archived) return problem(409, 'applications.archived');
+        if (body.toStage !== nextStage(row.stage) && body.toStage !== previousStage(row.stage)) return problem(409, 'applications.stage-transition');
+        if (row.retentionEnded) return problem(409, 'applications.retention-ended');
+        const to = body.toStage as ApplicationDetails['stage'];
+        return save({ ...row, stage: to, inStageSince: now, version: row.version + 1, history: [...row.history, line('Moved', row.stage, to, null, String(body.rationale))] });
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/archive`, async ({ params, request }) => {
+        const { row, body, refused } = await decide(params, request, 'archive');
+        if (!body.reason) return problem(400, 'validation', { reason: ['validation.required'], ...(rationaleError(body.rationale) ? { rationale: ['applications.rationale-too-short'] } : {}) });
+        if (!row || refused) return refused;
+        if (row.archived) return problem(409, 'applications.archived');
+        const reason = body.reason as ArchiveReason;
+        return save({ ...row, archived: true, archivedAt: now, archiveReason: reason, version: row.version + 1, history: [...row.history, line('Archived', row.stage, row.stage, reason, String(body.rationale))] });
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/restore`, async ({ params, request }) => {
+        const { row, body, refused } = await decide(params, request, 'restore');
+        if (!row || refused) return refused;
+        if (!row.archived) return problem(409, 'applications.not-archived');
+        if (row.retentionEnded) return problem(409, 'applications.retention-ended');
+        return save({ ...row, archived: false, archivedAt: null, archiveReason: null, inStageSince: now, version: row.version + 1, history: [...row.history, line('Restored', row.stage, row.stage, null, String(body.rationale))] });
+      }),
+      http.get(POSITIONS_URL, () =>
+        HttpResponse.json({ positions: positions.map(({ id, businessId, title, unit, hiringManager, status, createdAt }) => ({ id, businessId, title, unit, hiringManager, status, createdAt })) }),
+      ),
     ],
   };
 }
