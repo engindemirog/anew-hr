@@ -1,8 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { aPosition, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
+import { aCriterion, aPosition, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -149,5 +149,25 @@ describe('Position details (spec 0008, AC-4, AC-6, AC-7, AC-10)', () => {
       'Pozisyonu kapat',
     ]);
     expect(rawKeysIn(container)).toEqual([]);
+  });
+
+  it('takes the details a criteria change answers, so opening the position afterwards sends the new version (spec 0009)', async () => {
+    const organization = positionOrganization({ positions: [aPosition({ version: 50, criteria: [aCriterion({ id: 'c-1', text: 'A' }), aCriterion({ id: 'c-2', text: 'B' })] })] });
+    server.use(sessionContinues(), meReturns(sena), ...organization.handlers);
+    renderApp(undefined, { route: '/positions/p-1' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Move “B” up' }));
+    await waitFor(() => expect(Array.from(document.querySelectorAll('.criterion-text'), (e) => e.textContent)).toEqual(['B', 'A']));
+    await user.click(screen.getByRole('button', { name: 'Open position' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open position' }));
+
+    expect(await screen.findByText('POZ-2026-001 is open.')).toBeInTheDocument();
+    expect(organization.requests.map((r) => [r.path, (r.body as { version: number }).version])).toEqual([
+      [`${POSITIONS_URL}/p-1/criteria/c-2/move`, 50],
+      [`${POSITIONS_URL}/p-1/open`, 51],
+    ]);
+    // Once open, the criteria are read-only for HR.
+    expect(await screen.findByText('Criteria are fixed once the position is open.')).toBeInTheDocument();
   });
 });

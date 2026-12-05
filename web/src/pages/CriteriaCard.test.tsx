@@ -1,0 +1,272 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { delay, http } from 'msw';
+import { describe, expect, it } from 'vitest';
+import type { CurrentUser } from '../auth/useAuth';
+import { aCriterion, aPosition, criteriaNamed, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
+import { rawKeysIn } from '../test/rawKeys';
+import { renderApp } from '../test/renderApp';
+import { server } from '../test/server';
+import type { Criterion } from './criterionBadges';
+import { POSITIONS_URL, type PositionDetails } from './positionBadges';
+
+const THREE: Criterion[] = [
+  aCriterion({ id: 'c-1', text: '5+ years of backend experience', type: 'Required', note: 'CV, experience section' }),
+  aCriterion({ id: 'c-2', text: 'Microservice architecture', type: 'Required', note: 'Project description #2' }),
+  aCriterion({ id: 'c-3', text: 'English B2+', type: 'Preferred', note: 'Reference call' }),
+];
+
+function show(user: CurrentUser, position: Partial<PositionDetails> = {}, before: Parameters<typeof server.use> = []) {
+  const organization = positionOrganization({ positions: [aPosition({ criteria: THREE, ...position })] });
+  server.use(sessionContinues(), meReturns(user), ...before, ...organization.handlers);
+  const rendered = renderApp(undefined, { route: '/positions/p-1' });
+  return { ...rendered, organization, user: userEvent.setup() };
+}
+
+/** The Criteria card; role queries over thirty rows are slow in jsdom, so it is found by its class and its name asserted. */
+const card = () => document.querySelector<HTMLElement>('.criteria-card')!;
+
+async function cardNamed(name: string | RegExp) {
+  await waitFor(() => expect(document.querySelector('.criteria-card')).not.toBeNull());
+  await waitFor(() => expect(card()).toHaveAccessibleName(name));
+  expect(card().tagName).toBe('SECTION'); // a named section: the region role
+  return card();
+}
+const rows = () => Array.from(card().querySelectorAll<HTMLElement>('.criteria-list > li'));
+const texts = () => rows().map((row) => row.querySelector('.criterion-text')?.textContent);
+
+describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
+  it('lists the criteria in order below the posting text, each with its type badge and note, and the counts in the heading', async () => {
+    const { container } = show(sena);
+
+    const region = await cardNamed('Criteria · 3 · 2 required, 1 preferred');
+    expect(texts()).toEqual(['5+ years of backend experience', 'Microservice architecture', 'English B2+']);
+    expect(rows().map((row) => row.querySelector('.criterion-type-badge')?.textContent)).toEqual(['Required', 'Required', 'Preferred']);
+    expect(rows().map((row) => row.querySelector('.criterion-note')?.textContent)).toEqual(['CV, experience section', 'Project description #2', 'Reference call']);
+    // Below the posting text, inside the same page.
+    const posting = screen.getByRole('region', { name: 'Posting text' });
+    expect(posting.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rawKeysIn(container)).toEqual([]);
+  });
+
+  it('draws type badges neutral and upper case, never in the colours of a verdict or a status', async () => {
+    show(sena);
+
+    await cardNamed(/^Criteria/);
+    for (const badge of card().querySelectorAll('.criterion-type-badge')) {
+      expect(badge.className).toMatch(/^criterion-type-badge criterion-type-(Required|Preferred)$/);
+      expect(badge.className).not.toMatch(/success|warning|danger|healthy|degraded|error|Met|Uncertain|status-badge/);
+    }
+  });
+
+  it('shows markup in text and note as written, never interpreted, with the note’s line breaks', async () => {
+    const criterion = aCriterion({ text: '<b>bold?</b><script>alert(1)</script>', note: '<img src=x onerror=alert(1)>\nSecond line' });
+    show(sena, { criteria: [criterion] });
+
+    await cardNamed(/^Criteria/);
+    const row = rows()[0];
+    expect(row.querySelector('.criterion-text')?.textContent).toBe(criterion.text);
+    expect(row.querySelector('.criterion-note')?.textContent).toBe(criterion.note);
+    expect(row.querySelector('b, script, img')).toBeNull();
+    expect(row.querySelector('.criterion-note')).toHaveClass('criterion-note'); // pre-wrap keeps the line break (app.css)
+  });
+
+  it('offers HR on a draft Add criterion and each row’s actions, named after the criterion; the first cannot move up, the last not down', async () => {
+    show(mert);
+
+    expect(await within(await cardNamed(/^Criteria/)).findByRole('button', { name: 'Add criterion' })).toBeInTheDocument();
+    const actions = rows().map((row) => within(row).getAllByRole('button').map((button) => button.getAttribute('aria-label')));
+    expect(actions).toEqual([
+      ['Move “5+ years of backend experience” down', 'Edit “5+ years of backend experience”', 'Remove “5+ years of backend experience”'],
+      ['Move “Microservice architecture” up', 'Move “Microservice architecture” down', 'Edit “Microservice architecture”', 'Remove “Microservice architecture”'],
+      ['Move “English B2+” up', 'Edit “English B2+”', 'Remove “English B2+”'],
+    ]);
+    expect(within(rows()[1]).getByRole('group', { name: 'Actions for “Microservice architecture”' })).toBeInTheDocument();
+  });
+
+  it.each(['Open', 'Closed'] as const)('shows HR the criteria of an %s position read-only, saying they are fixed', async (status) => {
+    show(sena, { status });
+
+    expect(await screen.findByText('Criteria are fixed once the position is open.')).toBeInTheDocument();
+    expect(texts()).toHaveLength(3);
+    expect(within(card()).queryAllByRole('button')).toEqual([]);
+  });
+
+  it.each(['Draft', 'Open', 'Closed'] as const)('shows the hiring manager the criteria of a %s position in order, with no action', async (status) => {
+    show(hilal, { status });
+
+    await cardNamed(/^Criteria/);
+    expect(texts()).toEqual(['5+ years of backend experience', 'Microservice architecture', 'English B2+']);
+    expect(within(card()).queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByText('Criteria are fixed once the position is open.')).not.toBeInTheDocument();
+  });
+
+  it('says what a criterion is when HR’s draft has none, and offers Add criterion', async () => {
+    show(sena, { criteria: [] });
+
+    const region = await cardNamed('Criteria');
+    expect(within(region).getByText('No criteria yet')).toBeInTheDocument();
+    expect(within(region).getByText(/A criterion is something a candidate must or may bring/)).toBeInTheDocument();
+    expect(within(region).getByRole('button', { name: 'Add criterion' })).toBeInTheDocument();
+    expect(within(region).queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the hiring manager', hilal, 'Draft'],
+    ['HR on an open position', sena, 'Open'],
+  ] as const)('tells %s when no criteria were set', async (_, user, status) => {
+    show(user, { criteria: [], status });
+
+    expect(await screen.findByText('No criteria were set for this position.')).toBeInTheDocument();
+    expect(screen.queryByText('No criteria yet')).not.toBeInTheDocument();
+  });
+
+  it('makes Add criterion unavailable at 30 criteria and says why, while focus can still rest on it', async () => {
+    const { user } = show(sena, { criteria: criteriaNamed(30) });
+
+    const add = await within(await cardNamed(/^Criteria · 30/)).findByRole('button', { name: 'Add criterion' });
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+    expect(add).toHaveAccessibleDescription('This position has 30 criteria, the most it can have. Remove one to add another.');
+    await user.click(add);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('moves a criterion up at once, sends the version, shows the new order, keeps focus on the same button and announces it', async () => {
+    let loads = 0;
+    const counter = http.get(`${POSITIONS_URL}/p-1`, () => {
+      loads += 1;
+      return undefined;
+    });
+    const { organization, user } = show(sena, { version: 7 }, [counter]);
+
+    const button = await screen.findByRole('button', { name: 'Move “English B2+” up' });
+    await user.click(button);
+
+    await waitFor(() => expect(texts()).toEqual(['5+ years of backend experience', 'English B2+', 'Microservice architecture']));
+    expect(organization.requests).toEqual([{ method: 'POST', path: `${POSITIONS_URL}/p-1/criteria/c-3/move`, body: { direction: 'up', version: 7 } }]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move “English B2+” up' })).toHaveFocus());
+    expect(within(card()).getByRole('status')).toHaveTextContent('“English B2+” moved to place 2.');
+    expect(loads).toBe(1); // the answer is the new details: no reload
+  });
+
+  it('moves focus to the row’s other move button when the moved one no longer applies', async () => {
+    const { user } = show(sena);
+
+    await user.click(await screen.findByRole('button', { name: 'Move “Microservice architecture” up' }));
+
+    await waitFor(() => expect(texts()[0]).toBe('Microservice architecture'));
+    expect(screen.queryByRole('button', { name: 'Move “Microservice architecture” up' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move “Microservice architecture” down' })).toHaveFocus());
+  });
+
+  it('moves with the keyboard, and the second move uses the version the first answered', async () => {
+    const { organization, user } = show(sena, { version: 7 });
+
+    (await screen.findByRole('button', { name: 'Move “5+ years of backend experience” down' })).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(texts()[1]).toBe('5+ years of backend experience'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move “5+ years of backend experience” down' })).toHaveFocus());
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(texts()[2]).toBe('5+ years of backend experience'));
+    expect(organization.requests.map((r) => (r.body as { version: number }).version)).toEqual([7, 8]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move “5+ years of backend experience” up' })).toHaveFocus());
+  });
+
+  it('lets the row’s buttons wait while a move is on its way, and sends no second move', async () => {
+    const organization = positionOrganization({ positions: [aPosition({ criteria: THREE })] });
+    let moves = 0;
+    server.use(
+      sessionContinues(),
+      meReturns(sena),
+      http.post(`${POSITIONS_URL}/p-1/criteria/:criterionId/move`, async () => {
+        moves += 1;
+        await delay('infinite');
+        return problem(500, 'never');
+      }),
+      ...organization.handlers,
+    );
+    renderApp(undefined, { route: '/positions/p-1' });
+    const user = userEvent.setup();
+
+    const button = await screen.findByRole('button', { name: 'Move “English B2+” up' });
+    await user.click(button);
+
+    await waitFor(() => expect(rows()[2]).toHaveAttribute('aria-busy', 'true'));
+    within(rows()[2]).getAllByRole('button').forEach((b) => expect(b).toHaveAttribute('aria-disabled', 'true'));
+    await user.click(button);
+    expect(button).toHaveFocus();
+    expect(moves).toBe(1);
+  });
+
+  it.each([
+    ['positions.changed', 'Someone else changed this position meanwhile. Nothing was moved. Reload to see its current state.'],
+    ['positions.not-draft', 'This position is no longer a draft, so its criteria are fixed. Nothing was moved. Reload to see its current state.'],
+  ])('announces a move refused as %s, with Reload that loads the position again', async (code, message) => {
+    const organization = positionOrganization({ positions: [aPosition({ criteria: THREE })] });
+    let loads = 0;
+    server.use(
+      sessionContinues(),
+      meReturns(sena),
+      http.get(`${POSITIONS_URL}/p-1`, () => {
+        loads += 1;
+        return undefined;
+      }),
+      http.post(`${POSITIONS_URL}/p-1/criteria/:criterionId/move`, () => problem(409, code)),
+      ...organization.handlers,
+    );
+    renderApp(undefined, { route: '/positions/p-1' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Move “English B2+” up' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(texts()[2]).toBe('English B2+');
+    await user.click(within(card()).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(loads).toBe(2));
+  });
+
+  it('says a move failed on a server error, without Reload', async () => {
+    const organization = positionOrganization({ positions: [aPosition({ criteria: THREE })] });
+    server.use(sessionContinues(), meReturns(sena), http.post(`${POSITIONS_URL}/p-1/criteria/:criterionId/move`, () => problem(500, 'server-error')), ...organization.handlers);
+    renderApp(undefined, { route: '/positions/p-1' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Move “English B2+” up' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The criterion could not be moved. Please try again.');
+    expect(within(card()).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
+  });
+
+  it('shows the card in Turkish, user text as written', async () => {
+    const { i18n, container, missingKeys } = show(sena);
+    await cardNamed(/^Criteria/);
+    await i18n.changeLanguage('tr');
+
+    const region = await cardNamed('Kriterler · 3 · 2 zorunlu, 1 tercih edilen');
+    expect(within(region).getByRole('button', { name: 'Kriter ekle' })).toBeInTheDocument();
+    expect(rows().map((row) => row.querySelector('.criterion-type-badge')?.textContent)).toEqual(['Zorunlu', 'Zorunlu', 'Tercih edilen']);
+    expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” yukarı taşı' })).toBeInTheDocument();
+    expect(texts()[0]).toBe('5+ years of backend experience');
+    expect(rawKeysIn(container)).toEqual([]);
+    expect(missingKeys).toEqual([]);
+  });
+
+  it.each([
+    ['Draft'],
+    ['Open'],
+  ] as const)('shows the empty and read-only lines of a %s position in Turkish', async (status) => {
+    const { i18n } = show(sena, { criteria: [], status });
+    await cardNamed('Criteria');
+    await i18n.changeLanguage('tr');
+
+    expect(await cardNamed('Kriterler')).toBeInTheDocument();
+    if (status === 'Draft') expect(screen.getByText('Henüz kriter yok')).toBeInTheDocument();
+    else {
+      expect(screen.getByText('Pozisyon açıldıktan sonra kriterler değişmez.')).toBeInTheDocument();
+      expect(screen.getByText('Bu pozisyon için kriter belirlenmedi.')).toBeInTheDocument();
+    }
+  });
+});
