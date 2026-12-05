@@ -16,6 +16,8 @@ export type ContinueResult = { kind: 'continued' } | { kind: 'ended' } | { kind:
 export interface ApiClient {
   /** A signal aborts the request (spec 0014: leaving the screen cancels a long engine call); it then fails with code `aborted`. */
   request<T>(path: string, init?: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<T>;
+  /** Spec 0015: a file answer (a CV's original), with the name the server gave it. */
+  requestFile(path: string): Promise<{ blob: Blob; fileName: string | undefined }>;
   /** Exchanges the session cookie for a new access token; concurrent callers share one exchange. */
   continueSession(): Promise<ContinueResult>;
   setAccessToken(token: string | null): void;
@@ -60,13 +62,15 @@ export function createApiClient(): ApiClient {
 
   async function send(path: string, method: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // A form (spec 0015: a file upload) goes as multipart; the browser writes its Content-Type with the boundary.
+    const form = body instanceof FormData;
+    if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     try {
       return await fetch(path, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
         credentials: 'same-origin',
         signal,
       });
@@ -89,29 +93,41 @@ export function createApiClient(): ApiClient {
     throw problem;
   }
 
+  /** Sends once; a call refused for lack of a session continues the session once and is sent again. A refusal throws. */
+  async function sendWithSession(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<Response> {
+    const method = init.method ?? 'GET';
+    const hadToken = accessToken !== null;
+    let response = await send(path, method, init.body, init.signal);
+    if (response.status === 401 && hadToken) {
+      const problem = await problemOf(response);
+      if (problem.code === 'auth.session-ended') {
+        // The server ended the session (signed out elsewhere, or reused token): back to Sign in (M-3).
+        accessToken = null;
+        endedListeners.forEach((listener) => listener());
+        throw problem;
+      }
+      if (problem.code !== 'auth.session-required') throw problem;
+      const result = await client.continueSession();
+      if (result.kind !== 'continued') {
+        endedListeners.forEach((listener) => listener());
+        throw problem;
+      }
+      response = await send(path, method, init.body, init.signal);
+    }
+    if (!response.ok) throw await problemOf(response);
+    return response;
+  }
+
   const client: ApiClient = {
     async request<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-      const method = init.method ?? 'GET';
-      const hadToken = accessToken !== null;
-      let response = await send(path, method, init.body, init.signal);
-      if (response.status === 401 && hadToken) {
-        const problem = await problemOf(response);
-        if (problem.code === 'auth.session-ended') {
-          // The server ended the session (signed out elsewhere, or reused token): back to Sign in (M-3).
-          accessToken = null;
-          endedListeners.forEach((listener) => listener());
-          throw problem;
-        }
-        if (problem.code !== 'auth.session-required') throw problem;
-        const result = await client.continueSession();
-        if (result.kind !== 'continued') {
-          endedListeners.forEach((listener) => listener());
-          throw problem;
-        }
-        response = await send(path, method, init.body, init.signal);
-      }
-      if (!response.ok) throw await problemOf(response);
+      const response = await sendWithSession(path, init);
       return (response.status === 204 ? undefined : await response.json()) as T;
+    },
+    async requestFile(path: string) {
+      const response = await sendWithSession(path, {});
+      const disposition = response.headers.get('Content-Disposition') ?? '';
+      const fileName = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+      return { blob: await response.blob(), fileName: fileName ? decodeURIComponent(fileName) : undefined };
     },
     continueSession() {
       inFlight ??= underSessionLock(exchange).finally(() => {

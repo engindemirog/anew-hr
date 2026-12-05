@@ -2701,3 +2701,66 @@ a.button-secondary:hover {
 .engine-notice {
   margin: 0;
 }
+
+/* ---------- CV card (spec 0015): the KVKK card's key–value layout; the masked evidence text as written ---------- */
+.cv-note,
+.cv-formats {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.cv-formats {
+  font-size: var(--text-sm);
+}
+
+.cv-status:empty {
+  display: none;
+}
+
+.cv-disclosure {
+  align-self: flex-start;
+}
+
+.cv-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+}
+
+.cv-evidence[hidden] {
+  display: none;
+}
+
+.cv-evidence-risk {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.cv-evidence-page {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The masked text as written: line breaks and spaces kept, long words (links, markers) wrapped (BR-12b). */
+.cv-evidence-text {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cv-text-TextRead {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.cv-text-NoTextFound {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}

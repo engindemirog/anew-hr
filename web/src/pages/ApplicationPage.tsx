@@ -146,6 +146,14 @@ export function ApplicationPage({ role }: { role: Role }) {
                   <dt>{t('application.appliedOn')}</dt>
                   <dd>{day(application.appliedAt)}</dd>
                 </div>
+                <div className="profile-item">
+                  <dt>{t('applicationEvidence.label')}</dt>
+                  <dd>
+                    {application.evidence === 'None' || !application.evidenceUploadedAt
+                      ? t('applicationEvidence.None')
+                      : t(`applicationEvidence.${application.evidence}`, { date: day(application.evidenceUploadedAt) })}
+                  </dd>
+                </div>
                 {application.archived && application.archiveReason && (
                   <div className="profile-item">
                     <dt>{t('application.archiveReason')}</dt>
