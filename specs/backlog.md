@@ -113,3 +113,6 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
 
 - **B-54** — Flaky web test: `web/src/pages/AddLanguageDialog.test.tsx:107` (spec 0006) checks `toHaveFocus` on the alert right after `findByRole('alert')` without waiting, while focus moves in an effect (same pattern as B-52) — Source: spec 0009, CI push run on ae6ddfb failed there (https://github.com/engindemirog/anew-hr/actions/runs/47453426896), a commit without web changes; its pull_request twin passed — Severity: Low
   — Recommendation: `await waitFor(() => expect(alert).toHaveFocus())`, and the same for lines 117–124 if they follow an effect; no assert weakened, in a 0006-area change — Deferred by: agent (BUILD of spec 0009), 2026-12-05, outside spec 0009
+
+- **B-55** — After a criterion dialog's Reload shows that the row of the button that opened it was removed meanwhile, focus drops to `<body>` — Source: spec 0009, review round 3 (Info-2) — Severity: Info
+  — Recommendation: when the opener is gone after the reload, send focus to the Criteria card heading (`tabIndex={-1}`), as the card's own Reload does (0009 review round 2, Low-A), with a test under `refuseFocusInsideInert` — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
