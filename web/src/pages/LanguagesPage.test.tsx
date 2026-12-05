@@ -131,6 +131,6 @@ describe('Languages screen (spec 0006, AC-1, AC-6, AC-11)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The change could not be saved. Please try again.');
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus()); // focus moves in an effect after the alert is drawn (as B-52)
   });
 });

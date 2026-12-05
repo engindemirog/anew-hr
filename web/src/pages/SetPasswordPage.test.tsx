@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { ada, meReturns, problem, sessionContinues } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
@@ -81,9 +81,11 @@ describe('Set your password (spec 0005, AC-3, AC-4, AC-12)', () => {
   });
 
   it('shows saving, then a server error that is announced', async () => {
+    let release!: () => void;
+    const answer = new Promise<void>((resolve) => (release = resolve)); // held while saving is asserted (as B-53)
     server.use(
       http.post(SET_PASSWORD_URL, async () => {
-        await delay(50);
+        await answer;
         return HttpResponse.error();
       }),
     );
@@ -92,6 +94,7 @@ describe('Set your password (spec 0005, AC-3, AC-4, AC-12)', () => {
     await user.type(screen.getByLabelText('Password'), PASSWORD);
     await user.type(screen.getByLabelText('Repeat the password'), `${PASSWORD}{Enter}`);
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    release();
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The password could not be set. Please try again.');

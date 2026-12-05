@@ -78,7 +78,7 @@ describe('Remove language (spec 0006, AC-8, AC-11)', () => {
 
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent(error);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus()); // focus moves in an effect after the alert is drawn (B-52)
   });
 
   it('cancels from the keyboard, keeping Tab inside and returning focus to Remove', async () => {

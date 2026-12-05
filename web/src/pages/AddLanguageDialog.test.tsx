@@ -40,7 +40,7 @@ describe('Add language (spec 0006, AC-2, AC-11)', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent).toEqual({ tag: 'de', name: 'Deutsch' });
-    expect(opener).toHaveFocus();
+    await waitFor(() => expect(opener).toHaveFocus()); // the dialog returns focus in its effect cleanup (B-54)
     expect(await screen.findByText('Deutsch was added.')).toBeInTheDocument();
     expect(await screen.findByText('0 of 3')).toBeInTheDocument();
     expect(await within(screen.getByRole('banner')).findByRole('combobox', { name: 'Language' })).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe('Add language (spec 0006, AC-2, AC-11)', () => {
 
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent(error);
-    expect(alert).toHaveFocus();
+    await waitFor(() => expect(alert).toHaveFocus()); // focus moves in an effect after the alert is drawn (B-54)
   });
 
   it('keeps Tab inside, and Escape closes and returns focus', async () => {
