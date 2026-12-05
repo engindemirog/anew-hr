@@ -18,7 +18,9 @@
   `dotnet user-secrets set Auth:SecretKey "$(openssl rand -base64 32)" --project src/AnewHr.WebAPI`;
   in production `Auth__SecretKey`. The app refuses to start without it. Keep it apart from database
   backups: with both, the authenticator secrets can be read. Losing it switches every second factor
-  off in effect (codes can no longer be checked), so back it up like the database itself.
+  off in effect (codes can no longer be checked), so back it up like the database itself. Since
+  spec 0015 it also seals every stored CV (a subkey derived with HKDF, info `cv-documents`): losing
+  it loses every stored CV and its evidence text for good.
 - **Database identities (spec 0012, ADR-0003).** The product uses two PostgreSQL logins:
   - the **application identity** (`ConnectionStrings:AnewHr`, e.g. `anewhr_app`) — the only one the
     serving product connects as. It owns nothing, is no superuser, cannot create roles or databases,
@@ -194,8 +196,29 @@
 - Validation at the boundary: every command/query that carries input has a FluentValidation validator (nArchitecture
   validation behavior). The current `TenantId` comes from the authenticated token, never from the
   request body.
-- **File uploads (CVs):** size limit, type allow-list (PDF, DOCX, TXT) checked by content
-  signature, stored outside the web root; parsing behind a service interface.
+- **File uploads (CVs, spec 0015):** HR Specialists and HR Managers only, decided before any lookup.
+  At most 5 MB (the request body is capped just above, so a larger one is never read whole); PDF or
+  DOCX recognized by content (magic bytes), never by name or declared type; the uploaded file name is
+  never read, stored or logged (it often holds the person's name). Parsing is behind
+  `ICvTextExtractor` (`Infrastructure/Documents`): a PDF with PdfPig (no script, no font fetch,
+  password-protected refused, at most 20 pages); a DOCX with the BCL only — the archive is checked
+  before any part is read (at most 1,000 entries, 25 MB declared and really unpacked, each entry at
+  most 100 times its compressed size), macros refused, a DTD refused (no entity is ever resolved),
+  only `word/document.xml` read; at most 100,000 code points of text; a 10 s reading deadline. Every
+  refusal has its own reason and stores nothing; these refusals are the CV commands' validation (they
+  have no FluentValidation validator: the ids are route GUIDs, the file is checked here, on the path a
+  later import takes too). The original and the masked evidence text are stored
+  **encrypted** in the database (AES-256-GCM, a subkey of `Auth:SecretKey`, bound to organization,
+  candidate, CV and part, so a sealed value moved to another row does not open and is answered as an
+  error, never as another person's file); no unmasked text is stored. Downloads go as an attachment
+  named `A-NNNN-cv.pdf|docx`, `X-Content-Type-Options: nosniff`, every CV answer `no-store`. Replace
+  and remove delete the stored file and text; after the retention end only removal is possible.
+  Every upload, replace and remove appends one CV record (no file, name or text); logs name the
+  candidate by business id only and no CV carrier prints its content (`ToString` overrides,
+  `CandidateCvRulesTests`). The masked evidence text replaces the recorded name in any case or
+  diacritic form, e-mails, phones, links, `@handles`, address lines and personal-detail lines
+  (date of birth, age, gender, marital status, nationality, military service, photo); other identifying
+  details may remain, and the screen says so.
 - **Prompt injection:** CV text enters the prompt as delimited *data*, separated from
   instructions. Engine output is read only through its schema (BR-05), and no engine output
   triggers an action (BR-01) — an injection can at most distort a label, whose evidence a human sees.
