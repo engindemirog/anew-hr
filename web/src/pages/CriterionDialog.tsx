@@ -4,6 +4,7 @@ import { ApiError } from '../auth/apiClient';
 import { useAuth } from '../auth/useAuth';
 import { Dialog } from '../shell/Dialog';
 import { criteriaApi, type CriterionValues } from './criteriaApi';
+import { criteriaSuggestionApi, type AcceptedSuggestion, type CriterionSuggestion } from './criteriaSuggestionApi';
 import { CRITERION_TYPES, type Criterion } from './criterionBadges';
 import type { PositionDetails } from './positionBadges';
 
@@ -18,20 +19,29 @@ const FIELD_TEXTS: Record<string, Partial<Record<FieldName, string>>> = {
   'criteria.type-invalid': { type: 'criterionDialog.typeInvalid' },
 };
 
-/** Refusals the dialog explains in its message; "changed", "notDraft" and "notFound" offer Reload. */
-type Refusal = 'limit' | 'changed' | 'notDraft' | 'notFound' | 'serverError';
+/** Refusals the dialog explains in its message; all but "limit" and "serverError" offer Reload. */
+type Refusal = 'limit' | 'changed' | 'notDraft' | 'notFound' | 'decided' | 'replaced' | 'serverError';
 
 const REFUSALS: Record<string, Refusal> = {
   'criteria.limit': 'limit',
   'positions.changed': 'changed',
   'positions.not-draft': 'notDraft',
   'not-found': 'notFound',
+  'criteria-suggestions.decided': 'decided',
+  'criteria-suggestions.replaced': 'replaced',
 };
+
+const WITH_RELOAD: Refusal[] = ['changed', 'notDraft', 'notFound', 'decided', 'replaced'];
 
 interface CriterionDialogProps {
   position: PositionDetails;
   /** The criterion to edit; none to add one. */
   criterion?: Criterion;
+  /**
+   * Edit and accept (spec 0014, Requirement 5): the form starts from the engine's suggestion and saving
+   * accepts it as the person wrote it. The suggestion itself keeps the engine's words.
+   */
+  accept?: { suggestion: CriterionSuggestion; onAccepted: (result: AcceptedSuggestion, text: string) => void };
   onClose: () => void;
   /** Saved: the details the change answered and the criterion's text as saved. */
   onSaved: (position: PositionDetails, text: string) => void;
@@ -44,11 +54,12 @@ interface CriterionDialogProps {
  * (Required preselected on Add) and the multi-line verifiability note. It sends the position's version;
  * every refusal stays in the dialog, field errors at their field.
  */
-export function CriterionDialog({ position, criterion, onClose, onSaved, onReload }: CriterionDialogProps) {
+export function CriterionDialog({ position, criterion, accept, onClose, onSaved, onReload }: CriterionDialogProps) {
   const { t } = useTranslation();
   const { api } = useAuth();
   const ids = { text: useId(), type: useId(), note: useId() };
-  const [values, setValues] = useState<CriterionValues>({ text: criterion?.text ?? '', type: criterion?.type ?? 'Required', note: criterion?.note ?? '' });
+  const start = criterion ?? accept?.suggestion;
+  const [values, setValues] = useState<CriterionValues>({ text: start?.text ?? '', type: start?.type ?? 'Required', note: start?.note ?? '' });
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<{ kind: Refusal; at: number }>();
@@ -94,8 +105,14 @@ export function CriterionDialog({ position, criterion, onClose, onSaved, onReloa
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    // A submit starts afresh: the errors of the last one are gone until the server answers (spec 0014, AC-10).
+    setErrors({});
     setSaving(true);
     try {
+      if (accept) {
+        accept.onAccepted(await criteriaSuggestionApi.accept(api, position, accept.suggestion.id, values), values.text.trim());
+        return;
+      }
       const next = criterion ? await criteriaApi.edit(api, position, criterion.id, values) : await criteriaApi.add(api, position, values);
       onSaved(next, values.text.trim());
     } catch (error) {
@@ -104,15 +121,23 @@ export function CriterionDialog({ position, criterion, onClose, onSaved, onReloa
     }
   }
 
-  const set = (name: 'text' | 'note') => (event: { target: { value: string } }) => setValues((previous) => ({ ...previous, [name]: event.target.value }));
+  // Editing a field clears its error: the message no longer speaks about what is there (spec 0014, AC-10).
+  const clear = (name: FieldName) => setErrors((previous) => (previous[name] ? { ...previous, [name]: undefined } : previous));
+  const set = (name: 'text' | 'note') => (event: { target: { value: string } }) => {
+    setValues((previous) => ({ ...previous, [name]: event.target.value }));
+    clear(name);
+  };
   const describedBy = (name: FieldName, hint: boolean) => [hint ? `${ids[name]}-hint` : null, errors[name] ? `${ids[name]}-error` : null].filter(Boolean).join(' ') || undefined;
   const settled = refusal && refusal.kind !== 'serverError';
+  const title = accept ? t('suggestionDialog.title') : criterion ? t('criterionDialog.editTitle') : t('criterionDialog.addTitle');
+  const submit = accept ? t('suggestionDialog.accept') : criterion ? t('criterionDialog.save') : t('criterionDialog.add');
+  const message = (kind: Refusal) => (accept && kind !== 'limit' ? t(`suggestionDialog.${kind}`) : t(`criterionDialog.${kind}`));
   return (
-    <Dialog title={criterion ? t('criterionDialog.editTitle') : t('criterionDialog.addTitle')} onClose={onClose} busy={saving}>
+    <Dialog title={title} onClose={onClose} busy={saving}>
       {refusal && (
         <div className="form-message-row">
           <p role="alert" tabIndex={-1} ref={alertRef} className="form-message form-message-error" key={refusal.at}>
-            {t(`criterionDialog.${refusal.kind}`)}
+            {message(refusal.kind)}
           </p>
         </div>
       )}
@@ -140,7 +165,10 @@ export function CriterionDialog({ position, criterion, onClose, onSaved, onReloa
                   name="type"
                   value={type}
                   checked={values.type === type}
-                  onChange={() => setValues((previous) => ({ ...previous, type }))}
+                  onChange={() => {
+                    setValues((previous) => ({ ...previous, type }));
+                    clear('type');
+                  }}
                   aria-invalid={errors.type ? true : undefined}
                 />
                 {t(`criterionType.${type}`)}
@@ -168,14 +196,14 @@ export function CriterionDialog({ position, criterion, onClose, onSaved, onReloa
           <button type="button" className="button-secondary" onClick={onClose} disabled={saving}>
             {t('dialog.cancel')}
           </button>
-          {(refusal?.kind === 'changed' || refusal?.kind === 'notDraft' || refusal?.kind === 'notFound') && (
+          {refusal && WITH_RELOAD.includes(refusal.kind) && (
             <button type="button" className="button-primary" onClick={onReload}>
               {t('criterionDialog.reload')}
             </button>
           )}
           {!settled && (
             <button type="submit" className="button-primary" disabled={saving} aria-busy={saving || undefined}>
-              {saving ? t('criterionDialog.saving') : criterion ? t('criterionDialog.save') : t('criterionDialog.add')}
+              {saving ? (accept ? t('suggestionDialog.accepting') : t('criterionDialog.saving')) : submit}
             </button>
           )}
         </div>

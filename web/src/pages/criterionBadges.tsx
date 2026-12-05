@@ -11,6 +11,8 @@ export interface Criterion {
   text: string;
   type: CriterionType;
   note: string;
+  /** Added from an engine suggestion (spec 0014): shown as such to everyone who sees the criteria. */
+  fromSuggestion?: boolean;
 }
 
 /** At most 30 criteria per position (spec 0009, Requirement 3). */
@@ -28,4 +30,10 @@ export const criterionUrl = (positionId: string, criterionId: string) => `${crit
 export function CriterionTypeBadge({ type }: { type: CriterionType }) {
   const { t } = useTranslation();
   return <span className={`criterion-type-badge criterion-type-${type}`}>{t(`criterionType.${type}`)}</span>;
+}
+
+/** The violet ENGINE SUGGESTION pill (spec 0014): a process state, never a verdict's colour; the words always shown. */
+export function EngineSuggestionPill() {
+  const { t } = useTranslation();
+  return <span className="engine-suggestion-pill">{t('suggestions.pill')}</span>;
 }

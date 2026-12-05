@@ -5,8 +5,10 @@ import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
 import { ApplicationsCard } from './ApplicationsCard';
 import { CriteriaCard } from './CriteriaCard';
+import { pendingOf, useCriteriaSuggestions } from './criteriaSuggestionApi';
 import { BusinessId, managesPositions, PositionStatusBadge, POSITIONS_URL, type PositionDetails } from './positionBadges';
 import { PositionStatusDialog, type StatusChange } from './PositionStatusDialog';
+import { SuggestionsCard } from './SuggestionsCard';
 
 type DetailsState = { kind: 'loading' } | { kind: 'loaded'; position: PositionDetails } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
 
@@ -29,6 +31,9 @@ export function PositionDetailsPage({ role }: { role: Role }) {
   // After a status change the button that opened the dialog may be gone: focus goes to the heading
   // once the reloaded position is shown (as User details, spec 0005, L-4).
   const focusHeading = useRef(false);
+  // Spec 0014: the engine's suggestions, for HR on a draft only; a Hiring Manager neither asks for nor sees them.
+  const suggesting = state.kind === 'loaded' && managesPositions(role) && state.position.status === 'Draft';
+  const suggestions = useCriteriaSuggestions(api, state.kind === 'loaded' ? state.position.id : undefined, suggesting);
 
   useEffect(() => {
     let current = true;
@@ -188,9 +193,23 @@ export function PositionDetailsPage({ role }: { role: Role }) {
             onChanged={(position) => setState({ kind: 'loaded', position })}
             onReload={() => {
               setDone(undefined);
+              suggestions.reload();
               reload();
             }}
+            suggest={suggesting ? { running: suggestions.asking, pending: pendingOf(suggestions.load), onSuggest: () => void suggestions.ask() } : undefined}
           />
+          {/* Spec 0014: the engine's suggestions, directly below the Criteria card. */}
+          {suggesting && (
+            <SuggestionsCard
+              position={state.position}
+              suggestions={suggestions}
+              onAccepted={(position) => setState({ kind: 'loaded', position })}
+              onReload={() => {
+                setDone(undefined);
+                reload();
+              }}
+            />
+          )}
           {/* Spec 0010: the position's applications, masked, below the criteria. */}
           <ApplicationsCard position={state.position} />
         </>

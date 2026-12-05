@@ -817,5 +817,76 @@
   },
   "engineProviderName": {
     "Anthropic": "Anthropic"
+  },
+  "suggestions": {
+    "suggest": "İlandan öner",
+    "running": "İlan okunuyor… bu bir dakika sürebilir",
+    "postingEmpty": "Öneri için ilan metni gerekir: önce taslağa ekleyin.",
+    "fromSuggestion": "Motor önerisinden",
+    "pill": "Motor önerisi",
+    "replaceTitle": "Yeniden önerilsin mi?",
+    "replaceBody_one": "Henüz incelenmemiş {{count}} öneri yenileriyle değiştirilecek. Kabul edilenler ve reddedilenler olduğu gibi kalır.",
+    "replaceBody_other": "Henüz incelenmemiş {{count}} öneri yenileriyle değiştirilecek. Kabul edilenler ve reddedilenler olduğu gibi kalır.",
+    "replaceConfirm": "Yeniden öner",
+    "heading": "Motor önerileri",
+    "toReview_one": "{{count}} incelenecek",
+    "toReview_other": "{{count}} incelenecek",
+    "madeBy": "Öneren: {{model}} · {{time}}",
+    "loading": "Motorun önerileri yükleniyor…",
+    "loadError": "Motorun önerileri yüklenemedi.",
+    "retry": "Tekrar dene",
+    "reload": "Yeniden yükle",
+    "setAside_one": "{{count}} öneri ayrıldı: dayandığı bölüm ilanda yok ya da kriter kurallarına uymuyor.",
+    "setAside_other": "{{count}} öneri ayrıldı: dayandıkları bölüm ilanda yok ya da kriter kurallarına uymuyorlar.",
+    "resultCount_one": "İncelenecek {{count}} öneri var.",
+    "resultCount_other": "İncelenecek {{count}} öneri var.",
+    "noneFound": "Motor bu ilanda kriter bulamadı.",
+    "allReviewed": "Tüm öneriler incelendi: {{accepted}} kabul edildi, {{dismissed}} reddedildi.",
+    "passage": "İlandan: “{{passage}}”",
+    "rowActions": "“{{text}}” önerisi için işlemler",
+    "accept": "Kabul et",
+    "acceptLabel": "“{{text}}” önerisini kabul et",
+    "edit": "Düzenleyip kabul et",
+    "editLabel": "“{{text}}” önerisini düzenleyip kabul et",
+    "dismiss": "Reddet",
+    "dismissLabel": "“{{text}}” önerisini reddet",
+    "accepted": "“{{text}}” kriterlere eklendi.",
+    "dismissed": "“{{text}}” reddedildi.",
+    "notice": "Motor yalnızca önerir. Siz kabul etmedikçe hiçbir şey kriter olmaz. Kuruluşunuzun motor sağlayıcısına yalnızca ilan metni gönderilir.",
+    "unavailable": {
+      "NotConfigured": "Motor kurulmamış. Motor sağlayıcısını bir Yönetici kurar.",
+      "KeyRejected": "Motor sağlayıcısı isteği reddetti. Motor sağlayıcısını denetlemesini bir Yöneticiden isteyin.",
+      "ModelNotAvailable": "Motor sağlayıcısı isteği reddetti. Motor sağlayıcısını denetlemesini bir Yöneticiden isteyin.",
+      "Unreachable": "Motor sağlayıcısına ulaşılamadı. Hiçbir şey önerilmedi. Daha sonra tekrar deneyin.",
+      "RateLimited": "Motor sağlayıcısı şu anda yoğun. Hiçbir şey önerilmedi. Daha sonra tekrar deneyin.",
+      "TimeLimit": "Motor zamanında yanıt vermedi. Hiçbir şey önerilmedi. Daha sonra tekrar deneyin.",
+      "InvalidAnswer": "Motorun yanıtı kullanılamadı; hiçbir şey önerilmedi. Tekrar deneyin."
+    },
+    "askRefused": {
+      "notDraft": "Bu pozisyon artık taslak değil, bu yüzden öneri yapılmaz. Güncel hâlini görmek için yeniden yükleyin.",
+      "postingEmpty": "Öneri için ilan metni gerekir: önce taslağa ekleyin.",
+      "limit": "Bu pozisyonda zaten 30 kriter var, bu yüzden hiçbir öneri kabul edilemezdi. Güncel hâlini görmek için yeniden yükleyin."
+    },
+    "askError": "Öneriler yapılamadı. Lütfen tekrar deneyin.",
+    "refused": {
+      "changed": "Bu pozisyonu bu arada başka biri değiştirdi. Hiçbir şey değişmedi. Güncel hâlini görmek için yeniden yükleyin.",
+      "notDraft": "Bu pozisyon artık taslak değil, bu yüzden kriterleri değişmez. Hiçbir şey değişmedi. Güncel hâlini görmek için yeniden yükleyin.",
+      "limit": "Bu pozisyonda zaten 30 kriter var. Başka birini kabul etmek için birini kaldırın. Güncel hâlini görmek için yeniden yükleyin.",
+      "duplicate": "Bu pozisyonda aynı metinle bir kriter zaten var. Hiçbir şey eklenmedi. Güncel hâlini görmek için yeniden yükleyin.",
+      "decided": "Bu öneri hakkında zaten karar verildi. Güncel önerileri görmek için yeniden yükleyin.",
+      "replaced": "Bu önerinin yerini daha yeni öneriler aldı. Onları görmek için yeniden yükleyin.",
+      "serverError": "Öneri hakkında karar kaydedilemedi. Lütfen tekrar deneyin."
+    }
+  },
+  "suggestionDialog": {
+    "title": "Öneriyi düzenleyip kabul et",
+    "accept": "Kabul et",
+    "accepting": "Kabul ediliyor…",
+    "changed": "Bu pozisyonu bu arada başka biri değiştirdi. Hiçbir şey kabul edilmedi. Güncel kriterleri görmek için yeniden yükleyin.",
+    "notDraft": "Bu pozisyon artık taslak değil, bu yüzden kriterleri değişmez. Hiçbir şey kabul edilmedi.",
+    "notFound": "Bu öneri artık yok. Güncel önerileri görmek için yeniden yükleyin.",
+    "decided": "Bu öneri hakkında zaten karar verildi. Güncel önerileri görmek için yeniden yükleyin.",
+    "replaced": "Bu önerinin yerini daha yeni öneriler aldı. Onları görmek için yeniden yükleyin.",
+    "serverError": "Öneri kabul edilemedi. Lütfen tekrar deneyin."
   }
 }

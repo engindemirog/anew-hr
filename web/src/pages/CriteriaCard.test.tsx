@@ -351,3 +351,62 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
     }
   });
 });
+
+describe('Criteria card → Suggest from posting (spec 0014, AC-1, AC-2, AC-8, AC-10)', () => {
+  it('offers Suggest from posting to HR on a draft, beside Add criterion', async () => {
+    show(sena);
+
+    const region = await cardNamed(/^Criteria/);
+    const buttons = within(region.querySelector<HTMLElement>('.criteria-card-actions')!).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Suggest from posting', 'Add criterion']);
+    expect(buttons[0]).not.toHaveAttribute('aria-disabled');
+  });
+
+  it.each([
+    ['empty', ''],
+    ['spaces only', '   \n  '],
+  ])('makes it unavailable when the posting text is %s and says why, while focus can rest on it', async (_, postingText) => {
+    const { user, organization, i18n } = show(sena, { postingText });
+
+    const suggest = await within(await cardNamed(/^Criteria/)).findByRole('button', { name: 'Suggest from posting' });
+    expect(suggest).toHaveAttribute('aria-disabled', 'true');
+    expect(suggest).toHaveAccessibleDescription('Suggestions need a posting text: add it to the draft first.');
+    await user.click(suggest);
+    expect(suggest).toHaveFocus();
+    expect(organization.requests).toEqual([]);
+
+    await i18n.changeLanguage('tr');
+    await waitFor(() => expect(within(card()).getByRole('button', { name: 'İlandan öner' })).toHaveAccessibleDescription('Öneri için ilan metni gerekir: önce taslağa ekleyin.'));
+  });
+
+  it('makes it unavailable at 30 criteria, saying why', async () => {
+    const { user, organization } = show(sena, { criteria: criteriaNamed(30) });
+
+    const suggest = await within(await cardNamed(/^Criteria · 30/)).findByRole('button', { name: 'Suggest from posting' });
+    expect(suggest).toHaveAttribute('aria-disabled', 'true');
+    expect(suggest).toHaveAccessibleDescription('This position has 30 criteria, the most it can have. Remove one to add another.');
+    await user.click(suggest);
+    expect(organization.requests).toEqual([]);
+  });
+
+  it.each([
+    ['the hiring manager on a draft', hilal, 'Draft'],
+    ['HR on an open position', sena, 'Open'],
+    ['HR on a closed position', mert, 'Closed'],
+  ] as const)('is not offered to %s', async (_, person, status) => {
+    show(person, { status });
+
+    await cardNamed(/^Criteria/);
+    expect(within(card()).queryByRole('button', { name: 'Suggest from posting' })).not.toBeInTheDocument();
+  });
+
+  it('marks a criterion that came from an engine suggestion, in words, for everyone who sees the criteria', async () => {
+    const criteria = [aCriterion({ id: 'c-1', text: 'Docker' }), aCriterion({ id: 'c-2', text: 'Go', fromSuggestion: true })];
+    const { i18n } = show(hilal, { criteria, status: 'Open' });
+
+    await cardNamed(/^Criteria/);
+    expect(rows().map((row) => row.querySelector('.criterion-origin')?.textContent ?? null)).toEqual([null, 'From engine suggestion']);
+    await i18n.changeLanguage('tr');
+    await waitFor(() => expect(rows()[1].querySelector('.criterion-origin')).toHaveTextContent('Motor önerisinden'));
+  });
+});
