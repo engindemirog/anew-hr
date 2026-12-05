@@ -629,8 +629,11 @@ button:hover {
 /* The candidates table is the positions table card (spec 0010, VERIFY round 1, M-1). Its name column
    keeps 11rem, so a name wraps between its words ("Karabıyıkoğlu" whole at 360 px); only a string
    without spaces wider than the column breaks inside. The source stays on one line. From 768 px,
-   where the sidebar is shown, "Retention period ended" may wrap between its words, so the five columns
-   fit the 1024 px card; a wider table scrolls in the card, as the positions table does. */
+   where the sidebar is shown, the retention line may wrap between the date and the pill, so the five
+   columns fit the 1024 px card; the pill itself never wraps (a badge keeps its shape, VERIFY round 2,
+   Info-1) and moves whole under the date. Up to 1279 px the gaps between columns are the narrow-screen
+   12 px (the card's outer edges keep 24 px), so the whole pill fits the 1024 px card (~703 px). A wider
+   table scrolls in the card, as the positions table does. */
 .candidates-table .candidate-name-cell {
   min-width: 11rem;
 }
@@ -640,8 +643,20 @@ button:hover {
 }
 
 @media (min-width: 768px) {
-  .candidates-table .candidate-retention-cell .retention-ended {
+  .candidates-table .candidate-retention-cell {
     white-space: normal;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  .candidates-table th:not(:first-child),
+  .candidates-table td:not(:first-child) {
+    padding-left: var(--space-3);
+  }
+
+  .candidates-table th:not(:last-child),
+  .candidates-table td:not(:last-child) {
+    padding-right: var(--space-3);
   }
 }
 

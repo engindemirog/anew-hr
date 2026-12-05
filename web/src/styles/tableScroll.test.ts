@@ -87,6 +87,7 @@ const sharedBy = (a: string, b: string) =>
 
 describe('Candidates list as the positions table card (spec 0010, VERIFY round 1, M-1)', () => {
   const candidatesPage = readFileSync(join(import.meta.dirname, '..', 'pages', 'CandidatesPage.tsx'), 'utf8');
+  const candidatesBadges = readFileSync(join(import.meta.dirname, '..', 'pages', 'candidateBadges.tsx'), 'utf8');
 
   it('renders its table inside the shared card and sideways-scrolling region', () => {
     expect(candidatesPage).toContain('<div className="card table-card">');
@@ -127,7 +128,12 @@ describe('Candidates list as the positions table card (spec 0010, VERIFY round 1
     expect(candidatesPage).not.toMatch(/<td className="[^"]*candidate-retention-cell/);
   });
 
-  it('lets "Retention period ended" wrap between its words only where the sidebar is shown, so the 1024 px card holds the five columns', () => {
-    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.candidates-table \.candidate-retention-cell \.retention-ended \{\s*white-space: normal;/);
+  it('never wraps "Retention period ended" inside its pill; from 768 px the pill moves whole under the date, so the 1024 px card holds the five columns (spec 0010, VERIFY round 2, Info-1)', () => {
+    // The pill keeps its shape everywhere: no rule lets the retention pill wrap, and in the cell it is nowrap.
+    expect(rules.filter((r) => r.selectors.some((s) => s.includes('.retention-ended'))).map((r) => r.declarations).join('\n')).not.toMatch(/white-space:\s*normal/);
+    expect(rule('.role-badge,\n.status-badge')).toMatch(/white-space:\s*nowrap/);
+    expect(candidatesBadges).toContain('<span className="status-badge retention-ended">');
+    // From 768 px the cell's flex line may wrap, so the pill goes whole onto a second line under the date.
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.candidates-table \.candidate-retention-cell \{\s*white-space: normal;/);
   });
 });
