@@ -39,7 +39,7 @@ public sealed class PositionApplicationsEndpointTests(PostgresFixture postgres) 
         ApiResult answer = await candidates.PositionApplicationsAsync(await install.TokenAsync(email), position);
 
         answer.Status.ShouldBe(HttpStatusCode.OK, answer.Body);
-        // System.Text.Json escapes '+' and non-ASCII ("+90", "Ömer"), so the raw body alone proves nothing for
+        // System.Text.Json escapes '+' and non-ASCII ("\u002B90", "\u00D6mer"), so the raw body alone proves nothing for
         // such text: every property name and string value is decoded and searched, the phone also as its digits only.
         string[] texts = [.. DecodedStrings(answer.Json)];
         foreach ((string name, string mail, string phone) in People)
