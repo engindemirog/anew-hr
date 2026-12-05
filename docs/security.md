@@ -163,7 +163,8 @@
 
       Then `ConnectionStrings:AnewHrMigrations` is the new `anewhr_owner` login (not the superuser's)
       and `ConnectionStrings:AnewHr` the `anewhr_app` login; run migrate-only (or start the product).
-      Extension objects (`deptype = 'e'`) stay with the extension.
+      Extension objects (`deptype = 'e'`) stay with the extension. On a re-run keep the password you
+      stored the first time: the role already exists, so the newly exported `OWNER_PASSWORD` is not applied.
 
     An old login that is **not** the bootstrap superuser (a login created for the product, superuser
     or not) simply stays the owner identity; to move ownership to a dedicated login anyway,
