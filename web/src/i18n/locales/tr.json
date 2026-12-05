@@ -434,7 +434,7 @@
   },
   "criteria": {
     "heading": "Kriterler",
-    "counts": "{{total}} · {{required}} zorunlu, {{preferred}} tercih edilen",
+    "counts": "{{total}} · {{required}} olmazsa olmaz, {{preferred}} olsa iyi olur",
     "add": "Kriter ekle",
     "emptyTitle": "Henüz kriter yok",
     "emptyBody": "Kriter, adayın getirmesi gereken ya da getirebileceği bir şeydir; nasıl doğrulanacağını söyleyen bir notla birlikte yazılır. Her biri eşleşme matrisinde bir satır olur.",
@@ -460,8 +460,8 @@
     "reload": "Yeniden yükle"
   },
   "criterionType": {
-    "Required": "Zorunlu",
-    "Preferred": "Tercih edilen"
+    "Required": "Olmazsa olmaz",
+    "Preferred": "Olsa iyi olur"
   },
   "criterionDialog": {
     "addTitle": "Kriter ekle",
@@ -478,7 +478,7 @@
     "textTooLong": "Bu çok uzun: en fazla 200 karakter.",
     "textSingleLine": "Kriteri tek satırda tutun.",
     "duplicate": "Bu pozisyonda bu kriter zaten var.",
-    "typeInvalid": "Zorunlu ya da Tercih edilen seçin.",
+    "typeInvalid": "“Olmazsa olmaz” ya da “Olsa iyi olur” seçin.",
     "noteRequired": "Bu kriterin nasıl doğrulanacağını yazın.",
     "noteTooLong": "Bu çok uzun: en fazla 500 karakter.",
     "invalid": "Bu değer geçerli değil.",

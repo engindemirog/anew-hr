@@ -43,9 +43,9 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
   it('lists the criteria in order below the posting text, each with its type badge and note, and the counts in the heading', async () => {
     const { container } = show(sena);
 
-    const region = await cardNamed('Criteria · 3 · 2 required, 1 preferred');
+    const region = await cardNamed('Criteria · 3 · 2 must-⁠have, 1 nice-⁠to-⁠have');
     expect(texts()).toEqual(['5+ years of backend experience', 'Microservice architecture', 'English B2+']);
-    expect(rows().map((row) => row.querySelector('.criterion-type-badge')?.textContent)).toEqual(['Required', 'Required', 'Preferred']);
+    expect(rows().map((row) => row.querySelector('.criterion-type-badge')?.textContent)).toEqual(['Must-have', 'Must-have', 'Nice-to-have']);
     expect(rows().map((row) => row.querySelector('.criterion-note')?.textContent)).toEqual(['CV, experience section', 'Project description #2', 'Reference call']);
     // Below the posting text, inside the same page.
     const posting = screen.getByRole('region', { name: 'Posting text' });
@@ -322,9 +322,9 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
     await cardNamed(/^Criteria/);
     await i18n.changeLanguage('tr');
 
-    const region = await cardNamed('Kriterler · 3 · 2 zorunlu, 1 tercih edilen');
+    const region = await cardNamed('Kriterler · 3 · 2 olmazsa olmaz, 1 olsa iyi olur');
     expect(within(region).getByRole('button', { name: 'Kriter ekle' })).toBeInTheDocument();
-    expect(rows().map((row) => row.querySelector('.criterion-type-badge')?.textContent)).toEqual(['Zorunlu', 'Zorunlu', 'Tercih edilen']);
+    expect(rows().map((row) => row.querySelector('.criterion-type-badge')?.textContent)).toEqual(['Olmazsa olmaz', 'Olmazsa olmaz', 'Olsa iyi olur']);
     // Each label names the criterion in the accusative (VERIFY round 1, Info-5).
     expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” kriterini yukarı taşı' })).toBeInTheDocument();
     expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” kriterini aşağı taşı' })).toBeInTheDocument();
