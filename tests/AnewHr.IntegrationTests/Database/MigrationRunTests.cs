@@ -131,6 +131,31 @@ public sealed class MigrationRunTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
+    public async Task AC6_after_startup_migration_no_owner_session_stays_open()
+    {
+        // The owner identity's connection is closed with the migration run, not left idle in the serving
+        // process's pool (VERIFY round 1, Info-1). Read as the administrator: no owner connection of the test's own.
+        string connectionString = postgres.NewInstallation();
+        string database = new NpgsqlConnectionStringBuilder(connectionString).Database!;
+        await using var factory = new AnewHrApiFactory(connectionString, migrate: true);
+        (await factory.CreateClient().GetAsync("/api/v1/system/status", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        string sessions = $"SELECT count(*) FROM pg_stat_activity WHERE usename = '{TestIdentities.Owner}' AND datname = '{database}'";
+        string count = "";
+        for (int attempt = 0; attempt < 50 && count != "0"; attempt++)
+        {
+            // A closed session leaves pg_stat_activity a moment after its client hangs up.
+            count = (await TestIdentities.ReadAsync(postgres.AdminConnectionString, sessions)).Single();
+            if (count != "0")
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
+            }
+        }
+
+        count.ShouldBe("0", "an owner session is still open on the installation's database after start");
+    }
+
+    [Fact]
     public async Task AC6_without_an_owner_connection_nothing_is_migrated()
     {
         string connectionString = postgres.NewInstallation();

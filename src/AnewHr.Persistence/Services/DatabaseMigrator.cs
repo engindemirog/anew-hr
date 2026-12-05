@@ -66,6 +66,9 @@ public static partial class DatabaseMigrator
 
     private static async Task MigrateAndGrantAsync(IConfiguration configuration, string ownerConnectionString, CancellationToken cancellationToken)
     {
+        // Unpooled: every owner connection closes with the run, so none idles in the serving process (VERIFY round 1, Info-1).
+        ownerConnectionString = new NpgsqlConnectionStringBuilder(ownerConnectionString) { Pooling = false }.ConnectionString;
+
         // Resolved first: a misnamed application identity fails before anything changes.
         string appRole = DatabaseRights.ResolveAppRole(configuration, new NpgsqlConnectionStringBuilder(ownerConnectionString).Username);
 
