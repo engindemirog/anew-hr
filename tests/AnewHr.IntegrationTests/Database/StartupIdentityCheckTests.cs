@@ -40,18 +40,21 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
         return (TestIdentities.As(installation, role, password), role, password);
     }
 
-    private static DatabaseIdentityException Refused(AnewHrApiFactory factory)
+    /// <summary>
+    /// Starts the product on the given connection and returns its refusal: the host never serves, and exactly one
+    /// Critical "Refusing to start" line is logged (the program then exits with 1 — the process test below).
+    /// </summary>
+    private static async Task<string> RefusedAsync(string connectionString, string? migrationsConnectionString = null)
     {
-        Exception thrown = Should.Throw<Exception>(() => _ = factory.Services);
-        for (Exception? current = thrown; current is not null; current = current.InnerException)
-        {
-            if (current is DatabaseIdentityException refused)
-            {
-                return refused;
-            }
-        }
+        var logs = new CapturingLoggerProvider();
+        await using var factory = new AnewHrApiFactory(connectionString, logs: logs, migrationsConnectionString: migrationsConnectionString);
 
-        throw new ShouldAssertException($"The start was refused for another reason: {thrown.GetType().Name}");
+        Should.Throw<Exception>(() => factory.CreateClient(), "the refused product must not serve");
+
+        string[] refusals = [.. logs.Lines.Where(line => line.Contains("Critical: Refusing to start", StringComparison.Ordinal))];
+        refusals.Length.ShouldBe(1, string.Join(Environment.NewLine, logs.Lines));
+        logs.Lines.ShouldNotContain(line => line.Contains("Database identity check passed"));
+        return refusals[0];
     }
 
     private static void ShouldHoldNoCredential(string message, string password)
@@ -80,13 +83,11 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
     {
         string installation = await InstalledAsync();
         (string connectionString, string role, string password) = await LoginAsync(installation, attributes, setup);
-        await using var factory = new AnewHrApiFactory(connectionString);
+        string refused = await RefusedAsync(connectionString);
 
-        DatabaseIdentityException refused = Refused(factory);
-
-        refused.Message.ShouldContain($"'{role}'");
-        refused.Message.ShouldContain($"({cause})");
-        ShouldHoldNoCredential(refused.Message, password);
+        refused.ShouldContain($"'{role}'");
+        refused.ShouldContain($"({cause})");
+        ShouldHoldNoCredential(refused, password);
     }
 
     [Fact]
@@ -94,13 +95,11 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
     {
         string installation = await InstalledAsync();
         (string connectionString, _, string password) = await LoginAsync(installation, setup: "GRANT TRUNCATE ON audit_rationales TO {role}");
-        await using var factory = new AnewHrApiFactory(connectionString);
+        string refused = await RefusedAsync(connectionString);
 
-        DatabaseIdentityException refused = Refused(factory);
-
-        refused.Message.ShouldContain(DatabaseIdentityCheck.AppendOnlyWritable);
-        refused.Message.ShouldContain(DatabaseIdentityCheck.StructuralRights);
-        ShouldHoldNoCredential(refused.Message, password);
+        refused.ShouldContain(DatabaseIdentityCheck.AppendOnlyWritable);
+        refused.ShouldContain(DatabaseIdentityCheck.StructuralRights);
+        ShouldHoldNoCredential(refused, password);
     }
 
     [Fact]
@@ -108,12 +107,10 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
     {
         string installation = await InstalledAsync();
         (string connectionString, _, string password) = await LoginAsync(installation, "SUPERUSER");
-        await using var factory = new AnewHrApiFactory(connectionString);
+        string refused = await RefusedAsync(connectionString);
 
-        DatabaseIdentityException refused = Refused(factory);
-
-        refused.Message.ShouldContain(DatabaseIdentityCheck.Superuser);
-        ShouldHoldNoCredential(refused.Message, password);
+        refused.ShouldContain(DatabaseIdentityCheck.Superuser);
+        ShouldHoldNoCredential(refused, password);
     }
 
     [Fact]
@@ -121,12 +118,10 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
     {
         string installation = await InstalledAsync();
         (string connectionString, _, string password) = await LoginAsync(installation, setup: "CREATE TABLE {role}_t (id int); ALTER TABLE {role}_t OWNER TO {role}");
-        await using var factory = new AnewHrApiFactory(connectionString);
+        string refused = await RefusedAsync(connectionString);
 
-        DatabaseIdentityException refused = Refused(factory);
-
-        refused.Message.ShouldContain(DatabaseIdentityCheck.OwnsObjects);
-        ShouldHoldNoCredential(refused.Message, password);
+        refused.ShouldContain(DatabaseIdentityCheck.OwnsObjects);
+        ShouldHoldNoCredential(refused, password);
     }
 
     [Fact]
@@ -135,26 +130,22 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
         // The misconfiguration B-35 is about: one connection string for both, the owner's.
         string installation = await InstalledAsync();
         string owner = TestIdentities.OwnerOf(installation);
-        await using var factory = new AnewHrApiFactory(owner, migrationsConnectionString: owner);
+        string refused = await RefusedAsync(owner, migrationsConnectionString: owner);
 
-        DatabaseIdentityException refused = Refused(factory);
-
-        refused.Message.ShouldContain($"'{TestIdentities.Owner}'");
-        refused.Message.ShouldContain(DatabaseIdentityCheck.IsMigrationIdentity);
-        refused.Message.ShouldContain(DatabaseIdentityCheck.OwnsObjects);
-        ShouldHoldNoCredential(refused.Message, TestIdentities.OwnerPassword);
+        refused.ShouldContain($"'{TestIdentities.Owner}'");
+        refused.ShouldContain(DatabaseIdentityCheck.IsMigrationIdentity);
+        refused.ShouldContain(DatabaseIdentityCheck.OwnsObjects);
+        ShouldHoldNoCredential(refused, TestIdentities.OwnerPassword);
     }
 
     [Fact]
     public async Task AC8_the_owner_identity_is_refused_even_without_a_migration_setting()
     {
         string installation = await InstalledAsync();
-        await using var factory = new AnewHrApiFactory(TestIdentities.OwnerOf(installation), migrationsConnectionString: "");
+        string refused = await RefusedAsync(TestIdentities.OwnerOf(installation), migrationsConnectionString: "");
 
-        DatabaseIdentityException refused = Refused(factory);
-
-        refused.Message.ShouldContain(DatabaseIdentityCheck.OwnsObjects);
-        ShouldHoldNoCredential(refused.Message, TestIdentities.OwnerPassword);
+        refused.ShouldContain(DatabaseIdentityCheck.OwnsObjects);
+        ShouldHoldNoCredential(refused, TestIdentities.OwnerPassword);
     }
 
     [Fact]
@@ -186,5 +177,35 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
         body.GetProperty("database").GetString().ShouldBe("Unreachable");
         logs.Lines.ShouldContain(line => line.Contains("Database identity check skipped: the database is unreachable"));
         logs.Lines.ShouldAllBe(line => !line.Contains(password));
+    }
+
+    [Fact]
+    public async Task AC8_a_refused_start_is_one_critical_line_and_exit_code_1()
+    {
+        // The real program, not a test host: the refusal is logged once at Critical and the process exits with 1,
+        // without an unhandled exception or a stack trace (VERIFY round 1, Info-3).
+        string installation = await InstalledAsync();
+        string owner = TestIdentities.OwnerOf(installation);
+
+        ProductProcess.Run run = await ProductProcess.RunAsync(
+            [],
+            new Dictionary<string, string>
+            {
+                ["ConnectionStrings__AnewHr"] = owner,
+                ["ConnectionStrings__AnewHrMigrations"] = "",
+                ["Database__MigrateOnStartup"] = "false",
+                ["Auth__SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)),
+                ["Auth__SecretKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+            });
+
+        run.ExitCode.ShouldBe(1, run.Output);
+        run.Output.Split("Refusing to start").Length.ShouldBe(2, run.Output);
+        run.Output.ShouldContain($"Refusing to start: the database identity '{TestIdentities.Owner}' holds more than data rights (");
+        run.Output.ShouldContain("crit:");
+        run.Output.ShouldContain(DatabaseIdentityCheck.OwnsObjects);
+        run.Output.ShouldNotContain("Unhandled exception");
+        run.Output.ShouldNotContain("   at ");
+        run.Output.ShouldNotContain("Now listening");
+        ShouldHoldNoCredential(run.Output, TestIdentities.OwnerPassword);
     }
 }

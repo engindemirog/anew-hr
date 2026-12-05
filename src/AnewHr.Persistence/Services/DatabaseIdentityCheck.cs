@@ -26,7 +26,11 @@ public static partial class DatabaseIdentityCheck
     public const string AppendOnlyWritable = "append-only-writable";
     public const string StructuralRights = "structural-rights";
 
-    public static async Task EnsureLeastPrivilegeAsync(
+    /// <summary>
+    /// True when the product may serve (its identity checked, or the check skipped as described above); false when
+    /// the start is refused, which is logged once at Critical with the role and the causes (VERIFY round 1, Info-3).
+    /// </summary>
+    public static async Task<bool> EnsureLeastPrivilegeAsync(
         IConfiguration configuration,
         ILoggerFactory loggerFactory,
         DatabaseConnectRetry retry,
@@ -44,13 +48,13 @@ public static partial class DatabaseIdentityCheck
         catch (ArgumentException exception)
         {
             LogCannotConnect(logger, DatabaseMigrator.Describe(exception));
-            return;
+            return true;
         }
 
         NpgsqlConnection? connection = await OpenAsync(application, retry, logger, cancellationToken);
         if (connection is null)
         {
-            return;
+            return true;
         }
 
         await using (connection)
@@ -58,12 +62,12 @@ public static partial class DatabaseIdentityCheck
             (string role, string[] causes) = await ReadCausesAsync(connection, ownerRole, cancellationToken);
             if (causes.Length > 0)
             {
-                throw new DatabaseIdentityException(
-                    $"Refusing to start: the database identity '{role}' holds more than data rights ({string.Join(", ", causes)}). " +
-                    $"Connect ConnectionStrings:{PersistenceServiceRegistration.ConnectionStringName} as the application identity (docs/security.md, Database identities).");
+                LogRefused(logger, role, string.Join(", ", causes), PersistenceServiceRegistration.ConnectionStringName);
+                return false;
             }
 
             LogChecked(logger, role);
+            return true;
         }
     }
 
@@ -196,4 +200,9 @@ public static partial class DatabaseIdentityCheck
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Database identity check passed: '{Role}' holds data rights only")]
     private static partial void LogChecked(ILogger logger, string role);
+
+    [LoggerMessage(
+        Level = LogLevel.Critical,
+        Message = "Refusing to start: the database identity '{Role}' holds more than data rights ({Causes}). Connect ConnectionStrings:{Setting} as the application identity (docs/security.md, Database identities)")]
+    private static partial void LogRefused(ILogger logger, string role, string causes, string setting);
 }

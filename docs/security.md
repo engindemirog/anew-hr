@@ -38,7 +38,8 @@
   - **Fail closed.** At start the product checks its own identity and **refuses to start** when it is
     a superuser, may create roles or databases, belongs to a role, owns an object, may create in a
     schema, is the migration identity, may change, remove or empty an append-only table, or holds
-    `TRUNCATE`/`REFERENCES`/`TRIGGER` on a table. The message names the role and the causes
+    `TRUNCATE`/`REFERENCES`/`TRIGGER` on a table. It logs one Critical line, "Refusing to start: …", and
+    exits with code 1 without serving. The line names the role and the causes
     (`superuser`, `create-role-or-database`, `member-of-role`, `owns-objects`, `can-create-in-schema`,
     `is-migration-identity`, `append-only-writable`, `structural-rights`), never a credential. A
     database that is not ready yet (starting up, too many connections, connection refused or timed

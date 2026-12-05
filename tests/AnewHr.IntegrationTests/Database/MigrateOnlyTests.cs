@@ -1,9 +1,8 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using AnewHr.IntegrationTests.Support;
 using Shouldly;
+using static AnewHr.IntegrationTests.Support.ProductProcess;
 
 namespace AnewHr.IntegrationTests.Database;
 
@@ -16,62 +15,16 @@ namespace AnewHr.IntegrationTests.Database;
 [Trait("Category", "Integration")]
 public sealed class MigrateOnlyTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
-
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed record Run(int ExitCode, string Output, int Port);
-
-    private static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
-    }
-
-    private static async Task<Run> MigrateOnlyAsync(string application, string owner)
-    {
-        int port = FreePort();
-        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet")
-        {
-            WorkingDirectory = AppContext.BaseDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "AnewHr.WebAPI.dll"));
-        start.ArgumentList.Add("migrate");
-        start.Environment["DOTNET_ENVIRONMENT"] = "Production";
-        start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-        start.Environment["ASPNETCORE_URLS"] = $"http://127.0.0.1:{port}";
-        start.Environment["ConnectionStrings__AnewHr"] = application;
-        start.Environment["ConnectionStrings__AnewHrMigrations"] = owner;
-
-        using Process process = Process.Start(start)!;
-        var output = new StringBuilder();
-        process.OutputDataReceived += (_, e) => { lock (output) { output.AppendLine(e.Data); } };
-        process.ErrorDataReceived += (_, e) => { lock (output) { output.AppendLine(e.Data); } };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        try
-        {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-            limit.CancelAfter(Limit);
-            await process.WaitForExitAsync(limit.Token);
-            process.WaitForExit(); // drains the redirected output
-            lock (output)
+    private static Task<Run> MigrateOnlyAsync(string application, string owner) =>
+        RunAsync(
+            ["migrate"],
+            new Dictionary<string, string>
             {
-                return new Run(process.ExitCode, output.ToString(), port);
-            }
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-        }
-    }
+                ["ConnectionStrings__AnewHr"] = application,
+                ["ConnectionStrings__AnewHrMigrations"] = owner,
+            });
 
     private static void ShouldHoldNoCredential(string output, params string[] passwords)
     {
