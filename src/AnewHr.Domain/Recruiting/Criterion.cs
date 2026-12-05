@@ -18,10 +18,11 @@ public sealed class Criterion : ITenantOwned
         Text = VerifiabilityNote = string.Empty;
     }
 
-    internal Criterion(Guid id, Guid tenantId, Guid positionId, string text, CriterionType type, string verifiabilityNote, int sortOrder, DateTimeOffset now)
+    internal Criterion(Guid id, Guid tenantId, Guid positionId, string text, CriterionType type, string verifiabilityNote, int sortOrder, DateTimeOffset now, Guid? suggestionId = null)
         : this()
     {
         Id = id;
+        SuggestionId = suggestionId;
         TenantId = tenantId;
         PositionId = positionId;
         SortOrder = sortOrder;
@@ -47,6 +48,14 @@ public sealed class Criterion : ITenantOwned
     public int SortOrder { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>
+    /// The engine suggestion this criterion was accepted from (spec 0014); none when HR wrote it. It stays when the
+    /// criterion is edited later (an ordinary criteria change), so reports can join the two (BR-10).
+    /// </summary>
+    public Guid? SuggestionId { get; private set; }
+
+    public bool FromSuggestion => SuggestionId is not null;
 
     /// <summary>When the criterion was removed; none while it is on the list.</summary>
     public DateTimeOffset? RemovedAt { get; private set; }

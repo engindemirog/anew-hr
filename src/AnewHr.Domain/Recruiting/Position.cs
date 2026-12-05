@@ -97,6 +97,16 @@ public sealed class Position : ITenantOwned
 
     public bool CanReopen => Status == PositionStatus.Closed;
 
+    /// <summary>
+    /// Why criteria cannot be suggested for this position now, or none (spec 0014, Requirement 1): only a draft, with a
+    /// posting text that is not blank, and fewer than <see cref="MaxCriteria"/> criteria (at 30 nothing could be accepted).
+    /// </summary>
+    public SuggestionRefusal? SuggestionRefusal =>
+        Status != PositionStatus.Draft ? Recruiting.SuggestionRefusal.NotDraft
+        : !HasPostingText ? Recruiting.SuggestionRefusal.PostingEmpty
+        : Criteria.Count >= MaxCriteria ? Recruiting.SuggestionRefusal.Limit
+        : null;
+
     public void Edit(string title, string unit, Guid? hiringManagerUserId, string postingText)
     {
         if (!CanEdit)
@@ -153,8 +163,11 @@ public sealed class Position : ITenantOwned
     /// <summary>The criterion on this position's list, or none: a removed one, or one of another position (spec 0009, AC-3, AC-7).</summary>
     public Criterion? FindCriterion(Guid criterionId) => _criteria.Find(c => c.Id == criterionId && !c.IsRemoved);
 
-    /// <summary>A new criterion goes last (spec 0009, Requirement 1); at most <see cref="MaxCriteria"/>, no text twice.</summary>
-    public CriterionChange AddCriterion(Guid id, string text, CriterionType type, string verifiabilityNote, DateTimeOffset now)
+    /// <summary>
+    /// A new criterion goes last (spec 0009, Requirement 1); at most <see cref="MaxCriteria"/>, no text twice. One accepted
+    /// from an engine suggestion names it (spec 0014) and passes the very same rules.
+    /// </summary>
+    public CriterionChange AddCriterion(Guid id, string text, CriterionType type, string verifiabilityNote, DateTimeOffset now, Guid? suggestionId = null)
     {
         RequireDraft();
         IReadOnlyList<Criterion> criteria = Criteria;
@@ -164,7 +177,7 @@ public sealed class Position : ITenantOwned
         }
 
         RequireUniqueText(text, except: null);
-        var criterion = new Criterion(id, TenantId, Id, text, type, verifiabilityNote, criteria.Count + 1, now);
+        var criterion = new Criterion(id, TenantId, Id, text, type, verifiabilityNote, criteria.Count + 1, now, suggestionId);
         _criteria.Add(criterion);
         CriteriaRevision++;
         return new CriterionChange(id, CriterionChangeKind.Added, null, type, null, criterion.SortOrder);
