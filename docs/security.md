@@ -196,18 +196,36 @@
 - Validation at the boundary: every command/query that carries input has a FluentValidation validator (nArchitecture
   validation behavior). The current `TenantId` comes from the authenticated token, never from the
   request body.
-- **File uploads (CVs, spec 0015):** HR Specialists and HR Managers only, decided before any lookup.
-  At most 5 MB (the request body is capped just above, so a larger one is never read whole); PDF or
-  DOCX recognized by content (magic bytes), never by name or declared type; the uploaded file name is
-  never read, stored or logged (it often holds the person's name). Parsing is behind
-  `ICvTextExtractor` (`Infrastructure/Documents`): a PDF with PdfPig (no script, no font fetch,
-  password-protected refused, at most 20 pages); a DOCX with the BCL only — the archive is checked
-  before any part is read (at most 1,000 entries, 25 MB declared and really unpacked, each entry at
-  most 100 times its compressed size), macros refused, a DTD refused (no entity is ever resolved),
-  only `word/document.xml` read; at most 100,000 code points of text; a 10 s reading deadline. Every
-  refusal has its own reason and stores nothing; these refusals are the CV commands' validation (they
-  have no FluentValidation validator: the ids are route GUIDs, the file is checked here, on the path a
-  later import takes too). The original and the masked evidence text are stored
+- **File uploads (CVs, spec 0015):** HR Specialists and HR Managers only, decided before any lookup —
+  and before the body is read: the secured pipeline's own check runs first (same session checks and
+  codes; the upload and replace commands are still checked themselves), and MVC's form binding is off
+  for the upload actions, so nobody else makes the server read a form. At most 5 MB: the request is
+  capped at 5 MB + 64 KB; a longer body — declared by its length or streamed in chunks — is read to its
+  end and discarded up to 64 MB (never kept) and answers 400 `cvs.too-large`, so the client receives the
+  answer instead of a connection reset; past 64 MB the server stops reading and closes the connection
+  (the web app never sends a file over 5 MB: it refuses it before sending). A malformed multipart body is
+  `cvs.damaged`. PDF or DOCX recognized by content (magic bytes), never by name or declared type; the
+  uploaded file name is never read, stored or logged (it often holds the person's name). Parsing is
+  behind `ICvTextExtractor` (`Infrastructure/Documents`): a PDF with PdfPig (no script, no font fetch,
+  password-protected refused, at most 20 pages) after a pre-scan, since PdfPig has no decompression or
+  depth limit (fix round 1, review M-1: a 1 MB file of compressed spaces inflated to 1 GB, 2.5 GB peak
+  memory, 5.4 s): every `FlateDecode` stream (chains and images included, the zlib header skipped as
+  PdfPig does) is inflated into nothing and counted against 50 MB for the whole file (`cvs.archive-limits`
+  past it), a stream whose expansion cannot be measured (indirect, LZW or run-length filter, Flate after
+  another filter) is `cvs.damaged`, and dictionaries and arrays nested deeper than 100 outside streams
+  are `cvs.damaged`. A DOCX with the BCL only — the archive is checked before any part is read (at most
+  1,000 entries, 25 MB declared and really unpacked, each entry at most 100 times its compressed size;
+  .NET's reader also stops an entry at its declared size, the product's own count does not rely on it),
+  macros, ActiveX parts and external attached-template, OLE-object, sub-document, frame and chunk
+  relationships refused as `cvs.macros`, a Word template is not a DOCX, a DTD refused (no entity is
+  ever resolved), only `word/document.xml` read; at most 100,000 code points of text; a 10 s reading
+  deadline. Every refusal has its own reason and stores nothing; these refusals are the CV commands'
+  validation (they have no FluentValidation validator: the ids are route GUIDs, the file is checked here,
+  on the path a later import takes too). **Residual (extraction):** the streams of an encrypted PDF that
+  opens with the empty password do not inflate before decryption, so the pre-scan cannot count them, and
+  objects inside compressed object streams are not walked for nesting (nesting up to 2,000,000 levels was
+  measured harmless: refused or read in < 250 ms, < 100 MB); one pathological page can run past the
+  deadline; extraction runs in the serving process (B-92, B-135). The original and the masked evidence text are stored
   **encrypted** in the database (AES-256-GCM, a subkey of `Auth:SecretKey`, bound to organization,
   candidate, CV and part, so a sealed value moved to another row does not open and is answered as an
   error, never as another person's file); no unmasked text is stored. Downloads go as an attachment
@@ -215,10 +233,33 @@
   and remove delete the stored file and text; after the retention end only removal is possible.
   Every upload, replace and remove appends one CV record (no file, name or text); logs name the
   candidate by business id only and no CV carrier prints its content (`ToString` overrides,
-  `CandidateCvRulesTests`). The masked evidence text replaces the recorded name in any case or
-  diacritic form, e-mails, phones, links, `@handles`, address lines and personal-detail lines
-  (date of birth, age, gender, marital status, nationality, military service, photo); other identifying
-  details may remain, and the screen says so.
+  `CandidateCvRulesTests`).
+  - **Masked evidence text (rules, `EvidenceRedactor`).** Replaced: the recorded name in any case,
+    diacritic or compatibility form (NFKD: ligatures, full-width letters), its parts written together
+    (`AYŞENUR`), letter-spaced (`A Y Ş E`), a middle initial between its parts, and a maiden name after
+    `née` / `kızlık soyadı` / `maiden name`; e-mails; phones (Turkish, international and United Kingdom
+    forms, the recorded phone in any spelling, a number split across a line break); links with and
+    without a scheme, `@handles`, a handle after a platform's name (`Instagram: x`, `Skype: live:x`),
+    lower-case domains also under two-part endings (`.co.uk`, `.com.tr`) and any domain holding a part
+    of the recorded name; Turkish national ids (11 digits, checksum) and UK National Insurance numbers
+    anywhere; address lines; and whole lines holding a personal detail — date or place of birth, age,
+    gender, pronouns, marital status, nationality, visa or work permit, military service, driving
+    licence, religion, health, disability, blood type, smoking, parents' names, national id, photo —
+    labelled with a separator, without one on a line or table cell of at most four words, as a label
+    alone on its line (its value is the next line), or in a table row (a DOCX row is one line, cells
+    joined by a tab); plain statements of family status (`doğumluyum`, `evliyim`, `annesiyim`,
+    `mother of`, `parental leave`); every line under a personal-details, contact or references heading
+    (at most 12 lines); a full date standing alone in the CV header (before the first section heading,
+    at most 15 lines — employment dates are ranges or month and year and come later, so they stay).
+    **Accepted over-masking:** a company or other word that is also a recorded name part (an employer
+    named like the surname becomes `[name] Otomotiv`), a short heading that is also a label (`Health
+    Informatics`), a lower-case domain-like skill. **Residual risk (not caught by rules; the screen says
+    so):** identity and protected characteristics in free prose beyond the listed statements (`bir çocuk
+    sahibiyim`, `I moved here with my wife`, health or religion told in a sentence), nicknames, referees'
+    names in prose or in a table without a references or personal-details heading, an unlabelled
+    city, and a birth date outside the header. Spec 0016's engine instructions must forbid using
+    protected characteristics; model-assisted redaction stays backlog B-3 and HR's manual marks B-97.
+    `RedactionVersion` stays 1: nothing has shipped, so no stored masked text was made by the earlier rules.
 - **Prompt injection:** CV text enters the prompt as delimited *data*, separated from
   instructions. Engine output is read only through its schema (BR-05), and no engine output
   triggers an action (BR-01) — an injection can at most distort a label, whose evidence a human sees.
