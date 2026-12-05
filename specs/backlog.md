@@ -107,3 +107,24 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: decide once for every module whether the no-permission state shows a neutral top bar title; if so, the title comes from the same permission check the page uses, with one web test per module — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, specs 0005, 0006 and 0008 behave alike; a change for positions alone would make them differ
 - **B-55** — After a criterion dialog's Reload shows that the row of the button that opened it was removed meanwhile, focus drops to `<body>` — Source: spec 0009, review round 3 (Info-2) — Severity: Info
   — Recommendation: when the opener is gone after the reload, send focus to the Criteria card heading (`tabIndex={-1}`), as the card's own Reload does (0009 review round 2, Low-A), with a test under `refuseFocusInsideInert` — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
+
+- **B-56** — The same person recorded twice gets two candidate ids; there is no duplicate check — Source: spec 0010, ANALYZE (Clarify, Duplicates) — Severity: open decision
+  — Recommendation: the talent pool's duplicate detection suggests likely twins (e-mail, phone, then semantic) to HR, who merges or keeps them apart; never an automatic merge — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, duplicate detection belongs to the talent pool; refusing a known e-mail at intake gives false comfort
+
+- **B-57** — No anonymization at the retention end, no deletion request, no change of the retention end, and consent withdrawal changes nothing else — Source: spec 0010, ANALYZE (Clarify, Consent and Retention end) — Severity: open decision (S3)
+  — Recommendation: one KVKK spec: a scheduled job anonymizes candidates past their retention end with no active application (overwrite name and contact data, keep `A-NNNN`, applications and records); HR extends or shortens the retention end with a record; a withdrawal ends pool membership and, with no active application, brings the retention end forward; a deletion request is answered by anonymization — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, spec 0010 keeps personal data in the candidate's own fields only, so this needs no change to append-only records
+
+- **B-58** — The retention end is picked per candidate by HR; the organization has no retention policy — Source: spec 0010, ANALYZE (Clarify, Retention end) — Severity: open decision
+  — Recommendation: an Administrator setting (Tenancy) for the default retention period and its maximum, used by the intake form and the server's bounds instead of the fixed one and two years — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, no tenant settings screen exists yet
+
+- **B-59** — Unmasking, and separating intake staff from screening staff: HR can match a masked id to a name on the Candidates screen — Source: spec 0010, ANALYZE (Clarify, Masking) — Severity: open decision (S2)
+  — Recommendation: decide with stage changes: unmask only after a human-approved move to Interview, by a permission held per role, audited (BR-04, BR-08); optionally an organization setting that hides the Candidates screen's names from HR users who screen — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, unmasking needs the interview decision, which needs stage changes
+
+- **B-60** — A candidate's name, contact data, source and retention end cannot be corrected after intake (KVKK right to rectification) — Source: spec 0010, ANALYZE (Clarify, Correcting a candidate's data) — Severity: open decision (S3)
+  — Recommendation: an HR edit with the candidate's version and a change record that names the changed fields, never their values — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, kept out to hold 0010 to intake
+
+- **B-61** — Stage changes, archiving with a reason, the pipeline board (brief Screen 2) and the general audit log are not built; 0010's application records are their own append-only table — Source: spec 0010, ANALYZE (Constraints) — Severity: open decision (S1, S6)
+  — Recommendation: the stage spec introduces `IAuditLog` (A6) for stage changes, unmasks and engine calls, and decides whether 0010's and 0008's change records move into it or stay as module records — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, BR-01 stage changes are the next slice
+
+- **B-62** — The candidates list has no search, filters or paging; 500 are shown at most — Source: spec 0010, ANALYZE (Limits) — Severity: Info
+  — Recommendation: server-side paging with a search by business id or name, when an organization nears 500 candidates — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, as Positions and Users in v1

@@ -41,6 +41,16 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     public DbSet<CriterionChangeRecord> CriterionChangeRecords => Set<CriterionChangeRecord>();
 
+    public DbSet<Candidate> Candidates => Set<Candidate>();
+
+    public DbSet<CandidateChangeRecord> CandidateChangeRecords => Set<CandidateChangeRecord>();
+
+    public DbSet<JobApplication> Applications => Set<JobApplication>();
+
+    public DbSet<ApplicationChangeRecord> ApplicationChangeRecords => Set<ApplicationChangeRecord>();
+
+    internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
+
     internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();
 
     internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();

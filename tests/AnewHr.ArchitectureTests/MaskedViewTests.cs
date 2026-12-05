@@ -1,0 +1,73 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using AnewHr.Application.Common.Persistence;
+using AnewHr.Application.Features.Applications;
+using AnewHr.Application.Features.Applications.Queries.ListPositionApplications;
+using AnewHr.ArchitectureTests.Planted.MaskedViews;
+using Shouldly;
+
+namespace AnewHr.ArchitectureTests;
+
+/// <summary>
+/// Spec 0010, AC-7 (S2, BR-04): the masked application view, and every type it holds, has no member named
+/// like a name, e-mail, phone or other contact data, so no screening answer can carry one. A planted view
+/// proves the check fails when one is added.
+/// </summary>
+public sealed partial class MaskedViewTests
+{
+    [GeneratedRegex("name|mail|phone|contact|address|birth|gender|photo|^age$", RegexOptions.IgnoreCase)]
+    private static partial Regex PersonalDataMember();
+
+    /// <summary>Every public member of the type and of the types it holds, by path, that is named like personal data.</summary>
+    internal static IReadOnlyList<string> PersonalDataMembers(Type type) => Walk(type, type.Name, []).ToList();
+
+    private static IEnumerable<string> Walk(Type type, string path, HashSet<Type> seen)
+    {
+        if (!seen.Add(type) || type.IsPrimitive || type == typeof(string) || type == typeof(Guid) || type == typeof(DateTimeOffset))
+        {
+            yield break;
+        }
+
+        IEnumerable<(string Name, Type? Type)> members = type.IsEnum
+            ? Enum.GetNames(type).Select(n => (n, (Type?)null))
+            : type.GetProperties(BindingFlags.Instance | BindingFlags.Public).Select(p => (p.Name, (Type?)p.PropertyType));
+        foreach ((string name, Type? memberType) in members)
+        {
+            if (PersonalDataMember().IsMatch(name))
+            {
+                yield return $"{path}.{name}";
+            }
+
+            if (memberType is not null)
+            {
+                foreach (string found in Walk(Nullable.GetUnderlyingType(memberType) ?? memberType, $"{path}.{name}", seen))
+                {
+                    yield return found;
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void The_masked_view_holds_exactly_the_id_the_business_id_the_stage_the_masked_flag_and_the_applied_time()
+    {
+        typeof(MaskedApplicationView).GetProperties().Select(p => p.Name)
+            .ShouldBe(["Id", "CandidateBusinessId", "Stage", "Masked", "AppliedAt"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Neither_the_masked_view_nor_the_answer_holding_it_has_a_member_named_like_personal_data()
+    {
+        PersonalDataMembers(typeof(MaskedApplicationView)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(PositionApplicationsResponse)).ShouldBeEmpty();
+        typeof(PositionApplicationsResponse).GetProperties().Select(p => p.PropertyType).ShouldBe([typeof(IReadOnlyList<MaskedApplicationView>)]);
+        typeof(IApplicationRepository).GetMethod(nameof(IApplicationRepository.ListMaskedForPositionAsync))!.ReturnType
+            .ShouldBe(typeof(Task<IReadOnlyList<MaskedApplicationView>>));
+    }
+
+    [Fact]
+    public void Self_test_a_view_with_a_name_or_contact_member_is_found()
+    {
+        PersonalDataMembers(typeof(PlantedUnmaskedView)).ShouldBe(["PlantedUnmaskedView.FullName", "PlantedUnmaskedView.Contact", "PlantedUnmaskedView.Contact.Email"]);
+    }
+}

@@ -69,5 +69,23 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The first criterion does not move up, nor the last down (spec 0009, Requirement 4).</summary>
     public const string CriterionCannotMove = "criteria.cannot-move";
 
+    /// <summary>The candidate changed since it was loaded: the consent change is refused, nothing is overwritten (spec 0010, Requirement 5).</summary>
+    public const string CandidateChanged = "candidates.changed";
+
+    /// <summary>The consent change is not one of Not given → Given, Given → Withdrawn, Withdrawn → Given (spec 0010, Requirement 5).</summary>
+    public const string ConsentTransition = "candidates.consent-transition";
+
+    /// <summary>The consent date is before the date of the current consent status (spec 0010, Requirement 5).</summary>
+    public const string ConsentDateOrder = "candidates.consent-date-order";
+
+    /// <summary>Only an Open position takes applications (spec 0010, Requirement 6).</summary>
+    public const string PositionNotOpen = "applications.position-not-open";
+
+    /// <summary>The candidate already applied to this position (spec 0010, Requirement 6).</summary>
+    public const string AlreadyApplied = "applications.already-applied";
+
+    /// <summary>The candidate's retention end has passed: they are added to no position (spec 0010, Requirement 6).</summary>
+    public const string RetentionEnded = "applications.retention-ended";
+
     public string Code { get; } = code;
 }
