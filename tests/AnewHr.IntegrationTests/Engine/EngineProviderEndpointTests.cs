@@ -57,6 +57,30 @@ public sealed class EngineProviderEndpointTests(PostgresFixture postgres) : ICla
     }
 
     [Fact]
+    public async Task AC1_the_answered_change_time_is_the_time_a_read_gives_back()
+    {
+        await using EngineInstall install = await EngineInstall.CreateAsync(postgres.NewInstallation());
+        string ada = await install.TokenAsync();
+        install.Clock.Advance(TimeSpan.FromTicks(1_234_567)); // 0.1234567 s: PostgreSQL keeps 0.123456
+
+        async Task<JsonElement> ShouldMatchTheReadAsync(ApiResult answer)
+        {
+            answer.Status.ShouldBe(HttpStatusCode.OK, answer.Body);
+            JsonElement answered = answer.Json.GetProperty("setup");
+            JsonElement read = (await install.GetAsync(ada)).Json.GetProperty("setup");
+            answered.GetProperty("updatedAt").GetDateTimeOffset().ShouldBe(read.GetProperty("updatedAt").GetDateTimeOffset(), "VERIFY round 2, Info-2");
+            read.GetProperty("updatedAt").GetDateTimeOffset().ShouldBe(new DateTimeOffset(install.Clock.GetUtcNow().UtcTicks - 7, TimeSpan.Zero));
+            return read;
+        }
+
+        JsonElement saved = await ShouldMatchTheReadAsync(await install.SaveAsync(ada, EngineInstall.KeyA));
+        install.Clock.Advance(TimeSpan.FromSeconds(1));
+        JsonElement changed = await ShouldMatchTheReadAsync(await install.ChangeModelAsync(ada, "claude-sonnet-5-5", saved.GetProperty("version").GetUInt32()));
+        install.Clock.Advance(TimeSpan.FromSeconds(1));
+        await ShouldMatchTheReadAsync(await install.ReplaceKeyAsync(ada, EngineInstall.KeyB, changed.GetProperty("version").GetUInt32()));
+    }
+
+    [Fact]
     public async Task AC1_a_second_save_and_every_change_from_an_outdated_version_are_refused_and_change_nothing()
     {
         await using EngineInstall install = await EngineInstall.CreateAsync(postgres.NewInstallation());

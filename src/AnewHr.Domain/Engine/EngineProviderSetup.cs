@@ -65,7 +65,17 @@ public sealed class EngineProviderSetup : ITenantOwned
     public void RecordTest(ConnectionTestOutcome outcome, DateTimeOffset at)
     {
         LastTestOutcome = outcome;
-        LastTestedAt = at.ToUniversalTime();
+        LastTestedAt = ToStoredPrecision(at);
+    }
+
+    /// <summary>
+    /// <paramref name="at"/> in UTC, cut to microseconds, the precision PostgreSQL stores: a time kept and answered is the
+    /// value a later read gives back (spec 0013, VERIFY Info-4 and round 2 Info-2).
+    /// </summary>
+    public static DateTimeOffset ToStoredPrecision(DateTimeOffset at)
+    {
+        DateTimeOffset utc = at.ToUniversalTime();
+        return utc.AddTicks(-(utc.UtcTicks % TimeSpan.TicksPerMicrosecond));
     }
 
     /// <summary>No key material, not even its last four: this text may reach a log line (S7).</summary>
@@ -95,7 +105,7 @@ public sealed class EngineProviderSetup : ITenantOwned
 
     private void Touch(DateTimeOffset at, Guid actorUserId)
     {
-        UpdatedAt = at.ToUniversalTime();
+        UpdatedAt = ToStoredPrecision(at);
         UpdatedByUserId = actorUserId;
     }
 }

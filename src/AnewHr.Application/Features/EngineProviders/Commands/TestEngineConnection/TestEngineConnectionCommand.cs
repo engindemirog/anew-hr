@@ -63,8 +63,7 @@ public sealed class TestEngineConnectionCommandHandler(
 
         await management.RecordTestAsync(setup, OutcomeOf(outcome), attempts, management.Clock.GetElapsedTime(started), EngineVersion());
         // Cut to microseconds, the precision PostgreSQL stores: the answer is the value a later read gives back (VERIFY Info-4).
-        DateTimeOffset now = management.Clock.GetUtcNow();
-        DateTimeOffset testedAt = now.AddTicks(-(now.UtcTicks % TimeSpan.TicksPerMicrosecond));
+        DateTimeOffset testedAt = EngineProviderSetup.ToStoredPrecision(management.Clock.GetUtcNow());
         bool kept = await management.Setups.TryRecordTestAsync(management.TenantId, version, outcome, testedAt, CancellationToken.None);
         return new TestEngineConnectionResponse(outcome, testedAt, kept);
     }

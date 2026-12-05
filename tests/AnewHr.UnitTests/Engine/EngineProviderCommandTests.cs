@@ -154,6 +154,26 @@ public sealed class EngineProviderCommandTests
     }
 
     [Fact]
+    public async Task AC1_the_answered_change_time_has_the_stored_precision_of_microseconds()
+    {
+        _bed.Time.Advance(TimeSpan.FromTicks(1_234_567)); // 0.1234567 s: the 7 below a microsecond are cut
+        DateTimeOffset Microseconds() => new(_bed.Time.GetUtcNow().UtcTicks - 7, TimeSpan.Zero);
+
+        EngineProviderSetupView saved = (await SaveAsync()).Setup!;
+        saved.UpdatedAt.ShouldBe(Microseconds(), "PostgreSQL keeps microseconds: the answer is the value a read gives back (VERIFY round 2, Info-2)");
+        _bed.Store.Setups[_bed.AdminA.TenantId!.Value].UpdatedAt.ShouldBe(Microseconds(), "stored as answered");
+
+        _bed.Time.Advance(TimeSpan.FromSeconds(1));
+        EngineProviderSetupView changed = (await ChangeModelAsync(EngineModelCatalogue.ClaudeSonnet55, saved.Version)).Setup!;
+        changed.UpdatedAt.ShouldBe(Microseconds());
+
+        _bed.Time.Advance(TimeSpan.FromSeconds(1));
+        EngineProviderSetupView replaced = (await ReplaceKeyAsync(EngineTestBed.KeyB, changed.Version)).Setup!;
+        replaced.UpdatedAt.ShouldBe(Microseconds());
+        _bed.Store.Setups[_bed.AdminA.TenantId!.Value].UpdatedAt.ShouldBe(Microseconds(), "stored as answered");
+    }
+
+    [Fact]
     public async Task AC4_a_test_is_kept_with_its_time_and_appends_one_engine_call_entry()
     {
         EngineProviderView saved = await SaveAsync();
