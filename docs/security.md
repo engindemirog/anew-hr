@@ -207,23 +207,31 @@
   `cvs.damaged`. PDF or DOCX recognized by content (magic bytes), never by name or declared type; the
   uploaded file name is never read, stored or logged (it often holds the person's name). Parsing is
   behind `ICvTextExtractor` (`Infrastructure/Documents`): a PDF with PdfPig (no script, no font fetch,
-  password-protected refused, at most 20 pages) after a pre-scan, since PdfPig has no decompression or
-  depth limit (fix round 1, review M-1: a 1 MB file of compressed spaces inflated to 1 GB, 2.5 GB peak
-  memory, 5.4 s): every `FlateDecode` stream (chains and images included, the zlib header skipped as
-  PdfPig does) is inflated into nothing and counted against 50 MB for the whole file (`cvs.archive-limits`
-  past it), a stream whose expansion cannot be measured (indirect, LZW or run-length filter, Flate after
-  another filter) is `cvs.damaged`, and dictionaries and arrays nested deeper than 100 outside streams
-  are `cvs.damaged`. A DOCX with the BCL only — the archive is checked before any part is read (at most
+  at most 20 pages) after a pre-scan, since PdfPig has no decompression or depth limit (fix round 1,
+  review M-1: a 1 MB file of compressed spaces inflated to 1 GB, 2.5 GB peak memory, 5.4 s). The pre-scan
+  trusts no dictionary text (fix round 2, review M-1: a filter name inside a string, under `/DecodeParms`,
+  written with a `#xx` escape or after a lone CR hid a bomb): the data after **every** `stream` keyword
+  followed by an end of line is inflated into nothing as zlib and as raw deflate, layer after layer (at
+  most 4), and counted against 50 MB for the whole file (`cvs.pdf-limits` past it); the scan is linear
+  (at most 10,000 stream keywords, each one's input bounded) and a token pass — comments, literal and hex
+  strings, names with their escapes decoded — refuses dictionaries and arrays nested deeper than 100 as
+  `cvs.damaged`. PdfPig then decodes only through a guard (`PdfDecodeGuard`, its `FilterProvider`):
+  Flate is inflated and counted before PdfPig inflates it, every other filter's output is counted after
+  it (ASCII85 or hex around a bomb, a filter named through an indirect object), the whole reading at most
+  4 × 50 MB; LZW, run-length and filter names PdfPig does not know are `cvs.damaged`. Every encrypted
+  PDF is refused as `cvs.protected` — a user password, and an owner password with only usage
+  restrictions too (spec 0015 Revision 1: an encrypted stream cannot be measured before decryption); the
+  message tells HR to ask the candidate for an unprotected copy. A failure of the scan itself is
+  `cvs.damaged`, never an error answer. A DOCX with the BCL only — the archive is checked before any part is read (at most
   1,000 entries, 25 MB declared and really unpacked, each entry at most 100 times its compressed size;
   .NET's reader also stops an entry at its declared size, the product's own count does not rely on it),
-  macros, ActiveX parts and external attached-template, OLE-object, sub-document, frame and chunk
-  relationships refused as `cvs.macros`, a Word template is not a DOCX, a DTD refused (no entity is
+  macros, ActiveX parts (by name, by content type, or through a `/control` relationship anywhere) and
+  every external relationship but a hyperlink (fix round 2, review L-3: an external image, package or
+  font too) refused as `cvs.macros`, a Word template is not a DOCX, a DTD refused (no entity is
   ever resolved), only `word/document.xml` read; at most 100,000 code points of text; a 10 s reading
   deadline. Every refusal has its own reason and stores nothing; these refusals are the CV commands'
   validation (they have no FluentValidation validator: the ids are route GUIDs, the file is checked here,
-  on the path a later import takes too). **Residual (extraction):** the streams of an encrypted PDF that
-  opens with the empty password do not inflate before decryption, so the pre-scan cannot count them, and
-  objects inside compressed object streams are not walked for nesting (nesting up to 2,000,000 levels was
+  on the path a later import takes too). **Residual (extraction):** objects inside compressed object streams are not walked for nesting (nesting up to 2,000,000 levels was
   measured harmless: refused or read in < 250 ms, < 100 MB); one pathological page can run past the
   deadline; extraction runs in the serving process (B-92, B-135). The original and the masked evidence text are stored
   **encrypted** in the database (AES-256-GCM, a subkey of `Auth:SecretKey`, bound to organization,
@@ -251,13 +259,32 @@
     `mother of`, `parental leave`); every line under a personal-details, contact or references heading
     (at most 12 lines); a full date standing alone in the CV header (before the first section heading,
     at most 15 lines — employment dates are ranges or month and year and come later, so they stay).
-    **Accepted over-masking:** a company or other word that is also a recorded name part (an employer
-    named like the surname becomes `[name] Otomotiv`), a short heading that is also a label (`Health
-    Informatics`), a lower-case domain-like skill. **Residual risk (not caught by rules; the screen says
+    **Fix round 2 (precision; review L-1, M-2, M-3, I-3; VERIFY R2-F1…F5).** The masked text is the
+    product's evidence, so a rule masks only text shaped like a personal detail. A label that is also an
+    ordinary word (`Health`, `Sağlık`, `Visa`, `Photo`, `Age`, `Din`, `Military`, `Born`,
+    `Licence`, …) counts without a colon only before a value-shaped tail (a number or date, yes / no / none,
+    a state of service or health, a gender, a marital status, a religion, a nationality, a visa kind, a
+    blood group, a licence class, a pronoun set) or, alone on its line, before such a value or another
+    label; a personal block ends at any heading-like line (`Open-source contributions`, `GÖNÜLLÜ
+    ÇALIŞMALAR VE KATKILAR`); a family or birth statement masks its sentence only; an address needs its
+    shape (a Turkish street word, an abbreviation after a capitalized name or number, a door or flat
+    number, a house number before a street's name and street word, a postcode beside a city at the end of
+    a segment — not `road map`, `St. Andrews`, `Daire Başkanlığı` or `ISO 27001`); `née` is a whole word
+    (`need`, `Needham` stay). Also caught: labels alone in a column beside their value column, a label at
+    the bottom of a page carrying to the next page's first line, a handle after a platform's name with only
+    a space (`GitHub kedogruel`; `GitHub Actions` stays) or on the line after `Twitter:`, a letter-spaced
+    name split by a wrap, unlabelled pronoun sets (`(she/her)`, `they/them`, `(o/onu)`), and a phone
+    split by a line break inside a DOCX paragraph. Every pattern runs in linear time with a 1 s match
+    timeout (measured: 100,000 capitals took 50.9 s before, 66 ms after) and masking runs under the
+    reading's 10 s deadline; past either the file is `cvs.too-slow`.
+    **Accepted over-masking:** only a recorded name part inside an employer's or other name (an employer
+    named like the surname becomes `[name] Otomotiv`). **Residual risk (not caught by rules; the screen says
     so):** identity and protected characteristics in free prose beyond the listed statements (`bir çocuk
     sahibiyim`, `I moved here with my wife`, health or religion told in a sentence), nicknames, referees'
     names in prose or in a table without a references or personal-details heading, an unlabelled
-    city, and a birth date outside the header. Spec 0016's engine instructions must forbid using
+    city, a birth date outside the header and away from its label, an ambiguous label before a value the
+    lists do not know (`Health: fine` is caught by its colon, `Health fine` is not), and a handle after a
+    platform's name with only a space when it is capitalized or an ordinary word. Spec 0016's engine instructions must forbid using
     protected characteristics; model-assisted redaction stays backlog B-3 and HR's manual marks B-97.
     `RedactionVersion` stays 1: nothing has shipped, so no stored masked text was made by the earlier rules.
 - **Prompt injection:** CV text enters the prompt as delimited *data*, separated from

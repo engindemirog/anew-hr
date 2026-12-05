@@ -26,6 +26,7 @@ public sealed partial class CvAttachment(
     ICvSealer sealer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
+    CvLimits limits,
     ILogger<CvAttachment> logger)
 {
     private Guid ActorId => currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
@@ -118,12 +119,22 @@ public sealed partial class CvAttachment(
         }
     }
 
-    /// <summary>Reads the file and masks its text with the candidate's recorded name and contact data; the unmasked text goes no further.</summary>
+    /// <summary>
+    /// Reads the file and masks its text with the candidate's recorded name and contact data; the unmasked text goes no
+    /// further. Reading and masking share the time limit (review M-3 of round 2): past it the file is refused as too slow.
+    /// </summary>
     private Prepared Prepare(Candidate candidate, byte[] file)
     {
+        long started = clock.GetTimestamp();
         CvExtraction extraction = extractor.Extract(file);
         IReadOnlyList<CvSection>? masked = extraction.TextState == CvTextState.TextRead
-            ? EvidenceRedactor.Redact(extraction.Sections, new CvIdentity(candidate.FullName, candidate.Email, candidate.Phone))
+            ? EvidenceRedactor.Redact(extraction.Sections, new CvIdentity(candidate.FullName, candidate.Email, candidate.Phone), () =>
+            {
+                if (clock.GetElapsedTime(started) > limits.ReadTimeLimit)
+                {
+                    throw new FileRefusedException(FileRefusedException.TooSlow);
+                }
+            })
             : null;
         return new Prepared(extraction.Format, extraction.PageCount, extraction.TextState, masked);
     }

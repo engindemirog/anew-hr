@@ -182,4 +182,103 @@ public static class SyntheticLeakCvs
     public static byte[] TurkishPdf() => SyntheticPdf.Text(TurkishPdfPage, TurkishSidebarPage, TurkishSpacedRowsPage);
 
     public static byte[] EnglishPdf() => SyntheticPdf.Text(EnglishPdfPage, EnglishSpacedRows);
+
+    // ---- Round 2 (VERIFY R2-F1 … R2-F5, review I-3 and L-1) ----
+
+    /// <summary>
+    /// An English PDF, page 1: a letter-spaced name split by a wrap, unlabelled pronouns, a handle on the line after its
+    /// platform label and one after a space, a label column beside a value column, evidence that starts with label or
+    /// address words, and a birth-date label at the bottom of the page whose value opens page 2.
+    /// </summary>
+    public static readonly string[] EnglishRound2Page1 =
+    [
+        "C A L   P",
+        "R I T C H A R D",
+        "Data Engineer (they/them)",
+        "Twitter:",
+        "cal_builds",
+        "GitHub ngriff",
+        "Pronouns",
+        "Licence",
+        "he/him",
+        "Full UK, clean",
+        "EXPERIENCE",
+        "Visa Inc. — Senior Analyst (2019 – 2024)",
+        "Led the platform road map for 40 engineers",
+        "Visa settlement integration",
+        "Health checks and canaries",
+        "University of St. Andrews — BSc Computer Science, 2009 – 2013.",
+        "ISO 27001 Lead Auditor (2022) · Certified Kubernetes Administrator (2021)",
+        "Date of birth",
+    ];
+
+    /// <summary>Page 2: the birth date, a personal block, and a heading the lists do not know ending it.</summary>
+    public static readonly string[] EnglishRound2Page2 =
+    [
+        "14/03/1991",
+        "Personal details",
+        "Gender: Male",
+        "Irish",
+        "Open-source contributions",
+        "Maintainer of kube-drain-guard, a Kubernetes operator",
+        "Contributor to Northwind charts 2020 – 2023",
+    ];
+
+    /// <summary>The evidence lines of the English round-2 PDF: each stays verbatim.</summary>
+    public static readonly string[] EnglishRound2Evidence =
+    [
+        "Visa Inc. — Senior Analyst (2019 – 2024)",
+        "Led the platform road map for 40 engineers",
+        "Visa settlement integration",
+        "Health checks and canaries",
+        "University of St. Andrews — BSc Computer Science, 2009 – 2013.",
+        "ISO 27001 Lead Auditor (2022) · Certified Kubernetes Administrator (2021)",
+        "Open-source contributions",
+        "Maintainer of kube-drain-guard, a Kubernetes operator",
+        "Contributor to Northwind charts 2020 – 2023",
+    ];
+
+    public static byte[] EnglishRound2Pdf() => SyntheticPdf.Text(EnglishRound2Page1, EnglishRound2Page2);
+
+    /// <summary>
+    /// A Turkish DOCX: a phone broken by a line break inside its paragraph, a personal block ended by an unknown heading, a
+    /// family statement inside a summary paragraph, evidence starting with label or address words, and a table row with a
+    /// title that starts with a label word.
+    /// </summary>
+    public static byte[] TurkishRound2Docx() => SyntheticDocx.Build(new DocxContent
+    {
+        Paragraphs =
+        [
+            "IŞIK ÇAĞLAR ÖZTÜRK",
+            "Yazılım Geliştirici",
+            "Mobil: +1 202 555\n0143",
+            "Kişisel Bilgiler",
+            "Cinsiyet: Erkek",
+            "Trabzon",
+            "Gönüllü Çalışmalar ve Katkılar",
+            "Kızılay gençlik kolu, 2015 – 2018",
+            "Deneyim",
+            "Bilgi İşlem Daire Başkanlığı — Uzman Yardımcısı (2016 – 2018)",
+            "Sağlık | Finans | Perakende",
+            "Yaş meyve ihracatı birimi",
+            "Sağlık sektörü işe alımları",
+            "12 yıllık .NET deneyimi; Mavikaya ekibini yönettim. Evliyim ve iki çocuk babasıyım. Ekip 8 kişiye çıktı.",
+            "ISO 27001 Baş Denetçi eğitimini tamamladım (2019).",
+        ],
+        Table = [["2019 – 2023", "Photo Editor", "Kuzey Gazetesi"]],
+    });
+
+    /// <summary>The evidence of the Turkish round-2 DOCX: each stays verbatim.</summary>
+    public static readonly string[] TurkishRound2Evidence =
+    [
+        "Gönüllü Çalışmalar ve Katkılar",
+        "Kızılay gençlik kolu, 2015 – 2018",
+        "Bilgi İşlem Daire Başkanlığı — Uzman Yardımcısı (2016 – 2018)",
+        "Sağlık | Finans | Perakende",
+        "Yaş meyve ihracatı birimi",
+        "Sağlık sektörü işe alımları",
+        "12 yıllık .NET deneyimi; Mavikaya ekibini yönettim. [personal detail] Ekip 8 kişiye çıktı.",
+        "ISO 27001 Baş Denetçi eğitimini tamamladım (2019).",
+        "2019 – 2023\tPhoto Editor\tKuzey Gazetesi",
+    ];
 }

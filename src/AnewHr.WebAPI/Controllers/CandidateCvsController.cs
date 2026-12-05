@@ -23,7 +23,7 @@ namespace AnewHr.WebAPI.Controllers;
 [Route("api/v1/candidates/{id:guid}/cv")]
 public sealed class CandidateCvsController(ISender sender) : ControllerBase
 {
-    /// <summary>A body may carry the largest file and its multipart framing; beyond, the server stops reading.</summary>
+    /// <summary>A body may carry the largest file and its multipart framing; the rest of a longer body is read and discarded.</summary>
     public const long MaxRequestBytes = CandidateCv.MaxSizeBytes + (64 * 1024);
 
     /// <summary>
@@ -32,7 +32,6 @@ public sealed class CandidateCvsController(ISender sender) : ControllerBase
     /// connection reset while it is still sending. Past this the server stops reading and closes the connection.
     /// </summary>
     public const long MaxDrainedBytes = 64L * 1024 * 1024;
-
 
     [HttpGet]
     public async Task<ActionResult<CandidateCvView>> Get(Guid id, CancellationToken cancellationToken)

@@ -46,7 +46,7 @@ public sealed class CvTestBed
     public void ActAs(Role role) => Candidates.Actor = Candidates.As(role);
 
     public CvAttachment Attachment => new(
-        Candidates.Actor, Candidates.Store, Store, Store, new CvTextExtractor(Limits, Candidates.Time), Sealer, Store, Candidates.Time, Log.For<CvAttachment>());
+        Candidates.Actor, Candidates.Store, Store, Store, new CvTextExtractor(Limits, Candidates.Time), Sealer, Store, Candidates.Time, Limits, Log.For<CvAttachment>());
 
     public CvReading Reading => new(Candidates.Store, Store, Sealer, Candidates.Positions.Store, Candidates.Time, Log.For<CvReading>());
 

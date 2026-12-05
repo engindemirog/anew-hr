@@ -38,8 +38,9 @@ S4, S5, S6; answered by the agent and written here, as ADR-0001 allows):
   **100,000 characters**. A DOCX (a zip archive) is refused when unpacked it would exceed **25 MB**, has
   more than **1,000 entries**, or any entry expands more than **100 times**; an XML part that declares a
   document type is refused. Reading a file stops after **10 seconds** and the file is refused. An
-  empty file is refused. A PDF that needs a password to open is refused as protected; a PDF with only
-  usage restrictions (opens without a password) is read. A damaged file is refused. A refused file is
+  empty file is refused. A PDF that is password-protected or encrypted — an owner password with only
+  usage restrictions included — is refused as protected, and HR is told to ask for an unprotected copy
+  (Revision 1). A damaged file is refused. A refused file is
   not kept and writes no record.
 - **Extraction (no execution).** Text is read with managed code only: no native library, no external
   process, no scripts, forms, attachments, links or macros in the file are followed or run. Images are
@@ -159,7 +160,7 @@ None left open.
    found*).
 2. An upload is refused, with its reason and nothing kept or recorded, when the file is empty, over 5
    MB, not a PDF or DOCX by content (including DOC, TXT, images, executables and macro-carrying DOCX),
-   a PDF over 20 pages, a PDF that needs a password, damaged, a DOCX outside the archive limits or with
+   a PDF over 20 pages, a PDF that is password-protected or encrypted, damaged, a DOCX outside the archive limits or with
    a document type declaration, takes longer than 10 seconds to read, or yields more than 100,000
    characters; when the candidate already has a CV; or when the candidate's retention end has passed.
 3. A file whose text has fewer than 50 letters or digits is kept with the state *No text found*, and no
@@ -267,7 +268,7 @@ None left open.
 ## Acceptance criteria
 
 - [ ] AC-1 — An HR Specialist and an HR Manager each upload, for candidates without a CV (consent *Given*, *Not given* and *Withdrawn*), a text-based English PDF, a Turkish PDF and a Turkish DOCX; each candidate's record then shows format, size, pages (PDF only), uploaded date and uploader, and *Text read*; the download is byte-identical to the uploaded file, named `A-NNNN-cv.pdf` / `.docx`, sent as an attachment with its recognized type, content sniffing off and no caching. A 5 MB file and a 20-page PDF are accepted.
-- [ ] AC-2 — An upload is refused with its own reason, and afterwards the candidate has no CV and no new record: an empty file; 5 MB + 1 byte; an executable, a PNG, a TXT, a DOC and a renamed file whose extension says PDF but whose content is not; a macro-carrying DOCX; a 21-page PDF; a PDF that needs a password; a truncated PDF and a truncated DOCX; a DOCX expanding past 25 MB, one with 1,001 entries, one with an entry expanding more than 100 times, and one whose XML declares a document type (no external entity is fetched); a file yielding 100,001 characters; a file whose reading exceeds the time limit (time limit lowered in the test); a candidate who already has a CV; a candidate whose retention end was yesterday (today still accepted).
+- [ ] AC-2 — An upload is refused with its own reason, and afterwards the candidate has no CV and no new record: an empty file; 5 MB + 1 byte; an executable, a PNG, a TXT, a DOC and a renamed file whose extension says PDF but whose content is not; a macro-carrying DOCX; a 21-page PDF; a PDF that is password-protected or encrypted (an owner password with only usage restrictions included); a truncated PDF and a truncated DOCX; a DOCX expanding past 25 MB, one with 1,001 entries, one with an entry expanding more than 100 times, and one whose XML declares a document type (no external entity is fetched); a file yielding 100,001 characters; a file whose reading exceeds the time limit (time limit lowered in the test); a candidate who already has a CV; a candidate whose retention end was yesterday (today still accepted).
 - [ ] AC-3 — An image-only PDF and a DOCX holding only an image are kept with *No text found* and the engine notice; they have no masked evidence text and their original downloads; a file with exactly 50 letters or digits is *Text read*, 49 is *No text found*.
 - [ ] AC-4 — For Turkish and English CV fixtures (at least four, PDF and DOCX), the masked evidence text contains none of: the candidate's recorded full name or any of its parts in any case or diacritic form (incl. *İ/ı/I/i*, *Ş/S*, *Ğ/G*), any e-mail, the recorded phone and Turkish and international phone forms, URLs with and without a scheme and `@handles`, address lines, and lines labelled date of birth, age, gender, marital status, nationality, military service or photo; each is replaced by the marker of its kind. Named employers, schools, skills and work dates remain verbatim; PDF passages keep their page number; DOCX header and footer text is absent; running the masking twice gives identical text.
 - [ ] AC-5 — HR shows the masked evidence text on the candidate's record, with page headings for a PDF, line breaks kept, markup shown as written, and the residual-risk line.
@@ -276,6 +277,14 @@ None left open.
 - [ ] AC-8 — The stored original and masked evidence text are encrypted: the database bytes neither equal the file nor contain a distinctive phrase of it; a stored CV moved to another candidate's row fails to open and is answered as an error, never as another person's file. The whole flow works when the product connects as spec 0012's application identity.
 - [ ] AC-9 — Each successful upload, replace and remove appends exactly one CV record (actor, time, candidate, kind, *Upload*, format, text state) in its transaction; a refused action appends none; the database refuses to update, delete or truncate CV records (trigger `<table>_append_only`), and the application identity may only read and add them. No record, log line or error answer contains the file's bytes, its uploaded file name or any extracted text; logs name the candidate by business id only.
 - [ ] AC-10 — The CV card, the remove dialog and the Evidence row show every state listed in User experience in English and Turkish, within the brief's frame, at 360, 768, 1024 and 1440 px without horizontal overflow. File buttons and the disclosure are labelled and keyboard-operable, results and refusals are announced, the dialog traps and returns focus, and no state is shown by colour alone. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
+
+## Change log
+- **Revision 1** (fix round 2, review round 2 M-1; agent, delegated by Engin Demiroğ, ADR-0001, 2026-12-06) — AC-2,
+  Requirement 2 and Clarify (*Limits*): every encrypted PDF is refused as protected, an owner password with only usage
+  restrictions included, instead of reading a PDF that opens without a password. An encrypted file's streams cannot be
+  measured before PdfPig decrypts them, so the decompression limit could not be enforced on it; the refusal message tells
+  HR to ask the candidate for an unprotected copy. AC-1 is unchanged in text (it never named such a file). Spec
+  revisions: 1.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
@@ -287,7 +296,7 @@ None left open.
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
+| Spec revisions | 1 |
 | Fix rounds | |
 | Review findings: real / noise / deferred | |
 | Regressions introduced | |
