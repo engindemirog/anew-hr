@@ -565,16 +565,19 @@ button:hover {
   box-shadow: none;
 }
 
-/* The positions table looks like the users table but has its own class, so the users table's
-   column rules (the e-mail no-wrap below) never reach it (spec 0008, VERIFY round 1, M-1). */
+/* The positions and candidates tables look like the users table but have their own classes, so the
+   users table's column rules (the e-mail no-wrap below) never reach them (spec 0008, VERIFY round 1,
+   M-1; spec 0010, VERIFY round 1, M-1). */
 .users-table,
-.positions-table {
+.positions-table,
+.candidates-table {
   width: 100%;
   border-collapse: collapse;
 }
 
 .users-table caption,
-.positions-table caption {
+.positions-table caption,
+.candidates-table caption {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
@@ -583,7 +586,8 @@ button:hover {
 }
 
 .users-table th,
-.positions-table th {
+.positions-table th,
+.candidates-table th {
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
@@ -594,7 +598,8 @@ button:hover {
 }
 
 .users-table td,
-.positions-table td {
+.positions-table td,
+.candidates-table td {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   overflow-wrap: break-word;
@@ -607,7 +612,8 @@ button:hover {
 
 /* A title, unit or name wraps anywhere, even without spaces (up to 150 characters), so no column is
    pushed out of the card; ids and badges keep their own no-wrap (spec 0008, VERIFY round 1, M-1). */
-.positions-table td {
+.positions-table td,
+.candidates-table td {
   overflow-wrap: anywhere;
 }
 
@@ -620,8 +626,43 @@ button:hover {
   min-width: 8rem;
 }
 
+/* The candidates table is the positions table card (spec 0010, VERIFY round 1, M-1). Its name column
+   keeps 11rem, so a name wraps between its words ("Karabıyıkoğlu" whole at 360 px); only a string
+   without spaces wider than the column breaks inside. The source stays on one line. From 768 px,
+   where the sidebar is shown, the retention line may wrap between the date and the pill, so the five
+   columns fit the 1024 px card; the pill itself never wraps (a badge keeps its shape, VERIFY round 2,
+   Info-1) and moves whole under the date. Up to 1279 px the gaps between columns are the narrow-screen
+   12 px (the card's outer edges keep 24 px), so the whole pill fits the 1024 px card (~703 px). A wider
+   table scrolls in the card, as the positions table does. */
+.candidates-table .candidate-name-cell {
+  min-width: 11rem;
+}
+
+.candidates-table .candidate-text-cell {
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .candidates-table .candidate-retention-cell {
+    white-space: normal;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  .candidates-table th:not(:first-child),
+  .candidates-table td:not(:first-child) {
+    padding-left: var(--space-3);
+  }
+
+  .candidates-table th:not(:last-child),
+  .candidates-table td:not(:last-child) {
+    padding-right: var(--space-3);
+  }
+}
+
 .users-table tbody tr:last-child td,
-.positions-table tbody tr:last-child td {
+.positions-table tbody tr:last-child td,
+.candidates-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
@@ -1017,7 +1058,10 @@ button:hover {
   .users-table caption,
   .positions-table th,
   .positions-table td,
-  .positions-table caption {
+  .positions-table caption,
+  .candidates-table th,
+  .candidates-table td,
+  .candidates-table caption {
     padding-right: var(--space-3);
     padding-left: var(--space-3);
   }
@@ -1070,7 +1114,8 @@ button:hover {
 }
 
 .users-table td a,
-.positions-table td a {
+.positions-table td a,
+.candidates-table td a {
   color: var(--color-accent);
   font-weight: 600;
 }
@@ -1732,5 +1777,251 @@ a.button-secondary:hover {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
+  }
+}
+
+/* ---------- candidates (spec 0010): list, form, record, dialogs, the masked Applications card; tokens only ---------- */
+/* Consent: Given green, Not given grey, Withdrawn amber; the word is always shown. */
+.consent-status-Given {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.consent-status-NotGiven {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
+.consent-status-Withdrawn {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+/* "Retention period ended" in red, with its words. */
+.retention-ended {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+/* Stages and the masked state in the violet of process states (brief Screen 1–2 pills). */
+.stage-badge,
+.masked-badge {
+  background: var(--color-violet-bg);
+  color: var(--color-violet-text);
+}
+
+.masked-badge {
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.candidate-application-position a {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+/* A long name wraps inside its column, even without spaces (Known traps); scoped to candidates. */
+.candidate-name-cell,
+.candidate-details-page .position-heading,
+.candidate-details-list dd,
+.candidate-application-position,
+.position-choice-title {
+  overflow-wrap: anywhere;
+}
+
+.candidate-retention-cell,
+.candidate-badge-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.candidate-retention-cell {
+  white-space: nowrap;
+}
+
+.candidate-form {
+  max-width: 48rem;
+}
+
+.candidate-contact-hint {
+  margin-bottom: calc(-1 * var(--space-3));
+}
+
+.candidate-contact-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-5);
+}
+
+.choice-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-field legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* An option never breaks inside its label; the row wraps between options. */
+.choice-field .radio-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Contact and KVKK side by side where they fit, stacked below that. */
+.candidate-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.candidate-applications-card,
+.applications-card {
+  container: applications-card / inline-size;
+}
+
+.candidate-application-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One row per application: the position, the stage pill, the applied date. */
+.candidate-application-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.criteria-card-header + .candidate-application-list > .candidate-application-row:first-child {
+  border-top: 0;
+}
+
+.candidate-application-date,
+.masked-applied {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.candidate-add[aria-disabled='true'] {
+  border-color: var(--color-border);
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
+  cursor: not-allowed;
+}
+
+/* The Open positions of the add dialog: one choice per line, the id then the title. */
+.position-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.position-choice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-weight: 400;
+}
+
+.position-choice input {
+  flex: none;
+  align-self: center;
+}
+
+/* Brief Screen 2's masked cards: violet monospace id, "[Masked profile]" in bold, the stage pill. */
+.masked-card-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  list-style: none;
+}
+
+.masked-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.masked-id {
+  color: var(--color-violet-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.masked-profile {
+  color: var(--color-text);
+}
+
+.masked-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The violet notice strip at the card's foot. */
+.masked-notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-tint-border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-tint);
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+}
+
+.applications-retry {
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+/* The cards follow the card's own width, not the viewport's (as the Criteria card). */
+@container applications-card (width < 44.875rem) {
+  .masked-card-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .candidate-application-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .candidate-application-date {
+    grid-column: 1 / -1;
+  }
+}
+
+@container applications-card (width < 28rem) {
+  .masked-card-list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

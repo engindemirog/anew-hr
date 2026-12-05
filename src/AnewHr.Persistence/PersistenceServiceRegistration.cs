@@ -37,6 +37,11 @@ public static class PersistenceServiceRegistration
         services.AddScoped<IPositionChangeLog, PositionChangeLog>();
         services.AddScoped<ICriterionChangeLog, CriterionChangeLog>();
         services.AddScoped<IStaffDirectory, StaffDirectory>();
+        services.AddScoped<ICandidateRepository, CandidateRepository>();
+        services.AddScoped<ICandidateNumberAllocator, CandidateNumberAllocator>();
+        services.AddScoped<ICandidateChangeLog, CandidateChangeLog>();
+        services.AddScoped<IApplicationRepository, ApplicationRepository>();
+        services.AddScoped<IApplicationChangeLog, ApplicationChangeLog>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

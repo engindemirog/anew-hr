@@ -23,6 +23,6 @@ public sealed class ClosePositionCommandHandler(PositionManagement management, T
             PositionChangeKind.Closed,
             p => p.CanClose ? null : ConflictException.PositionTransition,
             (p, now) => p.Close(now),
-            timeProvider.GetUtcNow(),
+            timeProvider,
             cancellationToken));
 }

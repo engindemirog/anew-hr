@@ -36,7 +36,9 @@ export function TopBar({ user, menuOpen, menuControls, menuButtonRef, onMenuTogg
         ? t('nav.security')
         : pathname.startsWith('/positions')
           ? t('recruiting.nav')
-          : t('nav.home');
+          : pathname.startsWith('/candidates')
+            ? t('candidates.nav')
+            : t('nav.home');
 
   return (
     <header className="topbar">

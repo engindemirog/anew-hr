@@ -23,6 +23,6 @@ public sealed class ReopenPositionCommandHandler(PositionManagement management, 
             PositionChangeKind.Reopened,
             p => p.CanReopen ? null : ConflictException.PositionTransition,
             (p, now) => p.Reopen(now),
-            timeProvider.GetUtcNow(),
+            timeProvider,
             cancellationToken));
 }

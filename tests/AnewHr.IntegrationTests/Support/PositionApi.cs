@@ -136,10 +136,10 @@ public sealed class PositionInstall : IAsyncDisposable
 
     public User GlobexHiringManager { get; private set; } = null!;
 
-    public static async Task<PositionInstall> CreateAsync(string connectionString)
+    public static async Task<PositionInstall> CreateAsync(string connectionString, Microsoft.Extensions.Logging.ILoggerProvider? logs = null)
     {
         var clock = new FakeTimeProvider(Start);
-        var factory = new AnewHrApiFactory(connectionString, migrate: true, timeProvider: clock);
+        var factory = new AnewHrApiFactory(connectionString, migrate: true, timeProvider: clock, logs: logs);
         var install = new PositionInstall(factory, new AuthApi(factory.CreateApiClient()), clock);
         await install.Auth.SetupAsync();
         install.AcmeId = await TestTenants.SetupTenantIdAsync(factory);
