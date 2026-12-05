@@ -141,6 +141,19 @@ public sealed class EngineProviderCommandTests
     }
 
     [Fact]
+    public async Task AC4_the_answered_test_time_has_the_stored_precision_of_microseconds()
+    {
+        EngineProviderView saved = await SaveAsync();
+        _bed.Time.Advance(TimeSpan.FromTicks(1_234_567)); // 0.1234567 s: the 7 below a microsecond are cut
+
+        TestEngineConnectionResponse result = await TestAsync(saved.Setup!.Version);
+
+        DateTimeOffset microseconds = new(_bed.Time.GetUtcNow().UtcTicks - 7, TimeSpan.Zero);
+        result.TestedAt.ShouldBe(microseconds, "PostgreSQL keeps microseconds: the answer is the value a read gives back (VERIFY Info-4)");
+        (await GetAsync()).Setup!.LastTestedAt.ShouldBe(microseconds);
+    }
+
+    [Fact]
     public async Task AC4_a_test_is_kept_with_its_time_and_appends_one_engine_call_entry()
     {
         EngineProviderView saved = await SaveAsync();
