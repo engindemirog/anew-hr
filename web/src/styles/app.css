@@ -2491,7 +2491,8 @@ a.button-secondary:hover {
 /* The set-up as brief Screen 1's key-value rows, label left and value right at every width, row lines from edge to
    edge of the card, as spec 0011's Assessment card (VERIFY round 1, Info-3). */
 .engine-info {
-  margin: 0 calc(-1 * var(--space-5));
+  /* Up to the title's rule (cancelling the card's gap) and out to the card's edges. */
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) 0;
 }
 
 .engine-info .profile-item {
@@ -2525,7 +2526,8 @@ a.button-secondary:hover {
 }
 
 .engine-form > .form-field,
-.engine-form > .form-message {
+.engine-form > .form-message,
+.engine-form > .form-actions {
   max-width: 32rem;
 }
 

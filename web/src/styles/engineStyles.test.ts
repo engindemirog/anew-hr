@@ -21,8 +21,8 @@ describe('Engine provider styles (spec 0013, Design reference, AC-10)', () => {
     expect(rulesOf('.engine-info dt')).toMatch(/min-width:\s*min-content/);
     expect(rulesOf('.engine-info dd')).toMatch(/flex:\s*1 1 0/);
     expect(rulesOf('.engine-info dd')).toMatch(/text-align:\s*end/);
-    // The rows' lines run from edge to edge of the card, as on the Assessment card.
-    expect(rulesOf('.engine-info')).toMatch(/margin:\s*0 calc\(-1 \* var\(--space-5\)\)/);
+    // The rows start at the title's rule and their lines run from edge to edge of the card, as on the Assessment card.
+    expect(rulesOf('.engine-info')).toMatch(/margin:\s*calc\(-1 \* var\(--space-5\)\) calc\(-1 \* var\(--space-5\)\) 0/);
     // No rule (a media rule included) puts the rows back to wrapping.
     expect(css).not.toMatch(/\.engine-info \.profile-item\s*\{[^}]*flex-wrap:\s*wrap/);
   });
@@ -30,6 +30,7 @@ describe('Engine provider styles (spec 0013, Design reference, AC-10)', () => {
   it('lets the form heading’s rule span the whole card while the fields keep their width (VERIFY Info-3)', () => {
     expect(rulesOf('.engine-form')).not.toMatch(/max-width/);
     expect(rulesOf('.engine-form > .form-field')).toMatch(/max-width:\s*32rem/);
+    expect(rulesOf('.engine-form > .form-actions')).toMatch(/max-width:\s*32rem/);
   });
 
   it('shows a busy button that stays focusable as busy, not as unavailable (VERIFY L-1)', () => {
