@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using AnewHr.Infrastructure.Engine;
 using AnewHr.Infrastructure.Security;
 using AnewHr.Persistence;
 using AnewHr.Persistence.Services;
@@ -13,7 +14,8 @@ namespace AnewHr.IntegrationTests;
 
 /// <summary>
 /// The real host in Production mode. A fresh signing key and secret key per factory (never a committed one);
-/// optionally migrated, with a movable clock and captured logs.
+/// optionally migrated, with a movable clock and captured logs. Spec 0013, AC-9: the provider client's network is
+/// <see cref="ProviderNetwork"/>, which refuses every request, so no test reaches a real provider.
 /// </summary>
 public sealed class AnewHrApiFactory(
     string connectionString,
@@ -22,6 +24,9 @@ public sealed class AnewHrApiFactory(
     ILoggerProvider? logs = null,
     Action<IServiceCollection>? replaceServices = null) : WebApplicationFactory<Program>
 {
+    /// <summary>The network of the provider client: refuses and counts every request (spec 0013, AC-9).</summary>
+    public Support.RefusingProviderHandler ProviderNetwork { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Production behaviour for error responses: no developer exception page.
@@ -37,6 +42,8 @@ public sealed class AnewHrApiFactory(
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(timeProvider);
             }
+
+            services.AddHttpClient(AnthropicProviderAdapter.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => ProviderNetwork);
 
             replaceServices?.Invoke(services);
 
