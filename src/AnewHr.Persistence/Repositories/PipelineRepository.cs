@@ -1,6 +1,5 @@
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.Pipeline;
-using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 using AnewHr.Persistence.Configurations;
 using AnewHr.Persistence.Contexts;
@@ -60,33 +59,13 @@ internal sealed class PipelineRepository(AnewHrDbContext context) : IPipelineRep
             .Take(IPipelineRepository.PipelineLimit)
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<StoredHistoryLine>> ListHistoryAsync(Guid applicationId, CancellationToken cancellationToken)
-    {
-        List<StoredHistoryLine> added = await context.ApplicationChangeRecords.AsNoTracking()
-            .Where(r => r.ApplicationId == applicationId && r.Kind == ApplicationChangeKind.Created)
-            .OrderBy(r => r.At).ThenBy(r => r.Id)
-            .Select(r => new StoredHistoryLine(r.At, r.ActorUserId, ApplicationHistoryAction.Added, null, r.NewStage, null, null))
-            .ToListAsync(cancellationToken);
-
-        // The audit log in the order written (its sequence), each entry with its rationale.
-        var entries = await (from entry in context.AuditLogEntries.AsNoTracking()
-                             join rationale in context.AuditRationales.AsNoTracking() on entry.Id equals rationale.AuditEntryId
-                             where entry.ApplicationId == applicationId
-                             orderby entry.Sequence
-                             select new { entry.At, entry.ActorUserId, entry.Action, entry.FromStage, entry.ToStage, entry.ArchiveReason, rationale.Text })
-            .ToListAsync(cancellationToken);
-        return
-        [
-            .. added,
-            .. entries.Select(e => new StoredHistoryLine(e.At, e.ActorUserId, ActionOf(e.Action), e.FromStage, e.ToStage, e.ArchiveReason, e.Text)),
-        ];
-    }
-
-    private static ApplicationHistoryAction ActionOf(AuditAction action) => action switch
-    {
-        AuditAction.ApplicationMoved => ApplicationHistoryAction.Moved,
-        AuditAction.ApplicationArchived => ApplicationHistoryAction.Archived,
-        AuditAction.ApplicationRestored => ApplicationHistoryAction.Restored,
-        _ => throw new InvalidOperationException($"{action} is not an application action."),
-    };
+    /// <summary>
+    /// The "added" record, then the audit log entries in the order written. Each is read by the one class that owns
+    /// its table (ApplicationChangeLog, AuditLog), so this repository touches neither record type.
+    /// </summary>
+    public async Task<IReadOnlyList<StoredHistoryLine>> ListHistoryAsync(Guid applicationId, CancellationToken cancellationToken) =>
+    [
+        .. await new ApplicationChangeLog(context).AddedAsync(applicationId, cancellationToken),
+        .. await new AuditLog(context).HistoryAsync(applicationId, cancellationToken),
+    ];
 }
