@@ -1,6 +1,6 @@
 # Spec 0012 — Least-privilege application database role
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0012-plan.md`
@@ -124,28 +124,28 @@ start-up refusal message when the application identity is over-privileged.
 
 ## Acceptance criteria
 
-- [ ] AC-1 — With the product connected as the application identity and migrations applied by the owner identity, setup, sign-in and every existing feature work: the whole integration suite passes in that configuration, and the product's own connection reports the application identity's name, not the owner's.
-- [ ] AC-2 — As the application identity, each of these is refused by the database with a permission error and changes nothing, on every table of the schema: altering a table (switching off its trigger included), dropping it, emptying it, changing its owner, creating a trigger on it; and creating a table in the schema.
-- [ ] AC-3 — As the application identity, on every append-only table (the five change-record tables, and spec 0011's audit log entries and rationales): reading and adding rows succeed; changing, removing and emptying are refused with a permission error and the rows are as before. As the owner identity, the trigger still refuses changing, removing and emptying each of them with its append-only message.
-- [ ] AC-4 — The application identity is no superuser, cannot create databases or roles, belongs to no role, owns no object in the database, and holds no right to empty, reference or create triggers on any table.
-- [ ] AC-5 — After a migration run, a table the owner identity adds afterwards is readable and writable by the application identity with no further step; a table that carries the append-only trigger is limited to read and add after the next migration run. A second migration run with nothing pending succeeds and leaves every right as it was.
-- [ ] AC-6 — Start-up migration with an owner connection setting on an empty database applies every migration and the rights, and the product then serves requests; without an owner connection setting the product attempts no migration, logs that it skipped it, and the database stays as it was.
-- [ ] AC-7 — The migrate-only run applies migrations and rights and exits with success without listening for requests; with an unreachable database or a failing migration it exits with failure, and a log line names the failure without a credential.
-- [ ] AC-8 — The product refuses to start when its own identity is a superuser, owns an object in the schema, can create in the schema, belongs to another role, is the migration identity, or can change, remove or empty an append-only table; the message names the cause and holds no credential. With the database unreachable it starts degraded as before (spec 0001, AC-2).
-- [ ] AC-9 — `docs/security.md` gives the one-time provisioning of both identities and the database, the development secrets for both connection settings, the production environment variables, the migrate-only run and the upgrade of an existing installation; no credential, not even a placeholder password, is committed.
+- [x] AC-1 — With the product connected as the application identity and migrations applied by the owner identity, setup, sign-in and every existing feature work: the whole integration suite passes in that configuration, and the product's own connection reports the application identity's name, not the owner's.
+- [x] AC-2 — As the application identity, each of these is refused by the database with a permission error and changes nothing, on every table of the schema: altering a table (switching off its trigger included), dropping it, emptying it, changing its owner, creating a trigger on it; and creating a table in the schema.
+- [x] AC-3 — As the application identity, on every append-only table (the five change-record tables, and spec 0011's audit log entries and rationales): reading and adding rows succeed; changing, removing and emptying are refused with a permission error and the rows are as before. As the owner identity, the trigger still refuses changing, removing and emptying each of them with its append-only message.
+- [x] AC-4 — The application identity is no superuser, cannot create databases or roles, belongs to no role, owns no object in the database, and holds no right to empty, reference or create triggers on any table.
+- [x] AC-5 — After a migration run, a table the owner identity adds afterwards is readable and writable by the application identity with no further step; a table that carries the append-only trigger is limited to read and add after the next migration run. A second migration run with nothing pending succeeds and leaves every right as it was.
+- [x] AC-6 — Start-up migration with an owner connection setting on an empty database applies every migration and the rights, and the product then serves requests; without an owner connection setting the product attempts no migration, logs that it skipped it, and the database stays as it was.
+- [x] AC-7 — The migrate-only run applies migrations and rights and exits with success without listening for requests; with an unreachable database or a failing migration it exits with failure, and a log line names the failure without a credential.
+- [x] AC-8 — The product refuses to start when its own identity is a superuser, owns an object in the schema, can create in the schema, belongs to another role, is the migration identity, or can change, remove or empty an append-only table; the message names the cause and holds no credential. With the database unreachable it starts degraded as before (spec 0001, AC-2).
+- [x] AC-9 — `docs/security.md` gives the one-time provisioning of both identities and the database, the development secrets for both connection settings, the production environment variables, the migrate-only run and the upgrade of an existing installation; no credential, not even a placeholder password, is committed.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 1 (fix-1 re-reviewed clean) + the ship-time docs sentence for VERIFY round 2 Info-1; review 2 rounds, VERIFY 2 rounds |
+| Review findings: real / noise / deferred | 9 / 1 / 2 (review rounds 1–2 and VERIFY rounds 1–2 per the plan's triage; VERIFY L-1 merged with review L-1, counted once; deferred: review I-2 → B-72, VERIFY Info-2 → B-84. Builder and cross-branch rows not counted: B-82, B-83 deferred, the 0013 secrets allowances real) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |
