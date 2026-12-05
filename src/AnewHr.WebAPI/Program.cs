@@ -15,6 +15,17 @@ using Microsoft.IdentityModel.Tokens;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+// Migrate-only run (spec 0012, ADR-0003): `dotnet AnewHr.WebAPI.dll migrate` applies migrations and the
+// application identity's rights as the owner identity, then exits with 0 or 1. The web host is never built,
+// so nothing listens and the serving process's configuration need not hold the owner credential.
+if (args is ["migrate"])
+{
+    using ILoggerFactory migrateLogs = LoggerFactory.Create(logging => logging
+        .AddConfiguration(builder.Configuration.GetSection("Logging"))
+        .AddSimpleConsole());
+    return await DatabaseMigrator.RunMigrateOnlyAsync(builder.Configuration, migrateLogs, CancellationToken.None);
+}
+
 builder.Services
     .AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -53,9 +64,23 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 
 WebApplication app = builder.Build();
 
+ILoggerFactory loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
 if (app.Configuration.GetValue(DatabaseMigrator.MigrateOnStartupKey, defaultValue: true))
 {
-    await DatabaseMigrator.MigrateAsync(app.Services, app.Lifetime.ApplicationStopping);
+    // As the owner identity of ConnectionStrings:AnewHrMigrations only; without it nothing is migrated (spec 0012).
+    await DatabaseMigrator.MigrateOnStartupAsync(app.Configuration, loggerFactory, app.Lifetime.ApplicationStopping);
+}
+
+// Fail closed (spec 0012, AC-8): an identity holding more than data rights refuses the start, logged once at
+// Critical; the process exits with 1 without serving. Disposing the host first flushes that line to the console.
+if (!await DatabaseIdentityCheck.EnsureLeastPrivilegeAsync(
+    app.Configuration,
+    loggerFactory,
+    app.Services.GetRequiredService<DatabaseConnectRetry>(),
+    app.Lifetime.ApplicationStopping))
+{
+    await app.DisposeAsync();
+    return 1;
 }
 
 app.UseExceptionHandler();
@@ -64,5 +89,6 @@ app.UseAuthentication();
 app.MapControllers();
 
 await app.RunAsync();
+return 0;
 
 public partial class Program;

@@ -28,7 +28,16 @@
   authoring action outside check; the recording diff is reviewed in the PR.
 - **Deterministic mode:** `FakeTimeProvider` for time; fixed culture per test (every BR-12 test
   runs in `en` and `tr`); fixed random seeds; `IChatClient`/`IEmbeddingGenerator` are always stubs
-  or replays; a fresh database per integration run (Testcontainers, cleaned up by Ryuk). Front-end
+  or replays; a fresh database per integration run (Testcontainers, cleaned up by Ryuk). The
+  container is started with a random administrator password and creates the two database identities
+  of spec 0012 with random per-run passwords: `anewhr_owner` (`LOGIN CREATEDB`, migrates) and
+  `anewhr_app` (`LOGIN`). `PostgresFixture.NewInstallation()` and `ConnectionString` are the
+  **application** identity's, so every test's product runs on the split; `AnewHrApiFactory` sets the
+  owner connection of the same database (`TestIdentities.OwnerOf`; `migrationsConnectionString: ""`
+  sets none). Tests of an append-only trigger run their statement as the owner
+  (`PersistenceBed.AsOwnerAsync`), which holds every right, so only the trigger refuses; tests of a
+  refused right run as the application identity; setup no product identity may do (a role, a
+  database) uses `TestIdentities.AdminOf` or `PostgresFixture.AdminConnectionString`. Front-end
   test build: `prefers-reduced-motion` + the app's own `animations: off` switch; i18next
   missing-key warnings fail the test.
 - **UI evidence screenshots** (Evidence for UI criteria): Playwright, headless, run by VERIFY

@@ -4,3 +4,11 @@ d67da41ddca37ea84b37e4be061721a0c097e099:tests/AnewHr.IntegrationTests/Auth/Pass
 d67da41ddca37ea84b37e4be061721a0c097e099:tests/AnewHr.IntegrationTests/Auth/PasswordSecrecyTests.cs:generic-api-key:13
 # spec 0004: the web fixture enrolment key is the public RFC 6238 test seed in base32; later commits carry gitleaks:allow.
 d787b6c0e3aacc04cec69f315534154badd045cf:web/src/test/handlers.ts:generic-api-key:39
+# spec 0013: plainly fake provider keys (test-key-…), never shaped like a real one; later commits carry gitleaks:allow.
+6314dfb49da55e80fed36f7ca7b40bd0a300fc38:web/src/pages/EngineProviderDialogs.test.tsx:generic-api-key:10
+6314dfb49da55e80fed36f7ca7b40bd0a300fc38:web/src/pages/EngineProviderPage.test.tsx:generic-api-key:10
+6f48e0dde8ecb006c3b64038b4bc30c21f6528f1:tests/AnewHr.IntegrationTests/Support/EngineApi.cs:generic-api-key:25
+6f48e0dde8ecb006c3b64038b4bc30c21f6528f1:tests/AnewHr.IntegrationTests/Support/EngineApi.cs:generic-api-key:26
+6f48e0dde8ecb006c3b64038b4bc30c21f6528f1:tests/AnewHr.IntegrationTests/Support/EngineApi.cs:generic-api-key:27
+9c141dbf789619b077b81d8f36c34ec04421a5a9:tests/AnewHr.UnitTests/Engine/EngineTestBed.cs:generic-api-key:22
+9c141dbf789619b077b81d8f36c34ec04421a5a9:tests/AnewHr.UnitTests/Engine/EngineTestBed.cs:generic-api-key:23
