@@ -48,11 +48,12 @@ public sealed class PromptBoundaryTests
     /// <summary>
     /// Ordinary words that merely contain a stem; taken out of the lower-cased name before the stems are looked for.
     /// "image" is not one (review round 2, Info-2): a candidate's image is a photo. "trace", "grace" and "brace" (also in
-    /// embrace) hold "race"; "international" holds "national".
+    /// embrace) hold "race". "international" is not one (review round 3, Low-1): taken out, it would also take out the
+    /// "national" of a member such as InternationalId or IsInternational, which describe a candidate's nationality.
     /// </summary>
     private static readonly string[] OrdinaryWords =
         ["stage", "language", "usage", "coverage", "percentage", "average", "message", "page", "manage", "package", "storage", "leverage",
-         "trace", "grace", "brace", "international"];
+         "trace", "grace", "brace"];
 
     internal static bool NamedLikeIdentity(string memberName)
     {
@@ -176,14 +177,15 @@ public sealed class PromptBoundaryTests
     public void A9_words_that_merely_contain_an_identity_word_are_not_reported()
     {
         Violations(typeof(Planted.PromptBoundary.PermittedInput)).ShouldBeEmpty(
-            "Stage, Language, Usage, Coverage, Percentage, Average, Message, Trace, Grace, International hold a stem only inside an ordinary word");
+            "Stage, Language, Usage, Coverage, Percentage, Average, Message, Trace, Grace hold a stem only inside an ordinary word");
     }
 
     /// <summary>
     /// Spec 0013, fix round 2 (review L-1): a national id, a postcode and the protected characteristics are identity data
-    /// too. The choices on words that merely contain a new stem are pinned here: trace, grace, brace (embrace) and
-    /// international are ordinary words; disable(d) and health(y) are not taken out — a prompt input describes a
-    /// candidate or a position, never a switch or a system's state, so such a member is renamed, not let through.
+    /// too. The choices on words that merely contain a new stem are pinned here: trace, grace and brace (embrace) are
+    /// ordinary words; "international" is not (review round 3, Low-1), as InternationalId or IsInternational describe a
+    /// nationality; disable(d) and health(y) are not taken out — a prompt input describes a candidate or a position,
+    /// never a switch or a system's state, so such a member is renamed, not let through.
     /// </summary>
     [Theory]
     [InlineData("NationalIdNumber")]
@@ -210,6 +212,8 @@ public sealed class PromptBoundaryTests
     [InlineData("Healthy")]
     [InlineData("CandidateImage")]
     [InlineData("TraceRace")]
+    [InlineData("IsInternational")]
+    [InlineData("InternationalId")]
     public void A9_national_ids_and_protected_characteristics_are_named_like_identity_data(string member)
     {
         NamedLikeIdentity(member).ShouldBeTrue(member);
@@ -220,7 +224,6 @@ public sealed class PromptBoundaryTests
     [InlineData("TraceLevel")]
     [InlineData("Grace")]
     [InlineData("Embrace")]
-    [InlineData("International")]
     [InlineData("Stage")]
     [InlineData("Posting")]
     [InlineData("Criteria")]

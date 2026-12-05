@@ -112,8 +112,7 @@ namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
         double Average,
         AnewHr.Application.Common.Engine.PromptText Message,
         int Trace,
-        bool Grace,
-        bool International) : AnewHr.Application.Common.Engine.IPromptInput;
+        bool Grace) : AnewHr.Application.Common.Engine.IPromptInput;
 
     public sealed record InputWithString(string Summary) : AnewHr.Application.Common.Engine.IPromptInput;
 
