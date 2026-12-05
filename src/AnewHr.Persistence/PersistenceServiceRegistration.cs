@@ -14,6 +14,9 @@ public static class PersistenceServiceRegistration
 {
     public const string ConnectionStringName = "AnewHr";
 
+    /// <summary>The owner identity, used only by the migration run (spec 0012, ADR-0003); the product serves with <see cref="ConnectionStringName"/>.</summary>
+    public const string MigrationsConnectionStringName = "AnewHrMigrations";
+
     public static IServiceCollection AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<AnewHrDbContext>(options =>

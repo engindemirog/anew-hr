@@ -13,20 +13,25 @@ namespace AnewHr.IntegrationTests;
 
 /// <summary>
 /// The real host in Production mode. A fresh signing key and secret key per factory (never a committed one);
-/// optionally migrated, with a movable clock and captured logs.
+/// optionally migrated by the owner identity of the same database (spec 0012), with a movable clock and captured logs.
 /// </summary>
 public sealed class AnewHrApiFactory(
     string connectionString,
     bool migrate = false,
     TimeProvider? timeProvider = null,
     ILoggerProvider? logs = null,
-    Action<IServiceCollection>? replaceServices = null) : WebApplicationFactory<Program>
+    Action<IServiceCollection>? replaceServices = null,
+    string? migrationsConnectionString = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Production behaviour for error responses: no developer exception page.
         builder.UseEnvironment("Production");
         builder.UseSetting($"ConnectionStrings:{PersistenceServiceRegistration.ConnectionStringName}", connectionString);
+        // The owner identity of the same database migrates (spec 0012); "" sets none, so nothing is migrated.
+        builder.UseSetting(
+            $"ConnectionStrings:{PersistenceServiceRegistration.MigrationsConnectionStringName}",
+            migrationsConnectionString ?? Support.TestIdentities.OwnerOf(connectionString));
         builder.UseSetting(AuthSettings.SigningKeyKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting(AuthSettings.SecretKeyKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(AuthSettings.SecretKeyBytes)));
         builder.UseSetting(DatabaseMigrator.MigrateOnStartupKey, migrate ? "true" : "false");

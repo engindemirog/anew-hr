@@ -53,9 +53,11 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 
 WebApplication app = builder.Build();
 
+ILoggerFactory loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
 if (app.Configuration.GetValue(DatabaseMigrator.MigrateOnStartupKey, defaultValue: true))
 {
-    await DatabaseMigrator.MigrateAsync(app.Services, app.Lifetime.ApplicationStopping);
+    // As the owner identity of ConnectionStrings:AnewHrMigrations only; without it nothing is migrated (spec 0012).
+    await DatabaseMigrator.MigrateOnStartupAsync(app.Configuration, loggerFactory, app.Lifetime.ApplicationStopping);
 }
 
 app.UseExceptionHandler();
