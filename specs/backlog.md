@@ -128,3 +128,15 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
 
 - **B-62** — The candidates list has no search, filters or paging; 500 are shown at most — Source: spec 0010, ANALYZE (Limits) — Severity: Info
   — Recommendation: server-side paging with a search by business id or name, when an organization nears 500 candidates — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, as Positions and Users in v1
+
+- **B-70** — The application database identity cannot change append-only rows, so no product path can redact or anonymize the records of changes or the audit log (B-66) — Source: spec 0012, ANALYZE (Clarify, Two identities) — Severity: open decision (S3, S6)
+  — Recommendation: when a KVKK spec needs it, a narrowly scoped owner-defined function (SECURITY DEFINER, one column, one kind of redaction, itself recorded) granted to the application identity, never update rights on the table — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, today's records hold no personal data (specs 0005–0010) and B-66 decides what 0011's rationales need
+
+- **B-71** — The start-up privilege check runs only when the database is reachable at start; a product that starts degraded and reaches the database later runs unchecked until its next start — Source: spec 0012, ANALYZE (Clarify, Fail closed) — Severity: Low
+  — Recommendation: repeat the check on the first successful connection (or in the status probe) and stop serving data when it fails — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, a degraded start keeps spec 0001's behavior and the next start checks
+
+- **B-72** — Tenant isolation lives only in the product's query filter; the database itself does not separate organizations (no row-level security) — Source: spec 0012, ANALYZE (Constraints) — Severity: open decision (S4)
+  — Recommendation: decide in an ADR whether row-level security per tenant (a session setting from the token) is worth its cost before SaaS opens — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, spec 0012 is about structure and history, not tenants
+
+- **B-73** — No packaged deployment (compose file, init script) creates the two database identities; every installation runs the documented SQL once by hand — Source: spec 0012, ANALYZE (Constraints) — Severity: Info
+  — Recommendation: the Docker packaging spec ships an init script that creates both identities and runs migrate-only before the product starts — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, no deployment files exist yet
