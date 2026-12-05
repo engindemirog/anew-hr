@@ -19,6 +19,9 @@ internal sealed class CriterionChangeRecordConfiguration : IEntityTypeConfigurat
         builder.Property(r => r.Kind).HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.TypeBefore).HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.TypeAfter).HasConversion<string>().HasMaxLength(16);
+        // Named explicitly: the first generated migration left these two get-only columns out (plan 0009, amendment).
+        builder.Property(r => r.PlaceBefore);
+        builder.Property(r => r.PlaceAfter);
         builder.HasIndex(r => new { r.TenantId, r.PositionId, r.At });
         builder.HasIndex(r => r.CriterionId);
         builder.HasOne<Position>().WithMany().HasForeignKey(r => r.PositionId).OnDelete(DeleteBehavior.Restrict);
