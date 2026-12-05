@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http } from 'msw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { aCriterion, aPosition, meReturns, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
-import { isInsideInert, refuseFocusInsideInert } from '../test/inert';
+import { isInsideInert } from '../test/inert';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import type { Criterion } from './criterionBadges';
@@ -37,13 +37,6 @@ async function focusRestsOn(element: () => HTMLElement) {
 }
 
 describe('Remove criterion dialog (spec 0009, AC-3, AC-9)', () => {
-  // A browser drops focus moved inside the page while the dialog keeps it inert; jsdom would not (VERIFY round 1, M-1).
-  let restoreFocus: () => void;
-  beforeEach(() => {
-    restoreFocus = refuseFocusInsideInert();
-  });
-  afterEach(() => restoreFocus());
-
   it('names the criterion, removes it on confirm, closes the gap, announces it and puts focus on the next row', async () => {
     const { organization, user, dialog, container } = await openDialog('A second criterion');
 
