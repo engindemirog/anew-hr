@@ -172,6 +172,36 @@
     position, criterion, kind, type and place before and after) in the same transaction; no free
     text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
   - **Criterion text and note** are shown as text nodes, never as markup.
+- **Candidates and applications (spec 0010):** HR Specialists and HR Managers record candidates, record
+  consent changes, add candidates to positions and read candidates; Hiring Managers, Administrators
+  and Employees get 403 on every candidate request, before any lookup. A position's applications
+  (`GET positions/{id}/applications`) are for HR and Hiring Managers, read through
+  `PositionVisibility`: a position not naming the Hiring Manager answers 404 exactly as an unknown
+  one. `CandidateRolesTests` pins the roles.
+  - **Masking is server-side, for every role (S2, BR-04):** the applications query projects straight
+    into `MaskedApplicationView` (id, candidate business id, stage, masked, applied time); only the
+    business id is read from the candidate row. `MaskedViewTests` refuses a member named like a name,
+    e-mail, phone or other contact data in the view or anything it holds (planted self-test), and an
+    integration test checks the raw JSON for HR and the Hiring Manager.
+  - **Personal data** (name, e-mail, phone) lives only in the `candidates` row. Change records hold
+    ids, kinds, consent statuses and the stage: no string and no date the candidate gave. Logs name a
+    candidate by business id only; requests, commands and answers carrying personal data or the
+    consent date override `ToString`, so MVC's Trace log of action arguments prints no value. A 400
+    names the refused fields with codes and never echoes a value.
+  - **Business ids** come from one atomic upsert on `candidate_number_counters` inside the creating
+    transaction, tenant written explicitly; a rollback gives the number back.
+  - **Lost updates:** a consent change carries the candidate's `version` (`xmin`); an older one
+    answers 409 `candidates.changed` and changes nothing.
+  - **Add vs close:** adding takes `SELECT status … FOR SHARE` on the position (tenant explicit),
+    refuses unless `Open`, then runs `INSERT … ON CONFLICT (tenant, candidate, position) DO NOTHING
+    RETURNING` (no row: 409 `applications.already-applied`). A close waits for the share lock, and a
+    waiting add re-reads a committed close. `FOR SHARE` does not change `xmin`, so an add never
+    invalidates an open position view. Lock order: position `FOR SHARE` → insert (`FOR KEY SHARE` on
+    tenant, candidate, position, user) → record. No path locks a candidate and then a position.
+  - **Record of changes:** recording a candidate and each consent change append one
+    `candidate_change_records` row, adding an application one `application_change_records` row, in
+    the same transaction. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
+  - **Names and titles** are shown as text nodes, never as markup.
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).
