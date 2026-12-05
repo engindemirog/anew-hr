@@ -210,6 +210,51 @@ public sealed class AnthropicProviderAdapterTests
         bed.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)1);
     }
 
+    /// <summary>
+    /// Review round 2, Low-2, through the real SDK: with adaptive thinking on (M-1), an answer opens with a
+    /// <c>thinking</c> block before the <c>text</c> block. The gateway reads the text only — the thinking never reaches
+    /// the answer reader — so the call is answered from the JSON alone, in one request.
+    /// </summary>
+    [Fact]
+    public async Task S0014_R2_L2_an_answer_with_a_thinking_block_before_the_text_is_answered_from_the_text_alone()
+    {
+        const string json = """{"suggestions":[]}""";
+        const string thinking = "The posting asks for C#. {\"suggestions\":[{\"text\":\"not an answer\"}]}";
+        string withThinking = JsonSerializer.Serialize(new
+        {
+            id = "msg_offline",
+            type = "message",
+            role = "assistant",
+            model = Model,
+            content = new object[]
+            {
+                new { type = "thinking", thinking, signature = "c2lnbmF0dXJlLW9mZmxpbmU=" },
+                new { type = "text", text = json },
+            },
+            stop_reason = "end_turn",
+            stop_sequence = (string?)null,
+            usage = new { input_tokens = 10, output_tokens = 50 },
+        });
+
+        // What the gateway reads: the response's text is exactly the JSON, with no thinking in it.
+        _handler.Script.Enqueue(_ => (HttpStatusCode.OK, withThinking));
+        ChatResponse response = await AskAsync();
+        response.Text.ShouldBe(json);
+
+        // And the gateway, over the same adapter: answered from the JSON, one request, one audit entry.
+        var bed = new EngineTestBed();
+        bed.Seed(bed.AdminA);
+        var gateway = new EngineGateway(bed.Actor, bed.Store, bed.Protector, [Adapter], bed.Store, bed.Store, bed.ProductVersion, bed.Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<EngineGateway>.Instance);
+        _handler.Script.Enqueue(_ => (HttpStatusCode.OK, withThinking));
+
+        EngineResult<CriteriaSuggestionAnswer> result = await gateway.RunAsync(CriteriaSuggestionTasks.SuggestFromPosting, new CriteriaSuggestionInput(PromptText.FromPostingText("Backend developer. C# required.")), Ct);
+
+        result.Unavailable.ShouldBeNull();
+        result.Value.ShouldNotBeNull().Suggestions.ShouldBeEmpty();
+        _handler.Requests.Count.ShouldBe(2, "one request for the direct read, one for the gateway: no re-ask");
+        bed.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)1);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "authentication_error", EngineUnavailableReason.KeyRejected)]
     [InlineData(HttpStatusCode.Forbidden, "permission_error", EngineUnavailableReason.KeyRejected)]

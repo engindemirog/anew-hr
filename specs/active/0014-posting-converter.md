@@ -54,7 +54,9 @@ and S6 touched: answered by the agent and written here, as ADR-0001 allows):
   checked against the criteria's wording; BR-12d's "rationales in the user's language" is about
   explanations, and a suggestion is a proposed criterion, not an explanation).
 - **Which suggestions are shown (BR-02 spirit, BR-05).** The answer must match its declared shape
-  exactly, or it is re-asked and finally *Engine unavailable* (spec 0013's gateway). Of a shape-valid
+  exactly, or it is re-asked and finally *Engine unavailable* (spec 0013's gateway). An answer stopped
+  at the output limit ends the call at once as *Engine unavailable* (invalid answer), with no re-ask:
+  asking again would spend the same limit on the same posting. Of a shape-valid
   answer, a suggestion is **set aside, never shown and never repaired** when: its passage is empty,
   longer than 500 characters, or not found in the posting text (compared exactly, after Unicode NFC normalization and white-space
   collapsing: runs of spaces and line breaks count as one space); its text is empty, longer than 200 characters or holds a
@@ -253,7 +255,10 @@ None left open.
 - **Revision 1** (fix round 1, review round 1 L-4; agent, delegated by Engin Demiroğ, ADR-0001, 2026-12-05) — AC-3 and
   Clarify (*Which suggestions are shown*): a passage is compared "exactly, after Unicode NFC normalization and white-space
   collapsing" instead of "exactly" with white space collapsed, so a posting pasted in decomposed form matches a passage
-  written composed. The comparison only: the stored passage stays as the engine sent it. Spec revisions: 1.
+  written composed. The comparison only: the stored passage stays as the engine sent it. Also Clarify (*Which
+  suggestions are shown*), from review round 1 M-1 as built in fix round 1 and named by review round 2 Low-1: an answer
+  stopped at the output limit ends the call at once as *Engine unavailable* (invalid answer), with no re-ask — recorded
+  in the same revision (fix rounds 1–2), no new one. Spec revisions: 1.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
