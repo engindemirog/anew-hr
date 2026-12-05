@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Security;
 using System.Text;
@@ -11,6 +12,15 @@ public sealed record DocxContent
 
     /// <summary>Rows of cells, after the paragraphs.</summary>
     public IReadOnlyList<IReadOnlyList<string>> Table { get; init; } = [];
+
+    /// <summary>Paragraphs after the tables.</summary>
+    public IReadOnlyList<string> TrailingParagraphs { get; init; } = [];
+
+    /// <summary>Rows of cells each holding several paragraphs (a layout table: a sidebar beside the main column).</summary>
+    public IReadOnlyList<IReadOnlyList<IReadOnlyList<string>>> LayoutTable { get; init; } = [];
+
+    /// <summary>Further relationships of the document part: (type, target, external).</summary>
+    public IReadOnlyList<(string Type, string Target, bool External)> Relationships { get; init; } = [];
 
     /// <summary>A text box (written as Word does: a drawing with a VML fallback holding the same text).</summary>
     public string? TextBox { get; init; }
@@ -64,7 +74,7 @@ public static class SyntheticDocx
         {
             Add(archive, "[Content_Types].xml", ContentTypes(content));
             Add(archive, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""");
-            Add(archive, "word/_rels/document.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdI" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/></Relationships>""");
+            Add(archive, "word/_rels/document.xml.rels", DocumentRelationships(content));
             Add(archive, "word/document.xml", Document(content));
             if (content.Header is not null)
             {
@@ -131,6 +141,19 @@ public static class SyntheticDocx
         return bytes;
     }
 
+    private static string DocumentRelationships(DocxContent content)
+    {
+        var rels = new StringBuilder("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rIdF" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rIdI" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>""");
+        int n = 0;
+        foreach ((string type, string target, bool external) in content.Relationships)
+        {
+            string mode = external ? " TargetMode=\"External\"" : string.Empty;
+            rels.Append(CultureInfo.InvariantCulture, $"<Relationship Id=\"rIdX{n++}\" Type=\"{SecurityElement.Escape(type)}\" Target=\"{SecurityElement.Escape(target)}\"{mode}/>");
+        }
+
+        return rels.Append("</Relationships>").ToString();
+    }
+
     private static string ContentTypes(DocxContent content)
     {
         var types = new StringBuilder("""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>""");
@@ -168,6 +191,34 @@ public static class SyntheticDocx
             }
 
             body.Append("</w:tbl>");
+        }
+
+        if (content.LayoutTable.Count > 0)
+        {
+            body.Append("<w:tbl>");
+            foreach (IReadOnlyList<IReadOnlyList<string>> row in content.LayoutTable)
+            {
+                body.Append("<w:tr>");
+                foreach (IReadOnlyList<string> cell in row)
+                {
+                    body.Append("<w:tc>");
+                    foreach (string paragraph in cell)
+                    {
+                        body.Append(Paragraph(paragraph));
+                    }
+
+                    body.Append("</w:tc>");
+                }
+
+                body.Append("</w:tr>");
+            }
+
+            body.Append("</w:tbl>");
+        }
+
+        foreach (string paragraph in content.TrailingParagraphs)
+        {
+            body.Append(Paragraph(paragraph));
         }
 
         if (content.TextBox is { } box)

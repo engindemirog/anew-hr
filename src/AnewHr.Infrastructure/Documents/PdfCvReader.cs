@@ -14,7 +14,8 @@ namespace AnewHr.Infrastructure.Documents;
 /// and no external process. Only the pages' text is read, in content order: no annotation, attachment, form, link, action
 /// or image is followed or decoded, and nothing in the file runs. A PDF that needs a password is refused as protected; one
 /// with only usage restrictions (it opens with the empty password) is read. A PDF over the page limit, or one that does
-/// not parse (damaged, truncated), is refused.
+/// not parse (damaged, truncated), is refused; so is one whose compressed streams inflate past the budget or whose objects
+/// nest too deep, checked before PdfPig reads it (<see cref="PdfStreamScan"/>).
 /// </summary>
 internal static class PdfCvReader
 {
@@ -26,6 +27,8 @@ internal static class PdfCvReader
             throw new FileRefusedException(FileRefusedException.Damaged);
         }
 
+        // PdfPig has no decompression or nesting limit: a 5 MB PDF is not a 5 MB parse (review M-1).
+        PdfStreamScan.Check(file, limits, deadline);
         try
         {
             using PdfDocument document = PdfDocument.Open(file, new ParsingOptions

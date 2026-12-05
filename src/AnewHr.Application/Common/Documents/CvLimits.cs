@@ -28,6 +28,15 @@ public sealed record CvLimits
     /// <summary>No DOCX entry may expand more than 100 times its packed size.</summary>
     public int MaxExpansionRatio { get; init; } = 100;
 
+    /// <summary>
+    /// A PDF's compressed streams may inflate to at most 50 MB in total (fix round 1, review M-1): PdfPig sets no limit, and
+    /// a 1 MB file can inflate to 1 GB.
+    /// </summary>
+    public long MaxPdfInflatedBytes { get; init; } = 50L * 1024 * 1024;
+
+    /// <summary>A PDF's dictionaries and arrays may nest at most 100 deep (fix round 1, review M-1).</summary>
+    public int MaxPdfNestingDepth { get; init; } = 100;
+
     /// <summary>Reading stops after 10 seconds and the file is refused.</summary>
     public TimeSpan ReadTimeLimit { get; init; } = TimeSpan.FromSeconds(10);
 

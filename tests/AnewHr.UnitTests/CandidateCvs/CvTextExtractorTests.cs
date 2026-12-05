@@ -77,8 +77,7 @@ public sealed class CvTextExtractorTests
         read.Sections.Single().Text.Split('\n').ShouldBe(
         [
             .. SyntheticCvs.TurkishDocxParagraphs,
-            "Diller",
-            "İngilizce (C1), Almanca (B1)",
+            "Diller	İngilizce (C1), Almanca (B1)", // fix round 1 (review H-1): a table row is one line, cells joined by a tab
             "Sertifika: Azure Developer Associate (2022)",
         ]);
         read.Sections.Single().Text.ShouldNotContain("Sayfa 1");
