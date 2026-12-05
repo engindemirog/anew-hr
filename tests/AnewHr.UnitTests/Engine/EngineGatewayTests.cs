@@ -296,6 +296,89 @@ public sealed class EngineGatewayTests
         _bed.Store.Saves.ShouldBe(0, "the gateway never saves a caller's unsaved change with its audit entry");
     }
 
+    /// <summary>Review round 1, I-4: an ambient <c>System.Transactions</c> transaction is a transaction too.</summary>
+    [Fact]
+    public async Task S0014_AC9_B85_a_call_inside_an_ambient_transaction_scope_is_refused_before_anything_happens()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(Valid);
+
+        using (new System.Transactions.TransactionScope(System.Transactions.TransactionScopeAsyncFlowOption.Enabled))
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => RunAsync());
+        }
+
+        _bed.Provider.Requests.ShouldBeEmpty("no provider call inside an ambient transaction");
+        _bed.Store.Entries.ShouldBeEmpty();
+        _bed.Store.Saves.ShouldBe(0);
+    }
+
+    /// <summary>
+    /// Review round 1, M-1: an answer stopped at the output limit is cut off, not merely malformed. Asking again
+    /// spends the same limit on the same input, so the call ends at once as <i>Engine unavailable</i> (invalid
+    /// answer) with one audit entry — even when the cut-off text happens to parse.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"label":"Backend","verdict":"met","quotes":["five""")]
+    [InlineData(Valid)]
+    public async Task S0014_M1_an_answer_stopped_at_the_output_limit_ends_the_call_as_invalid_answer_without_a_re_ask(string cutOff)
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.AnswerCutOff(cutOff);
+        _bed.Provider.Answer(Valid);
+
+        EngineResult<ProbeAnswer> result = await RunAsync();
+
+        (result.IsAnswered, result.Value, result.Unavailable).ShouldBe((false, null, EngineUnavailableReason.InvalidAnswer));
+        _bed.Provider.Requests.Count.ShouldBe(1, "no re-ask after a cut-off answer");
+        _bed.Provider.Answers.Count.ShouldBe(1);
+        AuditEngineDetail detail = _bed.Store.Entries.ShouldHaveSingleItem().Detail;
+        (detail.Outcome, detail.Attempts).ShouldBe((EngineOutcome.InvalidAnswer, (short)1));
+    }
+
+    [Fact]
+    public async Task S0014_M1_a_cut_off_answer_after_an_invalid_one_ends_the_call_on_the_second_attempt()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer("prose");
+        _bed.Provider.AnswerCutOff("""{"label":""");
+        _bed.Provider.Answer(Valid);
+
+        EngineResult<ProbeAnswer> result = await RunAsync();
+
+        result.Unavailable.ShouldBe(EngineUnavailableReason.InvalidAnswer);
+        _bed.Provider.Requests.Count.ShouldBe(2);
+        _bed.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)2);
+    }
+
+    [Fact]
+    public async Task S0014_M1_a_task_without_an_effort_sends_none_and_the_default_output_limit()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(Valid);
+
+        await RunAsync();
+
+        ChatOptions options = _bed.Provider.Requests.ShouldHaveSingleItem().Options.ShouldNotBeNull();
+        options.MaxOutputTokens.ShouldBe(16000);
+        options.Reasoning.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(EngineEffort.Low, ReasoningEffort.Low)]
+    [InlineData(EngineEffort.Medium, ReasoningEffort.Medium)]
+    [InlineData(EngineEffort.High, ReasoningEffort.High)]
+    public async Task S0014_M1_a_task_s_effort_reaches_the_provider_as_its_reasoning_effort(EngineEffort effort, ReasoningEffort expected)
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(Valid);
+        var task = new EngineTask<ProbeInput, ProbeAnswer>(EnginePurpose.ConnectionTest, "Answer in the given shape.", "probe-1") { Effort = effort };
+
+        await _bed.Gateway.RunAsync(task, Input, EngineTestBed.Ct);
+
+        _bed.Provider.Requests.ShouldHaveSingleItem().Options.ShouldNotBeNull().Reasoning.ShouldNotBeNull().Effort.ShouldBe(expected);
+    }
+
     [Fact]
     public async Task S0014_an_answer_carries_the_model_and_engine_version_of_the_call_that_gave_it()
     {

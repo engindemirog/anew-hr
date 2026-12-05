@@ -18,15 +18,15 @@ namespace AnewHr.Application.Common.Engine;
 /// <item>the task's instructions as the system text, the prompt input as one JSON document in the user text, marked as
 /// data apart from the instructions (docs/security.md, Prompt injection), and the answer's JSON schema as the
 /// response format — no sampling options, no assistant prefill;</item>
-/// <item>at most three attempts of at most 120 seconds each; an answer not exactly the task's shape is asked again, a
-/// provider failure ends the call (the provider adapter has already made its quick retries);</item>
+/// <item>at most three attempts of at most 120 seconds each; an answer not exactly the task's shape is asked again, an
+/// answer stopped at the output limit and a provider failure end the call (the provider adapter has already made its quick retries);</item>
 /// <item>exactly one audit entry for the call, appended in its own unit of work after the call ends, whatever the
 /// outcome: who, when, purpose, provider, model, engine version, outcome, attempts and duration — no prompt, no answer,
 /// no key and no personal data.</item>
 /// </list>
 /// It runs outside any database transaction and must be called with no unsaved change pending: the audit entry is
 /// saved on its own, a slow provider call must never hold a lock, and a caller's rollback must never take the entry with it.
-/// Spec 0014 (B-85) makes that a run-time guard: a call inside an open transaction or with pending changes is refused
+/// Spec 0014 (B-85) makes that a run-time guard: a call inside an open transaction (the unit of work's, or an ambient <c>System.Transactions</c> one) or with pending changes is refused
 /// with <see cref="InvalidOperationException"/> before anything else happens — no set-up read, no provider call, no entry.
 /// </summary>
 public sealed partial class EngineGateway(
@@ -58,7 +58,7 @@ public sealed partial class EngineGateway(
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(input);
-        if (unitOfWork.HasOpenTransaction || unitOfWork.HasPendingChanges)
+        if (unitOfWork.HasOpenTransaction || unitOfWork.HasPendingChanges || System.Transactions.Transaction.Current is not null)
         {
             throw new InvalidOperationException(
                 "The engine gateway is called outside any database transaction and with no unsaved change pending (spec 0014, B-85).");
@@ -99,6 +99,15 @@ public sealed partial class EngineGateway(
         _ => EngineOutcome.InvalidAnswer,
     };
 
+    /// <summary>The task's effort as the provider-neutral reasoning option, or none for the model's default (M-1).</summary>
+    internal static ReasoningOptions? ReasoningOf(EngineEffort effort) => effort switch
+    {
+        EngineEffort.Low => new ReasoningOptions { Effort = ReasoningEffort.Low },
+        EngineEffort.Medium => new ReasoningOptions { Effort = ReasoningEffort.Medium },
+        EngineEffort.High => new ReasoningOptions { Effort = ReasoningEffort.High },
+        _ => null,
+    };
+
     /// <summary>The two messages of an attempt: the instructions, then the input as delimited data (AC-6, AC-9).</summary>
     internal static List<ChatMessage> MessagesOf<TInput>(string instructions, TInput input)
         where TInput : IPromptInput =>
@@ -132,6 +141,7 @@ public sealed partial class EngineGateway(
         {
             ModelId = setup.Model,
             MaxOutputTokens = task.MaxOutputTokens,
+            Reasoning = ReasoningOf(task.Effort),
             ResponseFormat = ChatResponseFormat.ForJsonSchema(StrictAnswerReader.SchemaOf<TOutput>(), typeof(TOutput).Name, "The answer, exactly in this shape."),
         };
 
@@ -152,6 +162,13 @@ public sealed partial class EngineGateway(
             catch (EngineProviderException failure)
             {
                 return EngineResult<TOutput>.EngineUnavailable(failure.Reason);
+            }
+
+            // Stopped at the output limit (review round 1, M-1): cut off, not merely malformed. Asking again spends the same
+            // limit on the same input, so the call ends here, whatever the cut-off text happens to parse as.
+            if (response.FinishReason == ChatFinishReason.Length)
+            {
+                return EngineResult<TOutput>.EngineUnavailable(EngineUnavailableReason.InvalidAnswer);
             }
 
             if (StrictAnswerReader.TryRead(response.Text, out TOutput? answer) && answer is not null)

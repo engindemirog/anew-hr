@@ -206,7 +206,8 @@
   named like identity data (name, e-mail, phone, consent, birth, age, gender, photo, …): the build
   fails. Name, age, gender, contact data and photo never reach the LLM (S2, S7). Instructions go as
   system text; the input as one delimited JSON data block; the answer is read only if it is exactly
-  the task's schema (at most two re-asks, then *Engine unavailable*).
+  the task's schema (at most two re-asks, then *Engine unavailable*); an answer stopped at the output limit is
+  not asked again (spec 0014, review round 1, M-1).
 - **First caller: the posting-to-criteria converter (spec 0014).** Its prompt input is one posting text
   (`CriteriaSuggestionInput.PostingText`); no title, unit, criterion, name, organization or id is sent
   (proven on the request the provider receives). The instructions treat the posting as data, ask for

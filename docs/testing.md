@@ -259,3 +259,10 @@ obvious gets an ADR.
   in English whose every passage is a sentence of the posting, few or none set aside, and an audit entry with
   purpose *Criteria suggestion*, outcome *Succeeded*. Repeat with `muhasebe-tr.txt` (Turkish suggestions). The
   result also decides spec 0013's 400 `invalid_request_error` mapping (B-88).
+  **Long posting** (review round 1, M-1): repeat with a synthetic posting of about 20,000 characters in English
+  and one in Turkish (the two postings above repeated with numbered sections until they reach that length — no
+  real name, organization or contact); record for each the duration, the output tokens and the stop reason
+  (the provider console or a local debugger on the adapter, never a log of the answer). Expected: stop reason
+  `end_turn` well within the 16,000-token limit at medium effort. A `max_tokens` stop ends the call at once as
+  *Engine unavailable* (invalid answer, one attempt on the audit entry, no re-ask); if it happens, lowering the
+  effort or raising the limit with streaming is decided with these figures (B-88).

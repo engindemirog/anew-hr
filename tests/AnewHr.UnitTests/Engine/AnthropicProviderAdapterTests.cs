@@ -151,6 +151,65 @@ public sealed class AnthropicProviderAdapterTests
         item.GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ShouldBe(["required", "preferred"]);
     }
 
+    /// <summary>
+    /// Review round 1, M-1, on the wire: the converter asks for medium effort explicitly (the SDK sends it as
+    /// <c>output_config.effort</c> beside the answer's format, with adaptive thinking, the only thinking mode Claude
+    /// Opus 5.5 and Claude Sonnet 5.5 accept) within a 16,000-token limit of a non-streaming call.
+    /// </summary>
+    [Theory]
+    [InlineData(EngineModelCatalogue.ClaudeOpus55)]
+    [InlineData(EngineModelCatalogue.ClaudeSonnet55)]
+    public async Task S0014_M1_the_suggestion_request_asks_for_medium_effort_with_adaptive_thinking_within_16000_output_tokens(string model)
+    {
+        var bed = new EngineTestBed();
+        bed.Seed(bed.AdminA, model: model);
+        var gateway = new EngineGateway(bed.Actor, bed.Store, bed.Protector, [Adapter], bed.Store, bed.Store, bed.ProductVersion, bed.Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<EngineGateway>.Instance);
+        _handler.Script.Enqueue(_ => (HttpStatusCode.OK, MessageAnswer("""{"suggestions":[]}""")));
+
+        await gateway.RunAsync(CriteriaSuggestionTasks.SuggestFromPosting, new CriteriaSuggestionInput(PromptText.FromPostingText("Backend developer. C# required.")), Ct);
+
+        using JsonDocument body = JsonDocument.Parse(_handler.Requests.ShouldHaveSingleItem().Body!);
+        JsonElement root = body.RootElement;
+        root.GetProperty("model").GetString().ShouldBe(model);
+        root.GetProperty("max_tokens").GetInt32().ShouldBe(16000);
+        root.GetProperty("output_config").GetProperty("effort").GetString().ShouldBe("medium");
+        root.GetProperty("output_config").GetProperty("format").GetProperty("type").GetString().ShouldBe("json_schema");
+        root.GetProperty("thinking").GetProperty("type").GetString().ShouldBe("adaptive");
+        root.GetProperty("thinking").TryGetProperty("budget_tokens", out _).ShouldBeFalse("a thinking budget is refused by both models");
+        (root.TryGetProperty("stream", out JsonElement stream) && stream.ValueKind == JsonValueKind.True).ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// Review round 1, M-1, through the real SDK: a <c>stop_reason</c> of <c>max_tokens</c> reaches the gateway as
+    /// the finish reason Length, which ends the call as invalid answer after one request — no re-ask.
+    /// </summary>
+    [Fact]
+    public async Task S0014_M1_a_max_tokens_stop_ends_the_call_as_invalid_answer_after_one_request()
+    {
+        var bed = new EngineTestBed();
+        bed.Seed(bed.AdminA);
+        var gateway = new EngineGateway(bed.Actor, bed.Store, bed.Protector, [Adapter], bed.Store, bed.Store, bed.ProductVersion, bed.Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<EngineGateway>.Instance);
+        string cutOff = JsonSerializer.Serialize(new
+        {
+            id = "msg_offline",
+            type = "message",
+            role = "assistant",
+            model = Model,
+            content = new[] { new { type = "text", text = """{"suggestions":[{"text":"En az 5 yıl C#","type":"requ""" } },
+            stop_reason = "max_tokens",
+            stop_sequence = (string?)null,
+            usage = new { input_tokens = 5000, output_tokens = 16000 },
+        });
+        _handler.Script.Enqueue(_ => (HttpStatusCode.OK, cutOff));
+        _handler.Script.Enqueue(_ => (HttpStatusCode.OK, MessageAnswer("""{"suggestions":[]}""")));
+
+        EngineResult<CriteriaSuggestionAnswer> result = await gateway.RunAsync(CriteriaSuggestionTasks.SuggestFromPosting, new CriteriaSuggestionInput(PromptText.FromPostingText("Backend developer. C# required.")), Ct);
+
+        result.Unavailable.ShouldBe(EngineUnavailableReason.InvalidAnswer);
+        _handler.Requests.Count.ShouldBe(1, "no re-ask after a cut-off answer");
+        bed.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)1);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "authentication_error", EngineUnavailableReason.KeyRejected)]
     [InlineData(HttpStatusCode.Forbidden, "permission_error", EngineUnavailableReason.KeyRejected)]

@@ -42,6 +42,12 @@ public sealed partial class EngineTask<TInput, TOutput>
     /// <summary>The answer's output limit; large enough that a shape-valid answer is not cut off.</summary>
     public int MaxOutputTokens { get; init; } = 16000;
 
+    /// <summary>
+    /// The reasoning effort asked of the model, or none for the provider's default. Thinking counts against
+    /// <see cref="MaxOutputTokens"/>, so a lower effort leaves more of the limit to the answer (review round 1, M-1).
+    /// </summary>
+    public EngineEffort Effort { get; init; }
+
     [GeneratedRegex("^[0-9A-Za-z.-]{1,31}$", RegexOptions.CultureInvariant)]
     private static partial Regex VersionPattern();
 }
