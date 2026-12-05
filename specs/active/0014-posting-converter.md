@@ -1,6 +1,6 @@
 # Spec 0014 — Posting-to-criteria converter
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0014-plan.md`
