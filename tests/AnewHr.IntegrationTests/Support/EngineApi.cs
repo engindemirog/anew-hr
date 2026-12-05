@@ -22,9 +22,9 @@ namespace AnewHr.IntegrationTests.Support;
 public sealed class EngineInstall : IAsyncDisposable
 {
     public const string Url = "/api/v1/engine-provider";
-    public const string KeyA = "test-key-acme-organization-0000-7Qx2";
-    public const string KeyB = "test-key-acme-organization-1111-9zZ1";
-    public const string GlobexKey = "test-key-globex-organization-2222-4Gg4";
+    public const string KeyA = "test-key-acme-organization-0000-7Qx2"; // gitleaks:allow fake provider key fixture, not a credential
+    public const string KeyB = "test-key-acme-organization-1111-9zZ1"; // gitleaks:allow fake provider key fixture, not a credential
+    public const string GlobexKey = "test-key-globex-organization-2222-4Gg4"; // gitleaks:allow fake provider key fixture, not a credential
 
     private EngineInstall(AnewHrApiFactory factory, FakeTimeProvider clock, FakeProviderAdapter provider)
     {

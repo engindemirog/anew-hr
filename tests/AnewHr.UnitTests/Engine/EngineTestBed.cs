@@ -19,8 +19,8 @@ namespace AnewHr.UnitTests.Engine;
 /// </summary>
 public sealed class EngineTestBed
 {
-    public const string KeyA = "test-key-organization-a-0000-7Qx2";
-    public const string KeyB = "test-key-organization-b-1111-9zZ1";
+    public const string KeyA = "test-key-organization-a-0000-7Qx2"; // gitleaks:allow fake provider key fixture, not a credential
+    public const string KeyB = "test-key-organization-b-1111-9zZ1"; // gitleaks:allow fake provider key fixture, not a credential
 
     public EngineTestBed()
     {

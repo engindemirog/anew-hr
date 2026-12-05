@@ -7,7 +7,7 @@ import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL } from './engineProviderApi';
 
-const NEW_KEY = 'test-key-acme-organization-1111-9zZ1';
+const NEW_KEY = 'test-key-acme-organization-1111-9zZ1'; // gitleaks:allow fake provider key fixture, not a credential
 
 async function openSetUp(language = 'en', extra: Parameters<typeof server.use> = []) {
   const organization = engineOrganization({});
