@@ -120,6 +120,7 @@ public static partial class DatabaseRights
         $rights$;
         """;
 
-    [GeneratedRegex("^[a-z_][a-z0-9_]{0,62}$")]
+    // \z, not $: $ also matches before a trailing newline (review round 1, I-1).
+    [GeneratedRegex(@"^[a-z_][a-z0-9_]{0,62}\z")]
     private static partial Regex RoleName();
 }

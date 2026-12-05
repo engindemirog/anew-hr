@@ -41,6 +41,7 @@ public sealed class AppRoleNameTests
     [InlineData("app\"; DROP TABLE users; --")]
     [InlineData("1app")]
     [InlineData("anewhr app")]
+    [InlineData("anewhr_app\n")]
     [InlineData("a234567890123456789012345678901234567890123456789012345678901234")]
     public void AppRole_NotAPlainLowerCaseName_IsRefusedWithoutRepeatingIt(string name)
     {
