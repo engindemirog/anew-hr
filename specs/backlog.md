@@ -141,5 +141,5 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
 - **B-69** — The pipeline board has no drag and drop, no sorting by match, no filters and no paging; 500 applications per position are shown at most — Source: spec 0011, ANALYZE (Limits) — Severity: Info
   — Recommendation: sorting and filters with the engine's match data (brief Screen 2 "Sıralama: Eşleşme skoru"); drag and drop only as a shortcut that still opens the rationale dialog — Deferred by: agent (delegated, ADR-0001), 2026-12-05, volumes are small in v1 and every move needs a written rationale
 
-- **B-70** — Position details' Applications card (spec 0010) still lists archived applications with their stage and no archived mark; only the Pipeline shows them apart — Source: spec 0011, BUILD — Severity: Info
+- **B-80** — Position details' Applications card (spec 0010) still lists archived applications with their stage and no archived mark; only the Pipeline shows them apart — Source: spec 0011, BUILD — Severity: Info
   — Recommendation: add the archived flag to 0010's masked view and show ARCHIVED on the card, or list active applications only with a link to the Archived list — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, 0010's view is outside this slice and the Pipeline is the decision screen
