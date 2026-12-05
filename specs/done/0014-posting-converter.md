@@ -1,6 +1,6 @@
 # Spec 0014 — Posting-to-criteria converter
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0014-plan.md`
@@ -240,16 +240,16 @@ None left open.
 
 ## Acceptance criteria
 
-- [ ] AC-1 — On a *Draft* with a posting text and fewer than 30 criteria, an HR Specialist or HR Manager asks for suggestions and sees them in the engine's order, each with text, type badge, note, the quoted posting passage and the ENGINE SUGGESTION pill, under the model and time; a reload shows the same list; no criterion is added. Asking is refused with its reason on an *Open* or *Closed* position, with an empty or spaces-only posting text, and at 30 criteria (29 is allowed).
-- [ ] AC-2 — The request sent to the provider holds the position's posting text as its only data, apart from the instructions, which ask for suggestions in the posting's language with exact passages; no title, unit, criterion, name or id is sent. The prompt input is a single posting text (A9 holds).
-- [ ] AC-3 — Of a shape-valid answer, a suggestion is set aside and counted — never shown, never repaired — when its passage is empty, over 500 characters or not in the posting (compared exactly, after Unicode NFC normalization and white-space collapsing: runs of spaces and line breaks count as one space; case counts); its text is empty, over 200 characters or holds a line break; its note is empty or over 500 characters; or its text repeats an earlier suggestion of the answer. Passages of exactly 500, texts of 200 and notes of 500 characters are kept; of 31 valid suggestions the first 30 are kept and one is counted; an answer of no suggestions shows "no criteria found". Proven on the engine evaluation set (synthetic English and Turkish postings, replayed answers).
-- [ ] AC-4 — *Accept* adds the suggestion as a criterion (text, type, note) last in the order, shown with "From engine suggestion", and records *accepted*; *Edit and accept* adds the criterion as edited and records *accepted with changes* when text, type or note differs after trimming, else *accepted*; the stored suggestion keeps the engine's words either way. Accepting is refused, with nothing changed, under spec 0009's rules (no longer a draft, 30 criteria, same text as an existing criterion, field rules, changed meanwhile).
-- [ ] AC-5 — *Dismiss* takes the suggestion off the list and records *dismissed*, adding no criterion. A suggestion already decided (also by another person meanwhile) is refused "already decided"; of two decisions at the same moment one succeeds.
-- [ ] AC-6 — Asking again shows the new answer's suggestions; undecided suggestions of earlier answers are replaced (no longer shown; deciding one is refused "replaced") and decided ones stay decided. When undecided ones remain, the confirmation names their number and cancelling it sends nothing. Once the position opens, the card is not shown and every decision is refused "no longer a draft".
-- [ ] AC-7 — When the engine is *Not configured*, *Key rejected*, *Model not available*, *Provider unreachable*, *Rate limited*, at its *Time limit*, or gives an *Invalid answer*, its message is shown and announced, nothing is stored, and the earlier list stays unchanged.
-- [ ] AC-8 — Hiring Managers (also of the position), Administrators and Employees are refused asking, reading and deciding suggestions and see neither the button nor the card; a position or suggestion of another organization answers "not found"; organization A's request uses only A's set-up (with A set up and B not, B gets *Not configured*).
-- [ ] AC-9 — Every request that reaches the gateway appends exactly one audit entry with purpose *Criteria suggestion*, whether answered, unavailable or cancelled; every decision appends exactly one record (actor, time, suggestion, kind, criterion created) with no free text, which can be neither changed nor removed, nor can a stored suggestion; an accept also writes spec 0009's "added" record; refused requests record nothing. The engine call is made with no open database transaction and no unsaved changes (B-85), proven by a test that fails when it is.
-- [ ] AC-10 — The Suggest button, the Engine suggestions card and its dialogs show every state listed in User experience, in English and Turkish, at 360 and 1440 px, within the brief's frame (Design reference). Row buttons carry the suggestion's text in their names, focus moves as described, results and errors are announced, every action works from the keyboard, and nothing is shown by colour alone. Every new key is at the end of both locale files, uses strict `{{name}}` placeholders, and is in the text catalogue.
+- [x] AC-1 — On a *Draft* with a posting text and fewer than 30 criteria, an HR Specialist or HR Manager asks for suggestions and sees them in the engine's order, each with text, type badge, note, the quoted posting passage and the ENGINE SUGGESTION pill, under the model and time; a reload shows the same list; no criterion is added. Asking is refused with its reason on an *Open* or *Closed* position, with an empty or spaces-only posting text, and at 30 criteria (29 is allowed).
+- [x] AC-2 — The request sent to the provider holds the position's posting text as its only data, apart from the instructions, which ask for suggestions in the posting's language with exact passages; no title, unit, criterion, name or id is sent. The prompt input is a single posting text (A9 holds).
+- [x] AC-3 — Of a shape-valid answer, a suggestion is set aside and counted — never shown, never repaired — when its passage is empty, over 500 characters or not in the posting (compared exactly, after Unicode NFC normalization and white-space collapsing: runs of spaces and line breaks count as one space; case counts); its text is empty, over 200 characters or holds a line break; its note is empty or over 500 characters; or its text repeats an earlier suggestion of the answer. Passages of exactly 500, texts of 200 and notes of 500 characters are kept; of 31 valid suggestions the first 30 are kept and one is counted; an answer of no suggestions shows "no criteria found". Proven on the engine evaluation set (synthetic English and Turkish postings, replayed answers).
+- [x] AC-4 — *Accept* adds the suggestion as a criterion (text, type, note) last in the order, shown with "From engine suggestion", and records *accepted*; *Edit and accept* adds the criterion as edited and records *accepted with changes* when text, type or note differs after trimming, else *accepted*; the stored suggestion keeps the engine's words either way. Accepting is refused, with nothing changed, under spec 0009's rules (no longer a draft, 30 criteria, same text as an existing criterion, field rules, changed meanwhile).
+- [x] AC-5 — *Dismiss* takes the suggestion off the list and records *dismissed*, adding no criterion. A suggestion already decided (also by another person meanwhile) is refused "already decided"; of two decisions at the same moment one succeeds.
+- [x] AC-6 — Asking again shows the new answer's suggestions; undecided suggestions of earlier answers are replaced (no longer shown; deciding one is refused "replaced") and decided ones stay decided. When undecided ones remain, the confirmation names their number and cancelling it sends nothing. Once the position opens, the card is not shown and every decision is refused "no longer a draft".
+- [x] AC-7 — When the engine is *Not configured*, *Key rejected*, *Model not available*, *Provider unreachable*, *Rate limited*, at its *Time limit*, or gives an *Invalid answer*, its message is shown and announced, nothing is stored, and the earlier list stays unchanged.
+- [x] AC-8 — Hiring Managers (also of the position), Administrators and Employees are refused asking, reading and deciding suggestions and see neither the button nor the card; a position or suggestion of another organization answers "not found"; organization A's request uses only A's set-up (with A set up and B not, B gets *Not configured*).
+- [x] AC-9 — Every request that reaches the gateway appends exactly one audit entry with purpose *Criteria suggestion*, whether answered, unavailable or cancelled; every decision appends exactly one record (actor, time, suggestion, kind, criterion created) with no free text, which can be neither changed nor removed, nor can a stored suggestion; an accept also writes spec 0009's "added" record; refused requests record nothing. The engine call is made with no open database transaction and no unsaved changes (B-85), proven by a test that fails when it is.
+- [x] AC-10 — The Suggest button, the Engine suggestions card and its dialogs show every state listed in User experience, in English and Turkish, at 360 and 1440 px, within the brief's frame (Design reference). Row buttons carry the suggestion's text in their names, focus moves as described, results and errors are announced, every action works from the keyboard, and nothing is shown by colour alone. Every new key is at the end of both locale files, uses strict `{{name}}` placeholders, and is in the text catalogue.
 
 ## Change log
 - **Revision 1** (fix round 1, review round 1 L-4; agent, delegated by Engin Demiroğ, ADR-0001, 2026-12-05) — AC-3 and
@@ -261,17 +261,17 @@ None left open.
   in the same revision (fix rounds 1–2), no new one. Spec revisions: 1.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 (revision 1: NFC passage comparison from review round 1 L-4, and the cut-off answer named in Clarify from review round 2 Low-1, both in fix rounds 1–2) |
+| Fix rounds | 2 (fix-1 re-reviewed and re-verified; fix-2, Low and Info only, goes to a final independent review of its diff before merge); review 2 rounds, VERIFY 2 rounds |
+| Review findings: real / noise / deferred | 18 / 2 / 3 (review rounds 1–2 and VERIFY rounds 1–2 per the plan's triage; VERIFY round 1 Info-1 merged into review L-2, counted once; noise: VERIFY round 1 Info-4, Info-6; deferred: VERIFY round 1 L-2 → B-110, Info-5 → B-111, VERIFY round 2 Info-2 → B-113. Builder rows not counted: B-112, a test-infrastructure flake seen in BUILD) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |
