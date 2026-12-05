@@ -31,7 +31,11 @@ public sealed record CandidateDetails(
     bool RetentionEnded,
     DateTimeOffset CreatedAt,
     uint Version,
-    IReadOnlyList<CandidateApplication> Applications);
+    IReadOnlyList<CandidateApplication> Applications)
+{
+    /// <summary>Personal data: a log line names the candidate by business id only (AC-9).</summary>
+    public override string ToString() => $"{nameof(CandidateDetails)} {{ Id = {Id}, BusinessId = {BusinessId} }}";
+}
 
 public sealed class GetCandidateQueryHandler(CandidateManagement management)
     : IRequestHandler<GetCandidateQuery, CandidateDetails>

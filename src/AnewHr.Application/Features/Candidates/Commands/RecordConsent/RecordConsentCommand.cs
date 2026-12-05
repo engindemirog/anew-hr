@@ -16,6 +16,9 @@ namespace AnewHr.Application.Features.Candidates.Commands.RecordConsent;
 public sealed record RecordConsentCommand(Guid CandidateId, string Status, string? Date, uint Version) : IRequest<CandidateDetails>, ISecuredRequest
 {
     public string[] Roles => [Common.Security.Roles.HrSpecialist, Common.Security.Roles.HrManager];
+
+    /// <summary>The consent date is a date the candidate gave: it never reaches a log line (AC-9).</summary>
+    public override string ToString() => $"{nameof(RecordConsentCommand)} {{ CandidateId = {CandidateId}, Status = {Status}, Version = {Version} }}";
 }
 
 public sealed class RecordConsentCommandValidator : AbstractValidator<RecordConsentCommand>

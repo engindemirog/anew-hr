@@ -18,6 +18,9 @@ public sealed record RecordCandidateCommand(string FullName, string? Email, stri
     : IRequest<RecordedCandidate>, ISecuredRequest
 {
     public string[] Roles => [Common.Security.Roles.HrSpecialist, Common.Security.Roles.HrManager];
+
+    /// <summary>Personal data: the text form names no value, so no log line can hold one (AC-9).</summary>
+    public override string ToString() => nameof(RecordCandidateCommand);
 }
 
 public sealed record RecordedCandidate(Guid Id, string BusinessId);

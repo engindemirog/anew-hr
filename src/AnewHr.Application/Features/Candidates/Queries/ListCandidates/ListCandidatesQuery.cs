@@ -13,7 +13,11 @@ public sealed record ListCandidatesQuery : IRequest<ListCandidatesResponse>, ISe
 
 public sealed record ListCandidatesResponse(IReadOnlyList<CandidateListItem> Candidates);
 
-public sealed record CandidateListItem(Guid Id, string BusinessId, string FullName, CandidateSource Source, ConsentStatus ConsentStatus, DateOnly RetentionEndsOn, bool RetentionEnded);
+public sealed record CandidateListItem(Guid Id, string BusinessId, string FullName, CandidateSource Source, ConsentStatus ConsentStatus, DateOnly RetentionEndsOn, bool RetentionEnded)
+{
+    /// <summary>Personal data: a log line names the candidate by business id only (AC-9).</summary>
+    public override string ToString() => $"{nameof(CandidateListItem)} {{ Id = {Id}, BusinessId = {BusinessId} }}";
+}
 
 public sealed class ListCandidatesQueryHandler(ICandidateRepository candidates, TimeProvider timeProvider)
     : IRequestHandler<ListCandidatesQuery, ListCandidatesResponse>
