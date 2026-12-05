@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using AnewHr.Application.Common.Security;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Common;
+using AnewHr.Domain.Engine;
 using AnewHr.Domain.Identity;
 using AnewHr.Domain.Localization;
 using AnewHr.Domain.Recruiting;
@@ -52,6 +53,16 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
 
     public DbSet<AuditRationale> AuditRationales => Set<AuditRationale>();
+
+    public DbSet<AuditEngineDetail> AuditEngineDetails => Set<AuditEngineDetail>();
+
+    public DbSet<EngineProviderSetup> EngineProviderSetups => Set<EngineProviderSetup>();
+
+    public DbSet<CriteriaSuggestionRun> CriteriaSuggestionRuns => Set<CriteriaSuggestionRun>();
+
+    public DbSet<CriterionSuggestion> CriterionSuggestions => Set<CriterionSuggestion>();
+
+    public DbSet<SuggestionDecision> SuggestionDecisions => Set<SuggestionDecision>();
 
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 

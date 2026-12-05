@@ -113,6 +113,43 @@ public sealed class CriteriaEndpointTests(PostgresFixture postgres) : IClassFixt
         CriteriaOf(ownText).Select(Shown).ShouldBe([(text200, "Required", note500), ("BACKEND experience", "Preferred", "Interview")]);
     }
 
+    /// <summary>
+    /// Spec 0014, VERIFY round 2 Info-1 (amendment A-12): the limits count characters (code points), as the database's
+    /// <c>varchar(200)</c>/<c>varchar(500)</c> do, not UTF-16 units — 200 astral characters (400 units) are a text, 201 are
+    /// too long, through add and edit alike.
+    /// </summary>
+    [Fact]
+    public async Task AC2_A12_add_and_edit_count_characters_200_astral_characters_are_saved_and_201_are_too_long()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid id = await install.Positions.CreatedAsync(sena);
+        string text200 = string.Concat(Enumerable.Repeat("😀", 200)), text201 = text200 + "😀";
+        string edited200 = string.Concat(Enumerable.Repeat("🚀", 200)), note500 = string.Concat(Enumerable.Repeat("📄", 500));
+
+        ApiResult added = await install.Positions.AddCriterionAsync(sena, id, await install.Positions.VersionAsync(sena, id), text200, "Required", note500);
+        added.Status.ShouldBe(HttpStatusCode.OK, added.Body);
+        Guid criterion = CriteriaOf(added).ShouldHaveSingleItem().GetProperty("id").GetGuid();
+        uint version = added.Json.GetProperty("version").GetUInt32();
+
+        foreach (ApiResult refused in new[]
+        {
+            await install.Positions.AddCriterionAsync(sena, id, version, text201, "Required", "CV"),
+            await install.Positions.EditCriterionAsync(sena, id, criterion, version, text201, "Required", "CV"),
+        })
+        {
+            refused.Status.ShouldBe(HttpStatusCode.BadRequest, refused.Body);
+            refused.Json.GetProperty("errors").GetProperty("text").EnumerateArray().Select(e => e.GetString()).ShouldBe(["validation.too-long"]);
+        }
+
+        (await install.Positions.VersionAsync(sena, id)).ShouldBe(version, "the refusals changed nothing");
+        ApiResult edited = await install.Positions.EditCriterionAsync(sena, id, criterion, version, edited200, "Preferred", note500);
+
+        edited.Status.ShouldBe(HttpStatusCode.OK, edited.Body);
+        CriteriaOf(await install.Positions.GetAsync(sena, id)).Select(Shown).ShouldBe([(edited200, "Preferred", note500)]);
+        (await install.CriterionRecordsAsync(id)).Count.ShouldBe(2, "one added, one edited; the refusals recorded nothing");
+    }
+
     [Fact]
     public async Task AC2_the_same_text_twice_in_one_position_is_refused_at_the_text_ignoring_case_and_spaces()
     {

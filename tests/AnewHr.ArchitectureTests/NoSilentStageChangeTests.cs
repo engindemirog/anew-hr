@@ -1,9 +1,12 @@
 using System.Reflection;
+using AnewHr.Application.Common.Engine;
 using AnewHr.Application.Common.Persistence;
+using AnewHr.Application.Features.EngineProviders;
 using AnewHr.Application.Features.Pipeline;
 using AnewHr.Application.Features.Pipeline.Commands.ArchiveApplication;
 using AnewHr.Application.Features.Pipeline.Commands.MoveApplication;
 using AnewHr.Application.Features.Pipeline.Commands.RestoreApplication;
+using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 using ArchUnitNET.Domain.Dependencies;
 using Shouldly;
@@ -15,7 +18,11 @@ namespace AnewHr.ArchitectureTests;
 /// Spec 0011, AC-5 (BR-01, S1, S6): no code changes an application's stage or archive state outside the pipeline's
 /// one write path. Only the three decision handlers call <see cref="JobApplication.Move"/>, <c>Archive</c> or
 /// <c>Restore</c>, each only through <see cref="PipelineDecisions"/>, and only <see cref="PipelineDecisions"/>
-/// appends to the audit log. A planted type proves the scan finds a silent change.
+/// appends a decision to the audit log. A planted type proves the scan finds a silent change.
+/// <para>Amended by plan 0013 (Amendments, A-1): the audit log also records engine calls and engine provider set-up
+/// changes, through a second <c>Append</c> overload that takes engine details instead of a rationale. The rule keeps
+/// what it guarded: the decision overload is still called by <see cref="PipelineDecisions"/> alone; the engine overload
+/// only by the engine gateway and the set-up's management; no other Application type touches the port.</para>
 /// </summary>
 public sealed class NoSilentStageChangeTests
 {
@@ -53,16 +60,44 @@ public sealed class NoSilentStageChangeTests
         }
     }
 
+    /// <summary>The outermost Application types that call the port's <c>Append</c> overload whose second parameter is <paramref name="second"/>.</summary>
+    internal static IReadOnlyList<string> AppendCallers(Type second, string inAssembly = "AnewHr.Application") =>
+        [.. Architecture.Types
+            .Where(t => t.Assembly.FullName.StartsWith(inAssembly, StringComparison.Ordinal))
+            .Where(t => t.Dependencies.OfType<MethodCallDependency>().Any(d =>
+                d.TargetMember.DeclaringType.FullName == typeof(IAuditLog).FullName
+                && d.TargetMember.Name == $"{nameof(IAuditLog.Append)}({typeof(AuditLogEntry).FullName},{second.FullName})"))
+            .Select(t => t.FullName.Split('+')[0])
+            .Distinct()
+            .Order()];
+
     [Fact]
     public void Only_the_write_path_appends_to_the_audit_log_and_the_port_only_appends()
     {
-        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append)]);
+        typeof(IAuditLog).GetMethods().Select(m => (m.Name, Parameters: string.Join(',', m.GetParameters().Select(p => p.ParameterType.Name)))).ShouldBe(
+            [(nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail")],
+            ignoreOrder: true);
+
+        // A decision on an application is appended by the pipeline's write path alone (spec 0011, unchanged).
+        AppendCallers(typeof(AuditRationale)).ShouldBe([typeof(PipelineDecisions).FullName!]);
+
+        // An engine call or set-up change by the gateway and the set-up's management alone (plan 0013, A-1).
+        AppendCallers(typeof(AuditEngineDetail)).ShouldBe(
+            new[] { typeof(EngineGateway), typeof(EngineProviderManagement) }.Select(t => t.FullName!).Order());
+
         Architecture.Types
             .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Application", StringComparison.Ordinal))
             .Where(t => t.FullName != typeof(IAuditLog).FullName && t.Dependencies.Any(d => d.Target.FullName == typeof(IAuditLog).FullName))
             .Select(t => t.FullName.Split('+')[0])
             .Distinct()
-            .ShouldBe([typeof(PipelineDecisions).FullName!]);
+            .ShouldBe(new[] { typeof(PipelineDecisions), typeof(EngineGateway), typeof(EngineProviderManagement) }.Select(t => t.FullName!), ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Self_test_the_append_scan_sees_a_planted_caller_of_each_overload()
+    {
+        AppendCallers(typeof(AuditRationale), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedDecisionWriter"]);
+        AppendCallers(typeof(AuditEngineDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedEngineWriter"]);
     }
 
     [Fact]

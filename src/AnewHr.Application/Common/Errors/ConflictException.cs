@@ -99,5 +99,23 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>Only an archived application is restored (spec 0011, Requirement 4).</summary>
     public const string ApplicationNotArchived = "applications.not-archived";
 
+    /// <summary>The engine provider set-up changed (or was removed) since it was loaded: nothing is overwritten (spec 0013, Requirement 2).</summary>
+    public const string EngineProviderChanged = "engine-provider.changed";
+
+    /// <summary>The organization already has an engine provider set-up; it is changed by its own commands (spec 0013, Requirement 1).</summary>
+    public const string EngineProviderExists = "engine-provider.exists";
+
+    /// <summary>There is no engine provider set-up to test (spec 0013, AC-4).</summary>
+    public const string EngineProviderNotConfigured = "engine-provider.not-configured";
+
+    /// <summary>Criteria are suggested only from a posting text that is not blank (spec 0014, Requirement 1).</summary>
+    public const string SuggestionPostingEmpty = "criteria-suggestions.posting-empty";
+
+    /// <summary>The suggestion is already accepted or dismissed, also by someone else meanwhile (spec 0014, AC-5).</summary>
+    public const string SuggestionDecided = "criteria-suggestions.decided";
+
+    /// <summary>The suggestion belongs to an earlier answer: a newer one replaced it (spec 0014, AC-6).</summary>
+    public const string SuggestionReplaced = "criteria-suggestions.replaced";
+
     public string Code { get; } = code;
 }

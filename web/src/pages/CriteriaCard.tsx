@@ -8,6 +8,16 @@ import { CriterionTypeBadge, MAX_CRITERIA, type Criterion } from './criterionBad
 import { CriterionDialog } from './CriterionDialog';
 import { managesPositions, type PositionDetails } from './positionBadges';
 import { RemoveCriterionDialog } from './RemoveCriterionDialog';
+import { ReplaceSuggestionsDialog } from './ReplaceSuggestionsDialog';
+
+/** Suggest from posting (spec 0014): offered by the page to HR on a draft. */
+export interface SuggestControl {
+  /** A request for suggestions is running: the button says so and ignores presses. */
+  running: boolean;
+  /** Suggestions still to review, which a new answer replaces after a confirmation. */
+  pending: number;
+  onSuggest: () => void;
+}
 
 type Direction = 'up' | 'down';
 
@@ -24,6 +34,7 @@ interface CriteriaCardProps {
   onChanged: (position: PositionDetails) => void;
   /** The view was outdated: load the position again. */
   onReload: () => void;
+  suggest?: SuggestControl;
 }
 
 const MOVE_REFUSALS: Record<string, MoveRefusal['kind']> = {
@@ -38,12 +49,13 @@ const MOVE_REFUSALS: Record<string, MoveRefusal['kind']> = {
  * criterion–evidence rows — the text in bold with its type badge, the verifiability note in muted italic.
  * HR on a draft adds, edits, moves and removes them; everyone else reads.
  */
-export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCardProps) {
+export function CriteriaCard({ position, role, onChanged, onReload, suggest }: CriteriaCardProps) {
   const { t } = useTranslation();
   const { api } = useAuth();
   const headingId = useId();
   const limitId = useId();
-  const [dialog, setDialog] = useState<{ kind: 'add' } | { kind: 'edit'; criterion: Criterion } | { kind: 'remove'; criterion: Criterion }>();
+  const postingId = useId();
+  const [dialog, setDialog] = useState<{ kind: 'add' } | { kind: 'edit'; criterion: Criterion } | { kind: 'remove'; criterion: Criterion } | { kind: 'replace'; count: number }>();
   const [moving, setMoving] = useState<string>();
   const [refusal, setRefusal] = useState<MoveRefusal>();
   const [announcement, setAnnouncement] = useState<{ text: string; at: number }>();
@@ -57,6 +69,17 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
   const editable = managesPositions(role) && position.status === 'Draft';
   const atLimit = criteria.length >= MAX_CRITERIA;
   const required = criteria.filter((c) => c.type === 'Required').length;
+  const postingEmpty = position.postingText.trim() === '';
+  const suggestable = editable && suggest !== undefined;
+  // Unavailable with its reason, but kept focusable and announced (as Add criterion at the limit).
+  const suggestBlocked = postingEmpty || atLimit;
+  const suggestReasons = [postingEmpty ? postingId : null, atLimit ? limitId : null].filter(Boolean).join(' ') || undefined;
+
+  function askForSuggestions() {
+    if (!suggest || suggest.running || suggestBlocked) return;
+    if (suggest.pending > 0) setDialog({ kind: 'replace', count: suggest.pending });
+    else suggest.onSuggest();
+  }
 
   // After the new list is drawn, focus lands where the spec says: on the moved row's button, the next row
   // after a removal, or Add criterion when none is left; after Reload, whose button goes away, on the heading.
@@ -126,19 +149,33 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
           )}
         </h3>
         {editable && (
-          <button
-            ref={addRef}
-            type="button"
-            className="button-primary button-inline criteria-add"
-            aria-disabled={atLimit || undefined}
-            aria-describedby={atLimit ? limitId : undefined}
-            onClick={() => {
-              if (!atLimit) setDialog({ kind: 'add' });
-            }}
-          >
-            <PlusIcon />
-            {t('criteria.add')}
-          </button>
+          <div className="criteria-card-actions">
+            {suggestable && (
+              <button
+                type="button"
+                className="button-secondary button-inline criteria-suggest"
+                aria-disabled={suggestBlocked || suggest.running || undefined}
+                aria-busy={suggest.running || undefined}
+                aria-describedby={suggestReasons}
+                onClick={askForSuggestions}
+              >
+                {suggest.running ? t('suggestions.running') : t('suggestions.suggest')}
+              </button>
+            )}
+            <button
+              ref={addRef}
+              type="button"
+              className="button-primary button-inline criteria-add"
+              aria-disabled={atLimit || undefined}
+              aria-describedby={atLimit ? limitId : undefined}
+              onClick={() => {
+                if (!atLimit) setDialog({ kind: 'add' });
+              }}
+            >
+              <PlusIcon />
+              {t('criteria.add')}
+            </button>
+          </div>
         )}
       </div>
       <div role="status" aria-live="polite" className="criteria-status">
@@ -151,6 +188,11 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
       {editable && atLimit && (
         <p id={limitId} className="criteria-line">
           {t('criteria.limitReached')}
+        </p>
+      )}
+      {suggestable && postingEmpty && (
+        <p id={postingId} className="criteria-line">
+          {t('suggestions.postingEmpty')}
         </p>
       )}
       {managesPositions(role) && position.status !== 'Draft' && <p className="criteria-line">{t('criteria.fixed')}</p>}
@@ -190,6 +232,7 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
               <div className="criterion-main">
                 {/* Plain text in text nodes: markup shows as written, never interpreted; its language is unknown (BR-12b, BR-12c). */}
                 <span className="criterion-text">{criterion.text}</span> <CriterionTypeBadge type={criterion.type} />
+                {criterion.fromSuggestion && <span className="criterion-origin">{t('suggestions.fromSuggestion')}</span>}
               </div>
               <p className="criterion-note">{criterion.note}</p>
               {editable && (
@@ -261,6 +304,16 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
           onReload={() => {
             setDialog(undefined);
             onReload();
+          }}
+        />
+      )}
+      {dialog?.kind === 'replace' && (
+        <ReplaceSuggestionsDialog
+          count={dialog.count}
+          onCancel={() => setDialog(undefined)}
+          onConfirm={() => {
+            setDialog(undefined);
+            suggest?.onSuggest();
           }}
         />
       )}

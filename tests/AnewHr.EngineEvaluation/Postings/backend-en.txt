@@ -1,0 +1,18 @@
+Backend Developer (synthetic posting for the engine evaluation set)
+
+Our product team builds an open-source HR application used by organizations of every size. We are looking for a backend developer who enjoys clean architecture, careful data handling and writing tests before calling a change done. You will design and build APIs, model data in a relational database, review pull requests from colleagues, and help the team keep its delivery steady from the first sketch of a feature to its release in production.
+
+What you bring
+- At least five years of professional backend development in C# and .NET.
+- Solid experience with PostgreSQL in production: schema design,
+  migrations and query tuning.
+- You write automated tests as part of every change.
+- Fluent written and spoken English; our documentation and reviews are in English.
+
+Nice to have
+- Experience with React or another modern front-end framework is a plus.
+- Familiarity with Docker and container-based deployments.
+- Knowledge of data protection rules for personal data.
+
+What we offer
+Flexible hours, a remote-first team and a yearly learning budget.

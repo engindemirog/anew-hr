@@ -1,0 +1,17 @@
+{
+  "posting": "backend-en.txt",
+  "description": "A type in other letter case is not the shape: the answer is not read at all (re-asked, finally Engine unavailable).",
+  "answer": {
+    "suggestions": [
+      {
+        "text": "Fluent English",
+        "type": "Required",
+        "verifiabilityNote": "Interview.",
+        "postingPassage": "Fluent written and spoken English"
+      }
+    ]
+  },
+  "expected": {
+    "readable": false
+  }
+}

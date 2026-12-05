@@ -14,7 +14,7 @@ public interface ICriterionContent
 }
 
 /// <summary>
-/// Spec 0009, Requirement 2 (AC-2): the text 1–200 characters after trimming and on one line, the note
+/// Spec 0009, Requirement 2 (AC-2): the text 1–200 characters (code points, since spec 0014 review round 1 L-5) after trimming and on one line, the note
 /// 1–500 characters after trimming, the type <c>Required</c> or <c>Preferred</c>. Messages are stable
 /// codes; the web app translates them (BR-12). A duplicate text needs the position: the domain checks it.
 /// </summary>
@@ -28,15 +28,18 @@ public static class CriterionContentRules
     {
         validator.RuleFor(c => c.Text)
             .Must(t => !string.IsNullOrWhiteSpace(t)).WithMessage("validation.required")
-            .Must(t => t is null || t.Trim().Length <= Criterion.TextMaxLength).WithMessage("validation.too-long")
+            .Must(t => t is null || CodePoints(t.Trim()) <= Criterion.TextMaxLength).WithMessage("validation.too-long")
             .Must(t => t is null || t.Trim().IndexOfAny(LineBreaks) < 0).WithMessage("validation.single-line");
         validator.RuleFor(c => c.Type)
             .Must(t => !string.IsNullOrWhiteSpace(t)).WithMessage("validation.required")
             .Must(t => string.IsNullOrWhiteSpace(t) || TryParseType(t, out _)).WithMessage("criteria.type-invalid");
         validator.RuleFor(c => c.Note)
             .Must(n => !string.IsNullOrWhiteSpace(n)).WithMessage("validation.required")
-            .Must(n => n is null || n.Trim().Length <= Criterion.VerifiabilityNoteMaxLength).WithMessage("validation.too-long");
+            .Must(n => n is null || CodePoints(n.Trim()) <= Criterion.VerifiabilityNoteMaxLength).WithMessage("validation.too-long");
     }
+
+    /// <summary>Characters as the database counts them (code points), not UTF-16 units (Known traps; spec 0014 review round 1, L-5).</summary>
+    private static int CodePoints(string text) => text.EnumerateRunes().Count();
 
     /// <summary>Exactly a type's name: no number, no other letter case (enum parsing would take "0" or "required").</summary>
     public static bool TryParseType(string? value, out CriterionType type)

@@ -49,6 +49,9 @@ public static class PersistenceServiceRegistration
         services.AddScoped<IApplicationChangeLog, ApplicationChangeLog>();
         services.AddScoped<IPipelineRepository, PipelineRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IEngineProviderSetupRepository, EngineProviderSetupRepository>();
+        services.AddScoped<ICriteriaSuggestionRepository, CriteriaSuggestionRepository>();
+        services.AddScoped<ISuggestionDecisionLog, SuggestionDecisionLog>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

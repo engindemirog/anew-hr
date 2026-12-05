@@ -1,4 +1,5 @@
 using AnewHr.Domain.Audit;
+using AnewHr.Domain.Engine;
 using AnewHr.Domain.Identity;
 using AnewHr.Domain.Recruiting;
 using AnewHr.IntegrationTests.Candidates;
@@ -20,11 +21,15 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
 {
     private static readonly DateTimeOffset Now = CandidatePersistenceTests.Now;
 
-    /// <summary>The five change-record tables (specs 0005–0010) and spec 0011's audit log.</summary>
+    /// <summary>
+    /// The five change-record tables (specs 0005–0010), spec 0011's audit log, spec 0013's engine details and spec 0014's
+    /// suggestion answers, suggestions and decisions.
+    /// </summary>
     private static readonly string[] AppendOnlyTables =
     [
         "user_change_records", "position_change_records", "criterion_change_records", "candidate_change_records",
-        "application_change_records", "audit_log_entries", "audit_rationales",
+        "application_change_records", "audit_log_entries", "audit_rationales", "audit_engine_details",
+        "criteria_suggestion_runs", "criteria_suggestions", "criteria_suggestion_decisions",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -75,7 +80,10 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         return results;
     }
 
-    /// <summary>One row in every append-only table, each added by the application identity through the product's context.</summary>
+    /// <summary>
+    /// One row in every append-only table, each added by the application identity through the product's context;
+    /// the audit log holds two (an application decision and the engine set-up change the engine details belong to).
+    /// </summary>
     private static async Task SeedEveryAppendOnlyTableAsync(PersistenceBed bed)
     {
         User admin = bed.Administrator;
@@ -96,6 +104,15 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
             new ApplicationChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, application.Id, candidate.Id, open.Id, ApplicationChangeKind.Created, Now, ApplicationStage.Screening),
             entry,
             new AuditRationale(entry.Id, entry.TenantId, "Rationale written by a person."));
+
+        AuditLogEntry engineEntry = AuditLogEntry.ForEngine(Guid.CreateVersion7(), admin.TenantId, admin.Id, AuditAction.EngineProviderSaved, Now);
+        await bed.StoreAsync(engineEntry, AuditEngineDetail.ForSetupChange(engineEntry, EngineProvider.Anthropic, "claude-opus-5-5"));
+
+        // Spec 0014: one answer with one suggestion (on the draft: "Soon." is its posting) and one decision on it.
+        CriteriaSuggestionRun run = CriteriaSuggestionRun.FromAnswer(
+            Guid.CreateVersion7(), draft, admin.Id, Now, "claude-opus-5-5", "1.0.0/criteria-suggestion-1", [new SuggestedCriterion("Starts soon", CriterionType.Preferred, "Interview", "Soon.")], Guid.CreateVersion7);
+        await bed.StoreAsync(run);
+        await bed.StoreAsync(SuggestionDecision.Dismiss(run.Suggestions.Single(), admin.Id, Now));
     }
 
     [Fact]
@@ -158,7 +175,7 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         // Reading: each table's row is there for the application identity.
         foreach (string table in AppendOnlyTables)
         {
-            (await TestIdentities.ReadAsync(connectionString, $"SELECT count(*) FROM {table}")).ShouldBe(["1"], table);
+            (await TestIdentities.ReadAsync(connectionString, $"SELECT count(*) FROM {table}")).ShouldBe([table == "audit_log_entries" ? "2" : "1"], table);
         }
 
         string[] Rewrites(string table) => [$"UPDATE {table} SET tenant_id = tenant_id", $"DELETE FROM {table}", $"TRUNCATE {table} CASCADE"];

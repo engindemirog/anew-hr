@@ -15,8 +15,25 @@ internal sealed class AuditLog(AnewHrDbContext context) : IAuditLog
 {
     public void Append(AuditLogEntry entry, AuditRationale rationale)
     {
+        if (!entry.Action.IsApplicationDecision() || rationale.AuditEntryId != entry.Id)
+        {
+            throw new ArgumentException("A rationale belongs to its own decision on an application.", nameof(rationale));
+        }
+
         context.AuditLogEntries.Add(entry);
         context.AuditRationales.Add(rationale);
+    }
+
+    /// <summary>An engine call or an engine provider set-up change with its details (spec 0013); no rationale.</summary>
+    public void Append(AuditLogEntry entry, AuditEngineDetail detail)
+    {
+        if (!entry.Action.IsEngineAction() || detail.AuditEntryId != entry.Id)
+        {
+            throw new ArgumentException("Engine details belong to their own engine entry.", nameof(detail));
+        }
+
+        context.AuditLogEntries.Add(entry);
+        context.AuditEngineDetails.Add(detail);
     }
 
     /// <summary>The application's entries in the order written (their sequence), each with its rationale (tenant filter, A7).</summary>
@@ -28,7 +45,7 @@ internal sealed class AuditLog(AnewHrDbContext context) : IAuditLog
                              orderby entry.Sequence
                              select new { entry.At, entry.ActorUserId, entry.Action, entry.FromStage, entry.ToStage, entry.ArchiveReason, rationale.Text })
             .ToListAsync(cancellationToken);
-        return [.. entries.Select(e => new StoredHistoryLine(e.At, e.ActorUserId, ActionOf(e.Action), e.FromStage, e.ToStage, e.ArchiveReason, e.Text))];
+        return [.. entries.Select(e => new StoredHistoryLine(e.At, e.ActorUserId, ActionOf(e.Action), e.FromStage, e.ToStage!.Value, e.ArchiveReason, e.Text))];
     }
 
     private static ApplicationHistoryAction ActionOf(AuditAction action) => action switch

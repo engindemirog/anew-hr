@@ -9,7 +9,9 @@ import type { Criterion, CriterionType } from '../pages/criterionBadges';
 import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
 import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus, type MaskedApplication } from '../pages/candidateApi';
 import { APPLICATIONS_URL, nextStage, previousStage, rationaleLength, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
+import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
+import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
@@ -141,7 +143,20 @@ export function positionOrganization({
   positions = [aPosition()],
   hiringManagers = [HILAL, OYA],
   applications = {},
-}: { positions?: PositionDetails[]; hiringManagers?: Array<{ id: string; fullName: string }>; applications?: Record<string, MaskedApplication[]> } = {}) {
+  suggestions = {},
+  nextRuns = [],
+}: {
+  positions?: PositionDetails[];
+  hiringManagers?: Array<{ id: string; fullName: string }>;
+  applications?: Record<string, MaskedApplication[]>;
+  /** Spec 0014: each position's newest engine answer. */
+  suggestions?: Record<string, SuggestionRun | null>;
+  /** Spec 0014: what the engine answers to the next requests for suggestions, in order. */
+  nextRuns?: SuggestionRun[];
+} = {}) {
+  const runs: Record<string, SuggestionRun | null> = { ...suggestions };
+  const answers = [...nextRuns];
+  const view = (id: string) => HttpResponse.json({ latest: runs[id] ?? null });
   let rows = positions.map((p) => ({ ...p }));
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   const find = (id: unknown) => rows.find((p) => p.id === id);
@@ -167,7 +182,46 @@ export function positionOrganization({
   return {
     rows: () => rows,
     requests,
+    runs: () => runs,
     handlers: [
+      // Spec 0014: the engine's suggestions, under the position; registered before `/:id/:change`.
+      http.get(`${POSITIONS_URL}/:id/criteria-suggestions`, ({ params }) => (find(params.id) ? view(String(params.id)) : problem(404, 'not-found'))),
+      http.post(`${POSITIONS_URL}/:id/criteria-suggestions`, async ({ params, request }) => {
+        requests.push({ method: 'POST', path: `${POSITIONS_URL}/${String(params.id)}/criteria-suggestions`, body: await request.json() });
+        const row = find(params.id);
+        if (!row) return problem(404, 'not-found');
+        if (row.status !== 'Draft') return problem(409, 'positions.not-draft');
+        if (row.postingText.trim() === '') return problem(409, 'criteria-suggestions.posting-empty');
+        if (row.criteria.length >= 30) return problem(409, 'criteria.limit');
+        runs[row.id] = answers.shift() ?? runs[row.id] ?? null;
+        return view(row.id);
+      }),
+      http.post(`${POSITIONS_URL}/:id/criteria-suggestions/:suggestionId/:decision`, async ({ params, request }) => {
+        const body = (await request.json()) as { version?: number; text?: string; type?: CriterionType; note?: string };
+        requests.push({ method: 'POST', path: `${POSITIONS_URL}/${String(params.id)}/criteria-suggestions/${String(params.suggestionId)}/${String(params.decision)}`, body });
+        const row = find(params.id);
+        const run = row ? runs[row.id] : undefined;
+        const suggestion = run?.pending.find((s) => s.id === params.suggestionId);
+        if (!row || !run || !suggestion) return problem(409, 'criteria-suggestions.replaced');
+        if (row.status !== 'Draft') return problem(409, 'positions.not-draft');
+        const left: SuggestionRun = { ...run, pending: run.pending.filter((s) => s.id !== suggestion.id) };
+        if (params.decision === 'dismiss') {
+          runs[row.id] = { ...left, dismissed: run.dismissed + 1 };
+          return view(row.id);
+        }
+        if (row.version !== body.version) return problem(409, 'positions.changed');
+        if (row.criteria.length >= 30) return problem(409, 'criteria.limit');
+        const text = (body.text ?? suggestion.text).trim();
+        if (duplicate(row, text)) return problem(409, 'criteria.duplicate');
+        const type = body.type ?? suggestion.type;
+        const note = (body.note ?? suggestion.note).trim();
+        const changedWords = text !== suggestion.text || type !== suggestion.type || note !== suggestion.note;
+        runs[row.id] = changedWords ? { ...left, acceptedWithChanges: run.acceptedWithChanges + 1 } : { ...left, accepted: run.accepted + 1 };
+        nextCriterion += 1;
+        const next = { ...row, criteria: [...row.criteria, { id: `c-${nextCriterion}`, text, type, note, fromSuggestion: true }], version: row.version + 1 };
+        rows = rows.map((p) => (p.id === row.id ? next : p));
+        return HttpResponse.json({ position: next, suggestions: { latest: runs[row.id] } });
+      }),
       http.get(POSITIONS_URL, () =>
         HttpResponse.json({
           positions: rows.map(({ id, businessId, title, unit, hiringManager, status, createdAt }) => ({ id, businessId, title, unit, hiringManager, status, createdAt })),
@@ -258,6 +312,30 @@ export function positionOrganization({
         return changed(row, change.to === 'Closed' ? { status: 'Closed', closedAt: at } : { status: 'Open', openedAt: at, closedAt: null });
       }),
     ],
+  };
+}
+
+/** Spec 0014: one suggestion of the engine; any field can be overridden. */
+export function aSuggestion(overrides: Partial<CriterionSuggestion> = {}): CriterionSuggestion {
+  return { id: 's-1', text: '5+ years backend', type: 'Required', note: 'CV, experience section', passage: 'at least five years of backend development', ...overrides };
+}
+
+/** Spec 0014: an engine answer; any field can be overridden. */
+export function aSuggestionRun(overrides: Partial<SuggestionRun> = {}): SuggestionRun {
+  return {
+    id: 'r-1',
+    model: 'claude-opus-5-5',
+    requestedAt: '2026-12-05T14:02:00Z',
+    setAsideCount: 0,
+    accepted: 0,
+    acceptedWithChanges: 0,
+    dismissed: 0,
+    pending: [
+      aSuggestion(),
+      aSuggestion({ id: 's-2', text: 'PostgreSQL', type: 'Preferred', note: 'Interview, technical part', passage: 'PostgreSQL is a plus' }),
+      aSuggestion({ id: 's-3', text: 'English B2+', type: 'Required', note: 'Reference call', passage: 'fluent English (B2 or above)' }),
+    ],
+    ...overrides,
   };
 }
 
@@ -481,6 +559,82 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
       http.get(POSITIONS_URL, () =>
         HttpResponse.json({ positions: positions.map(({ id, businessId, title, unit, hiringManager, status, createdAt }) => ({ id, businessId, title, unit, hiringManager, status, createdAt })) }),
       ),
+    ],
+  };
+}
+
+// Spec 0013: the organization's engine provider, changeable by the handlers below. Test keys are plainly fake.
+export const ENGINE_CHOICES: EngineProviderChoice[] = [{ provider: 'Anthropic', models: ['claude-opus-5-5', 'claude-sonnet-5-5'], defaultModel: 'claude-opus-5-5' }];
+
+export function engineOrganization(initial?: Partial<EngineProviderSetup>) {
+  let setup: EngineProviderSetup | null = initial
+    ? { provider: 'Anthropic', model: 'claude-opus-5-5', keyLastFour: '7Qx2', lastTestOutcome: null, lastTestedAt: null, updatedAt: '2026-12-05T09:00:00Z', version: 700, ...initial }
+    : null;
+  let outcome: ConnectionTestOutcome = 'Connected';
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  const view = (): EngineProviderView => ({ configured: setup !== null, setup, choices: ENGINE_CHOICES });
+  const lastFour = (key: string) => [...key.trim()].slice(-4).join('');
+  const keyError = (key: string) => {
+    const trimmed = key.trim();
+    if (trimmed.length === 0) return 'validation.required';
+    if ([...trimmed].length < 20) return 'engine-provider.key-too-short';
+    if ([...trimmed].length > 300) return 'engine-provider.key-too-long';
+    return /[^\x21-\x7E]/u.test(trimmed) ?'engine-provider.key-invalid-characters' : undefined;
+  };
+  const changed = (version: unknown) => !setup || version !== setup.version;
+  const bump = (next: Partial<EngineProviderSetup>) => {
+    setup = { ...setup!, ...next, version: setup!.version + 1, updatedAt: '2026-12-05T10:00:00Z' };
+  };
+  return {
+    get setup() {
+      return setup;
+    },
+    set outcome(value: ConnectionTestOutcome) {
+      outcome = value;
+    },
+    requests,
+    handlers: [
+      http.get(ENGINE_PROVIDER_URL, () => HttpResponse.json(view())),
+      http.put(ENGINE_PROVIDER_URL, async ({ request }) => {
+        const body = (await request.json()) as { provider: string; model: string; apiKey: string };
+        requests.push({ method: 'PUT', url: ENGINE_PROVIDER_URL, body });
+        const error = keyError(body.apiKey);
+        if (error) return problem(400, 'validation', { apiKey: [error] });
+        if (setup) return problem(409, 'engine-provider.exists');
+        setup = { provider: 'Anthropic', model: body.model, keyLastFour: lastFour(body.apiKey), lastTestOutcome: null, lastTestedAt: null, updatedAt: '2026-12-05T09:30:00Z', version: 701 };
+        return HttpResponse.json(view());
+      }),
+      http.post(ENGINE_MODEL_URL, async ({ request }) => {
+        const body = (await request.json()) as { model: string; version: number };
+        requests.push({ method: 'POST', url: ENGINE_MODEL_URL, body });
+        if (changed(body.version)) return problem(409, 'engine-provider.changed');
+        bump({ model: body.model, lastTestOutcome: null, lastTestedAt: null });
+        return HttpResponse.json(view());
+      }),
+      http.post(ENGINE_KEY_URL, async ({ request }) => {
+        const body = (await request.json()) as { apiKey: string; version: number };
+        requests.push({ method: 'POST', url: ENGINE_KEY_URL, body });
+        const error = keyError(body.apiKey);
+        if (error) return problem(400, 'validation', { apiKey: [error] });
+        if (changed(body.version)) return problem(409, 'engine-provider.changed');
+        bump({ keyLastFour: lastFour(body.apiKey), lastTestOutcome: null, lastTestedAt: null });
+        return HttpResponse.json(view());
+      }),
+      http.delete(ENGINE_PROVIDER_URL, ({ request }) => {
+        const version = Number(new URL(request.url).searchParams.get('version'));
+        requests.push({ method: 'DELETE', url: request.url, body: null });
+        if (changed(version)) return problem(409, 'engine-provider.changed');
+        setup = null;
+        return HttpResponse.json(view());
+      }),
+      http.post(ENGINE_TEST_URL, async ({ request }) => {
+        const body = (await request.json()) as { version: number };
+        requests.push({ method: 'POST', url: ENGINE_TEST_URL, body });
+        if (!setup) return problem(409, 'engine-provider.not-configured');
+        if (changed(body.version)) return problem(409, 'engine-provider.changed');
+        bump({ lastTestOutcome: outcome, lastTestedAt: '2026-12-05T11:00:00Z' });
+        return HttpResponse.json({ outcome, testedAt: '2026-12-05T11:00:00Z', kept: true });
+      }),
     ],
   };
 }

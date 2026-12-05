@@ -50,10 +50,27 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
 - **Identity's published port `IStaffDirectory`** (spec 0008): Recruiting asks whether a user is an
   active Hiring Manager, lists them, and reads full names (id and name only, no e-mail) through it,
   never through `IUserRepository` or the `User` entity.
-- AI: `IChatClient` / `IEmbeddingGenerator` come from DI and enter Application through service
-  interfaces; engine calls live in handlers. MEAI middleware: `UseDistributedCache`,
-  `UseOpenTelemetry`, `UseFunctionInvocation`, `UseLogging`. Provider (Azure OpenAI / OpenAI /
-  Ollama) is configuration, per tenant (BYO-key).
+- AI (spec 0013, ADR-0004): every engine call goes through **one gateway**, `IEngineGateway`
+  (`Application/Common/Engine`): the signed-in organization's own set-up and key, instructions as
+  system text, the input (`IPromptInput`) as one delimited JSON data block, the answer's JSON schema
+  as the response format, at most three attempts of at most 120 s, strict reading, and one audit
+  entry per call with no content. The provider is an adapter behind `IEngineProviderAdapter`
+  (`Infrastructure/Engine`; Anthropic's official SDK, `AsIChatClient`), per organization (BYO-key).
+  No MEAI middleware in this slice: `UseLogging` and `UseOpenTelemetry` can carry prompts; caching
+  (`UseDistributedCache`) is its own decision (backlog B-8).
+- **The gateway is called outside any database transaction and with no unsaved change pending**
+  (spec 0014, B-85): `EngineGateway.RunAsync` refuses at run time (`IUnitOfWork.HasOpenTransaction`,
+  `HasPendingChanges`, and an ambient `System.Transactions.Transaction.Current`), so a call of up to
+  3 × 120 s never holds a row lock or a connection's transaction. A caller reads what it needs, calls,
+  then stores the answer in its own short transaction and re-checks what may have changed meanwhile
+  (the converter re-reads the position's status under its row lock). An answer stopped at the output
+  limit ends the call without a re-ask (spec 0014, review round 1, M-1).
+- **The posting-to-criteria converter lives in Recruiting** (spec 0014): suggestions are proposed
+  criteria of a position (`Features/Criteria/Suggestions`, tables `criteria_suggestion_runs`,
+  `criteria_suggestions`, `criteria_suggestion_decisions`), because accepting one creates a Recruiting
+  criterion (A5). The engine part is only the task (`Common/Engine/Tasks/CriteriaSuggestionTasks`, purpose
+  `CriteriaSuggestion`) and its prompt input and answer shape. Storing an answer, accepting, dismissing and
+  opening the position queue on the position's row.
 - **Caching:** LLM responses are cached **only** by MEAI `UseDistributedCache` (key includes
   candidate + criterion + prompt template + engine version); nArchitecture's caching behavior is
   not applied to engine requests. To be recorded as an ADR (backlog B-8).
@@ -76,12 +93,13 @@ Asserted by ArchUnitNET (rules in `tests/AnewHr.ArchitectureTests/ArchitectureRu
 
 - **A1:** `Domain` references no other project layer (`Application`, `Persistence`, `Infrastructure`, `WebAPI`).
 - **A2:** `Application` references neither `Persistence`, `Infrastructure` nor `WebAPI` — interfaces only.
-- **A3:** LLM provider SDKs (OpenAI, Azure.AI.OpenAI, Ollama clients, …) are referenced **only** from `Infrastructure`; everything else uses `IChatClient` / `IEmbeddingGenerator`.
+- **A3:** LLM provider SDKs (Anthropic, OpenAI, Azure.AI.OpenAI, Ollama clients, …) are referenced **only** from `Infrastructure.Engine` (narrowed by spec 0013: the rest of `Infrastructure` neither); everything else goes through the gateway.
 - **A4:** `CandidateEngine` never calls `Recruiting`'s stage-changing commands nor writes `Application.Stage` (BR-01).
 - **A5:** No module changes another module's entities or repositories directly.
-- **A6:** The audit log is written only via `IAuditLog.Append`; no update/delete path exists (BR-08).
+- **A6:** The audit log is written only via `IAuditLog.Append`; no update/delete path exists (BR-08). Two overloads (spec 0013): a decision with its rationale, appended only by the pipeline's write path; an engine call or set-up change with its engine details, appended only by the gateway and the set-up's management. Each table is append-only by a trigger named `<table>_append_only` (and `<table>_no_truncate`).
 - **A7:** Every tenant-owned entity passes the EF global tenant query filter; `IgnoreQueryFilters` only inside `Tenancy`, with a rationale comment (BR-09). Enforced by `TenantFilterTests` (with a planted self-test); the allowed bypasses, as that test lists them, are three directories in `Persistence/Tenancy`: `SignInDirectory` (sign-in and session lookup, before an organization is known), `SetupLinkDirectory` (setting a password through a one-time setup link, before its user is signed in) and `PublicLanguageDirectory` (the anonymous language list and texts, before anyone is signed in).
 - **A8:** `web/` reaches the backend only via WebAPI (reviewed; no direct DB or service access exists to test).
+- **A9 (spec 0013):** the prompt boundary is a type. A prompt input (`IPromptInput`) is sealed and holds only `PromptText`, numbers, `bool`, enums, other prompt inputs and lists of these — no `string`, date, id or domain type, no member named like identity data (an identity stem anywhere in the lower-cased member name, such as name, mail, phone, birth, dob, yob, age, gender, photo, address, national, passport, citizen, idnumber, postcode, postal, zip, religio(n), ethnic, race, marital, marri(ed), pregnan(t), disab(ility), health — the authoritative list is `PromptBoundaryTests.IdentityStems` — apart from ordinary words such as stage, language, usage, trace). An engine task's instructions are fixed product text: `EngineTask`'s constructor is internal and a product task is a `static readonly` field of a static class in `Application/Common/Engine/Tasks`, whose static initializer builds it from literals and calls or reads nothing else — no task is built from interpolated or looked-up text. These rules stop ordinary construction, not deliberate reflection (an internal constructor called through `System.Reflection` is outside what a build rule sees; review catches it). Only the gateway and the adapter port reach Microsoft.Extensions.AI; only the key protector and the adapter reveal a provider key. Enforced by `PromptBoundaryTests`, with planted violations.
 - Every command/query declares its roles/operation claims (`ISecuredRequest`) or is explicitly marked anonymous (`IAnonymousRequest`, `Application/Common/Security`; `docs/security.md`). At runtime `SecuredRequestAuthorizationBehavior` enforces the same, with no superuser role.
 
 ## Deliberately out of scope
