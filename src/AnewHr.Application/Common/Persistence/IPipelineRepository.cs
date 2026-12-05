@@ -1,0 +1,57 @@
+using AnewHr.Application.Features.Pipeline;
+using AnewHr.Domain.Recruiting;
+
+namespace AnewHr.Application.Common.Persistence;
+
+/// <summary>
+/// An application as the pipeline's write path needs it (spec 0011): the application itself, tracked for the
+/// change; its candidate's business id and retention end (never the name or contact data, S2); and the
+/// position's business id and title for the answer.
+/// </summary>
+public sealed record PipelineApplication(JobApplication Application, string CandidateBusinessId, DateOnly RetentionEndsOn, string PositionBusinessId, string PositionTitle)
+{
+    /// <summary>The retention end is a date about the candidate: the text form leaves it out.</summary>
+    public override string ToString() => $"{nameof(PipelineApplication)} {{ Id = {Application.Id}, CandidateBusinessId = {CandidateBusinessId} }}";
+}
+
+/// <summary>
+/// One line of an application's history as stored: 0010's "added" record or an audit log entry with its
+/// rationale. <see cref="ActorUserId"/> is resolved to a staff name by the caller.
+/// </summary>
+public sealed record StoredHistoryLine(DateTimeOffset At, Guid ActorUserId, ApplicationHistoryAction Action, ApplicationStage? FromStage, ApplicationStage ToStage, ArchiveReason? ArchiveReason, string? Rationale)
+{
+    /// <summary>The rationale is user content: never in a log line.</summary>
+    public override string ToString() => $"{nameof(StoredHistoryLine)} {{ At = {At:O}, Action = {Action} }}";
+}
+
+/// <summary>Applications on the pipeline, of the current tenant only (tenant filter, A7).</summary>
+public interface IPipelineRepository
+{
+    /// <summary>The most applications a position's pipeline shows, oldest first (spec 0011, Limits; B-69).</summary>
+    public const int PipelineLimit = 500;
+
+    /// <summary>
+    /// Holds the application's row until the transaction ends (<c>SELECT … FOR UPDATE</c>, the tenant written
+    /// explicitly): two decisions on one application queue here, and the second then reads the first's result
+    /// (spec 0011, AC-5). An id outside the organization holds nothing.
+    /// </summary>
+    Task LockAsync(Guid applicationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The application, tracked for a change, if its position is inside <paramref name="scope"/> (the row rule of
+    /// spec 0008): any other is not found exactly as an unknown id (AC-7).
+    /// </summary>
+    Task<PipelineApplication?> FindAsync(Guid applicationId, PositionScope scope, CancellationToken cancellationToken);
+
+    /// <summary>The version the application was loaded with (PostgreSQL <c>xmin</c>): a decision based on an older one is refused.</summary>
+    uint VersionOf(JobApplication application);
+
+    /// <summary>
+    /// The position's applications, active and archived, masked: projected straight from the database, reading
+    /// only the candidate's business id (S2). Oldest application first, at most <see cref="PipelineLimit"/>.
+    /// </summary>
+    Task<IReadOnlyList<PipelineCardView>> ListForPositionAsync(Guid positionId, CancellationToken cancellationToken);
+
+    /// <summary>The application's history, oldest first: its "added" record, then its audit log entries in the order written.</summary>
+    Task<IReadOnlyList<StoredHistoryLine>> ListHistoryAsync(Guid applicationId, CancellationToken cancellationToken);
+}

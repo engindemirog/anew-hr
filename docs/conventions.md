@@ -146,6 +146,7 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - `dotnet ef migrations remove` needs a reachable database — to redo a migration not yet pushed, delete its two files, `git checkout` the snapshot and generate again; never edit the snapshot by hand — from spec 0009, BUILD step 3.
 - Focus moved while a modal keeps the page `inert` is silently dropped, and jsdom doesn't implement `inert` — move focus after the dialog unmounts, and test for it (spec 0009, VERIFY round 1).
 - System.Text.Json escapes non-ASCII and `+` by default, so a raw-body ShouldNotContain on such text proves nothing. Check the decoded values (walk the JSON and collect every string), and a phone also as its digits. MVC's output formatter relaxes the escaping today, which a changed encoder or another serializer undoes. From spec 0010, review round 1.
+- C# `string.Length` and JS `.length` count UTF-16 units; PostgreSQL `char_length` and `varchar(n)` count code points, so "Uygun 👍👍" passes a length validator and then fails the database check with a 500 — count runes (`EnumerateRunes().Count()`, JS `[...s].length`) where a database check enforces a length — from spec 0011, review round 1 (M-1).
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->

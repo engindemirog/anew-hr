@@ -164,4 +164,57 @@ public sealed class AuditAppendOnlyTests
             .Select(t => t.FullName)
             .ShouldBe([log, "AnewHr.Persistence.Contexts.AnewHrDbContext", $"AnewHr.Persistence.Configurations.{record.Name}Configuration"], ignoreOrder: true);
     }
+
+    // Spec 0011, AC-8 (BR-08): the audit log follows the same rules. An entry's only text is the candidate's
+    // business id (checked to be one, in the domain and by the database) and its only date is its own time; the
+    // rationale is the one free text, kept in its own row beside the entry.
+    [Fact]
+    public void The_audit_log_port_only_appends()
+    {
+        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append)]);
+    }
+
+    [Fact]
+    public void An_audit_entry_cannot_be_altered_once_made_and_holds_no_free_text_and_no_date_but_its_own()
+    {
+        PropertyInfo[] properties = typeof(AuditLogEntry).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        properties.ShouldNotBeEmpty();
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        typeof(AuditLogEntry).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Where(p => p.PropertyType == typeof(string)).Select(p => p.Name).ShouldBe([nameof(AuditLogEntry.CandidateBusinessId)]);
+        properties.Where(p => (Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) is var t && (t == typeof(DateOnly) || t == typeof(DateTime) || (t == typeof(DateTimeOffset) && p.Name != "At")))
+            .Select(p => p.Name).ShouldBeEmpty("no date the candidate gave enters the log");
+    }
+
+    [Fact]
+    public void A_rationale_cannot_be_altered_once_made_and_holds_only_its_text()
+    {
+        PropertyInfo[] properties = typeof(AuditRationale).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        typeof(AuditRationale).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBe([nameof(ToString)]);
+        properties.Select(p => p.Name).ShouldBe([nameof(AuditRationale.AuditEntryId), nameof(AuditRationale.TenantId), nameof(AuditRationale.Text)], ignoreOrder: true);
+    }
+
+    public static TheoryData<Type, string[]> AuditLogTypes => new()
+    {
+        // The rationale's configuration names the entry it belongs to (its foreign key).
+        { typeof(AuditLogEntry), ["AnewHr.Persistence.Configurations.AuditLogEntryConfiguration", "AnewHr.Persistence.Configurations.AuditRationaleConfiguration"] },
+        { typeof(AuditRationale), ["AnewHr.Persistence.Configurations.AuditRationaleConfiguration"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(AuditLogTypes))]
+    public void Only_the_audit_log_the_context_and_the_configurations_touch_the_audit_log_in_persistence(Type type, string[] configurations)
+    {
+        Architecture.Types
+            .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Persistence", StringComparison.Ordinal) && !t.Namespace.FullName.Contains(".Migrations", StringComparison.Ordinal))
+            .Where(t => t.Dependencies.Any(d => d.Target.FullName == type.FullName))
+            .Select(t => t.FullName.Split('+')[0])
+            .Distinct()
+            .ShouldBe(["AnewHr.Persistence.Repositories.AuditLog", "AnewHr.Persistence.Contexts.AnewHrDbContext", .. configurations], ignoreOrder: true);
+    }
 }
