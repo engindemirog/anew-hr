@@ -39,12 +39,19 @@ public sealed class PositionApplicationsEndpointTests(PostgresFixture postgres) 
         ApiResult answer = await candidates.PositionApplicationsAsync(await install.TokenAsync(email), position);
 
         answer.Status.ShouldBe(HttpStatusCode.OK, answer.Body);
+        // System.Text.Json escapes '+' and non-ASCII ("+90", "Ömer"), so the raw body alone proves nothing for
+        // such text: every property name and string value is decoded and searched, the phone also as its digits only.
+        string[] texts = [.. DecodedStrings(answer.Json)];
         foreach ((string name, string mail, string phone) in People)
         {
             foreach (string part in name.Split(' ').Append(mail).Append(phone).Append(mail.Split('@')[0]))
             {
                 answer.Body.ShouldNotContain(part, Case.Insensitive);
+                texts.ShouldAllBe(text => !text.Contains(part, StringComparison.OrdinalIgnoreCase), $"no decoded value may hold \"{part}\"");
             }
+
+            string digits = DigitsOf(phone);
+            texts.ShouldAllBe(text => !DigitsOf(text).Contains(digits), $"no decoded value may hold the phone's digits {digits}");
         }
 
         JsonElement[] applications = [.. answer.Json.GetProperty("applications").EnumerateArray()];
@@ -92,6 +99,16 @@ public sealed class PositionApplicationsEndpointTests(PostgresFixture postgres) 
         (await candidates.PositionApplicationsAsync(sena, draft)).Json.GetProperty("applications").GetArrayLength().ShouldBe(0);
         (await candidates.PositionApplicationsAsync(sena, position)).Json.GetProperty("applications").GetArrayLength().ShouldBe(1); // applications of a closed position stay
     }
+
+    private static IEnumerable<string> DecodedStrings(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => element.EnumerateObject().SelectMany(p => DecodedStrings(p.Value).Prepend(p.Name)),
+        JsonValueKind.Array => element.EnumerateArray().SelectMany(DecodedStrings),
+        JsonValueKind.String => [element.GetString()!],
+        _ => [element.GetRawText()],
+    };
+
+    private static string DigitsOf(string text) => new([.. text.Where(char.IsAsciiDigit)]);
 
     private static string WithoutTrace(string body) => System.Text.RegularExpressions.Regex.Replace(body, "\"traceId\":\"[^\"]*\"", string.Empty);
 }

@@ -145,6 +145,7 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - A generated EF migration can silently miss a column (spec 0009: the record's get-only `int?` `PlaceBefore`/`PlaceAfter` were left out) — read every generated `CreateTable` against the outline and map such properties with an explicit `builder.Property(...)` — from spec 0009, BUILD step 3.
 - `dotnet ef migrations remove` needs a reachable database — to redo a migration not yet pushed, delete its two files, `git checkout` the snapshot and generate again; never edit the snapshot by hand — from spec 0009, BUILD step 3.
 - Focus moved while a modal keeps the page `inert` is silently dropped, and jsdom doesn't implement `inert` — move focus after the dialog unmounts, and test for it (spec 0009, VERIFY round 1).
+- System.Text.Json escapes non-ASCII and `+` by default, so a raw-body ShouldNotContain on such text proves nothing. Check the decoded values (walk the JSON and collect every string), and a phone also as its digits. MVC's output formatter relaxes the escaping today, which a changed encoder or another serializer undoes. From spec 0010, review round 1.
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->
