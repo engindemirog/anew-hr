@@ -109,3 +109,10 @@ describe('Criterion rows on a narrow card (spec 0009, AC-9; VERIFY round 2, M-2)
     expect(rules.filter((rule) => rule.media?.startsWith('@media') && /\.criterion-(row|actions)\b/.test(rule.selectors))).toEqual([]);
   });
 });
+
+describe('Criterion row buttons (spec 0009, AC-9; VERIFY round 2, L-3)', () => {
+  it('are as tall as 0008’s buttons: the same vertical padding as every button, narrower only at the sides', () => {
+    expect(rulesOf('button')).toMatch(/padding:\s*var\(--space-2\)\s+var\(--space-4\);/);
+    expect(rulesOf('.criterion-actions > button')).toMatch(/padding:\s*var\(--space-2\)\s+var\(--space-3\);/);
+  });
+});

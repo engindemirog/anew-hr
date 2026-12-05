@@ -1623,9 +1623,10 @@ a.button-secondary:hover {
   gap: var(--space-2);
 }
 
+/* As tall as every other button (0008's 42 px), narrower at the sides so Move up and Move down fit their slots (VERIFY round 2, L-3). */
 .criterion-actions > button {
   grid-row: 1;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
 }
 
 .criterion-actions > [data-move='up'] {
