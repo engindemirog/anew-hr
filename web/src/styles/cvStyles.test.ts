@@ -31,4 +31,17 @@ describe('CV card styles (spec 0015, Design reference, AC-5, AC-10)', () => {
     expect(rulesOf('.cv-evidence[hidden]')).toMatch(/display:\s*none/);
     expect(cv).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
   });
+
+  it('makes the masked-text toggle as tall as the card’s buttons: their padding and a 1 px border (VERIFY F5)', () => {
+    expect(rulesOf('button')).toMatch(/padding:\s*var\(--space-2\) var\(--space-4\)/);
+    expect(rulesOf('button')).toMatch(/border:\s*1px solid/);
+    expect(rulesOf('.cv-disclosure')).toMatch(/padding-block:\s*var\(--space-2\)/);
+    expect(rulesOf('.cv-disclosure')).toMatch(/border:\s*1px solid transparent/);
+  });
+
+  it('gives the CV card the whole row of the record’s cards and scrolls a long masked text inside it (VERIFY F6)', () => {
+    expect(rulesOf('.candidate-cards > .cv-card')).toMatch(/grid-column:\s*1 \/ -1/);
+    expect(rulesOf('.cv-evidence')).toMatch(/max-height:\s*40rem/);
+    expect(rulesOf('.cv-evidence')).toMatch(/overflow-y:\s*auto/);
+  });
 });

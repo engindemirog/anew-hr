@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '../auth/apiClient';
 import { useAuth } from '../auth/useAuth';
 import { CvTextBadge } from './cvBadges';
-import { CV_ACCEPT, cvApi, formatSize, isCvRefusal, saveFile, type CandidateCv, type CvEvidenceText } from './cvApi';
+import { CV_ACCEPT, CV_MAX_BYTES, cvApi, formatSize, isCvRefusal, saveFile, type CandidateCv, type CvEvidenceText } from './cvApi';
 import { RemoveCvDialog } from './RemoveCvDialog';
 
 type CardState = { kind: 'loading' } | { kind: 'error' } | { kind: 'loaded'; cv: CandidateCv };
@@ -97,6 +97,11 @@ export function CvCard({ candidateId, businessId }: CvCardProps) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || inFlight.current || state.kind !== 'loaded') return;
+    if (file.size > CV_MAX_BYTES) {
+      // Refused here with the server's own message (VERIFY F1): a body over the server's limit is never sent.
+      announce('error', t('errors.cvs.too-large'));
+      return;
+    }
     const kind = pending.current;
     const cvId = state.cv.cvId;
     inFlight.current = true;
@@ -263,7 +268,15 @@ export function CvCard({ candidateId, businessId }: CvCardProps) {
               >
                 {evidence.kind === 'hidden' ? t('cv.evidence.show') : t('cv.evidence.hide')}
               </button>
-              <div id={evidenceId} role="region" aria-label={t('cv.evidence.label')} hidden={evidence.kind === 'hidden'} className="cv-evidence">
+              <div
+                id={evidenceId}
+                role="region"
+                aria-label={t('cv.evidence.label')}
+                hidden={evidence.kind === 'hidden'}
+                className="cv-evidence"
+                // The text scrolls inside the card when it is long: the region takes focus so the keyboard can scroll it.
+                tabIndex={evidence.kind === 'shown' ? 0 : undefined}
+              >
                 {evidence.kind === 'loading' && <p className="cv-note">{t('cv.evidence.loading')}</p>}
                 {evidence.kind === 'shown' && (
                   <>

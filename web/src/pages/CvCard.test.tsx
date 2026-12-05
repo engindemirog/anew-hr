@@ -114,6 +114,23 @@ describe('CV card (spec 0015, AC-1, AC-3, AC-5, AC-6, AC-10)', () => {
     expect(within(cvCard()).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
   });
 
+  it('refuses a file over 5 MB before sending it, with the too-large message (VERIFY F1)', async () => {
+    let posted = 0;
+    show();
+    server.use(http.post(CV_URL, () => {
+      posted += 1;
+      return problem(400, 'cvs.too-large');
+    }));
+
+    await within(await screen.findByRole('region', { name: 'CV' })).findByText('No CV yet');
+    choose(new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'cv.pdf', { type: 'application/pdf' }));
+
+    expect(await within(status()).findByText('The file is larger than 5 MB. Choose a smaller file.')).toHaveClass('form-message-error');
+    expect(posted).toBe(0);
+    choose(new File([new Uint8Array(5 * 1024 * 1024)], 'cv.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(posted).toBe(1));
+  });
+
   it('answers a server error with a general message', async () => {
     show();
     server.use(http.post(CV_URL, () => new HttpResponse(null, { status: 502 })));
@@ -135,6 +152,7 @@ describe('CV card (spec 0015, AC-1, AC-3, AC-5, AC-6, AC-10)', () => {
     await person.click(toggle);
 
     const text = await screen.findByRole('region', { name: 'Masked evidence text' });
+    expect(text).toHaveAttribute('tabindex', '0');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(toggle).toHaveTextContent('Hide masked evidence text');
     expect(within(text).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Page 1', 'Page 2']);
@@ -324,6 +342,24 @@ describe('CV card (spec 0015, AC-1, AC-3, AC-5, AC-6, AC-10)', () => {
     expect(within(card).getByRole('button', { name: 'Özgeçmişi değiştir' })).toHaveAccessibleDescription('PDF veya DOCX, en fazla 5 MB ve 20 sayfa');
     expect(rawKeysIn(container)).toEqual([]);
     expect(missingKeys).toEqual([]);
+  });
+
+  it('uses distinct Turkish verbs for upload, sending, refresh and loading (VERIFY F7)', async () => {
+    const { i18n } = show();
+    await i18n.changeLanguage('tr');
+    const tr = (key: string) => i18n.t(key, { lng: 'tr' });
+
+    expect([tr('cv.upload'), tr('cv.uploadingShort'), tr('cv.uploading'), tr('cv.reload'), tr('cv.loading')]).toEqual([
+      'Özgeçmiş yükle',
+      'Gönderiliyor…',
+      'Gönderiliyor ve okunuyor…',
+      'Yenile',
+      'Özgeçmiş yükleniyor…',
+    ]);
+    for (const key of ['errors.cvs.already-exists', 'errors.cvs.changed', 'cv.remove.changed']) {
+      expect(tr(key)).toContain('Yenile’ye basın');
+      expect(tr(key)).not.toMatch(/yeniden yükle/i);
+    }
   });
 
   it('has a Turkish message for every refusal', async () => {
