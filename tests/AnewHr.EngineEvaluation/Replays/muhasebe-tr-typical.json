@@ -1,0 +1,61 @@
+{
+  "posting": "muhasebe-tr.txt",
+  "description": "A typical Turkish answer in the posting language: a passage in other letter case (i for İ) and a text holding a line break are set aside.",
+  "answer": {
+    "suggestions": [
+      {
+        "text": "Genel muhasebede en az 3 yıl deneyim",
+        "type": "required",
+        "verifiabilityNote": "Özgeçmiş: muhasebe pozisyonları ve süreleri.",
+        "postingPassage": "Genel muhasebe alanında en az 3 yıl deneyim şart."
+      },
+      {
+        "text": "İktisat, İşletme veya Maliye mezunu",
+        "type": "required",
+        "verifiabilityNote": "Diploma veya özgeçmişteki eğitim bilgisi.",
+        "postingPassage": "Üniversitelerin İktisat, İşletme veya Maliye bölümlerinden mezun."
+      },
+      {
+        "text": "Vergi mevzuatı, e-Defter ve e-Fatura bilgisi",
+        "type": "required",
+        "verifiabilityNote": "Mülakatta bir e-Fatura sürecini anlatması.",
+        "postingPassage": "Türk vergi mevzuatına ve e-Defter, e-Fatura uygulamalarına hâkim."
+      },
+      {
+        "text": "İleri düzey Excel",
+        "type": "required",
+        "verifiabilityNote": "Pivot tablo ve düşeyara içeren kısa bir uygulama.",
+        "postingPassage": "İleri düzey Excel bilgisi (pivot tablo, düşeyara)."
+      },
+      {
+        "text": "İyi derecede İngilizce",
+        "type": "required",
+        "verifiabilityNote": "Mülakatın bir bölümü İngilizce.",
+        "postingPassage": "iyi derecede ingilizce bilen."
+      },
+      {
+        "text": "SMMM ruhsatı\nsahibi",
+        "type": "preferred",
+        "verifiabilityNote": "Ruhsat belgesi.",
+        "postingPassage": "SMMM ruhsatına sahip olmak tercih sebebidir."
+      },
+      {
+        "text": "ERP sistemi deneyimi",
+        "type": "preferred",
+        "verifiabilityNote": "Özgeçmiş: kullandığı ERP sistemleri.",
+        "postingPassage": "Bir ERP sistemiyle çalışmış olmak artı."
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "kept": [
+      "Genel muhasebede en az 3 yıl deneyim",
+      "İktisat, İşletme veya Maliye mezunu",
+      "Vergi mevzuatı, e-Defter ve e-Fatura bilgisi",
+      "İleri düzey Excel",
+      "ERP sistemi deneyimi"
+    ],
+    "setAside": 2
+  }
+}

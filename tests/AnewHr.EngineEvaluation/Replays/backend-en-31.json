@@ -1,0 +1,230 @@
+{
+  "posting": "backend-en.txt",
+  "description": "31 valid suggestions: the first 30 are kept in the engine's order and one is set aside.",
+  "answer": {
+    "suggestions": [
+      {
+        "text": "Requirement 1 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 1.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 2 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 2.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 3 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 3.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 4 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 4.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 5 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 5.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 6 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 6.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 7 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 7.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 8 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 8.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 9 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 9.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 10 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 10.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 11 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 11.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 12 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 12.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 13 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 13.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 14 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 14.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 15 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 15.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 16 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 16.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 17 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 17.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 18 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 18.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 19 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 19.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 20 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 20.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 21 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 21.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 22 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 22.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 23 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 23.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 24 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 24.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 25 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 25.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 26 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 26.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 27 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 27.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 28 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 28.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 29 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 29.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 30 of the posting",
+        "type": "preferred",
+        "verifiabilityNote": "Checked in interview round 30.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Requirement 31 of the posting",
+        "type": "required",
+        "verifiabilityNote": "Checked in interview round 31.",
+        "postingPassage": "You write automated tests as part of every change."
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "kept": [
+      "Requirement 1 of the posting",
+      "Requirement 2 of the posting",
+      "Requirement 3 of the posting",
+      "Requirement 4 of the posting",
+      "Requirement 5 of the posting",
+      "Requirement 6 of the posting",
+      "Requirement 7 of the posting",
+      "Requirement 8 of the posting",
+      "Requirement 9 of the posting",
+      "Requirement 10 of the posting",
+      "Requirement 11 of the posting",
+      "Requirement 12 of the posting",
+      "Requirement 13 of the posting",
+      "Requirement 14 of the posting",
+      "Requirement 15 of the posting",
+      "Requirement 16 of the posting",
+      "Requirement 17 of the posting",
+      "Requirement 18 of the posting",
+      "Requirement 19 of the posting",
+      "Requirement 20 of the posting",
+      "Requirement 21 of the posting",
+      "Requirement 22 of the posting",
+      "Requirement 23 of the posting",
+      "Requirement 24 of the posting",
+      "Requirement 25 of the posting",
+      "Requirement 26 of the posting",
+      "Requirement 27 of the posting",
+      "Requirement 28 of the posting",
+      "Requirement 29 of the posting",
+      "Requirement 30 of the posting"
+    ],
+    "setAside": 1
+  }
+}

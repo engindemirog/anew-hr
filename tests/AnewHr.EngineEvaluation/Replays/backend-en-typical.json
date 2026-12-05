@@ -1,0 +1,75 @@
+{
+  "posting": "backend-en.txt",
+  "description": "A typical English answer: kept in order, one paraphrased passage and one repeated text set aside, a passage quoted across a line break kept.",
+  "answer": {
+    "suggestions": [
+      {
+        "text": "5+ years of backend development in C# and .NET",
+        "type": "required",
+        "verifiabilityNote": "CV: work history with C#/.NET roles and their dates.",
+        "postingPassage": "At least five years of professional backend development in C# and .NET."
+      },
+      {
+        "text": "PostgreSQL in production: schema design, migrations, query tuning",
+        "type": "required",
+        "verifiabilityNote": "Technical interview: walk through a migration and a slow query they fixed.",
+        "postingPassage": "Solid experience with PostgreSQL in production: schema design, migrations and query tuning."
+      },
+      {
+        "text": "Writes automated tests with every change",
+        "type": "required",
+        "verifiabilityNote": "Work sample or code review of a past change with its tests.",
+        "postingPassage": "You write automated tests as part of every change."
+      },
+      {
+        "text": "Fluent English, written and spoken",
+        "type": "required",
+        "verifiabilityNote": "Interview held partly in English; a written design note.",
+        "postingPassage": "Fluent written and spoken English"
+      },
+      {
+        "text": "React experience",
+        "type": "preferred",
+        "verifiabilityNote": "CV or portfolio with a React project.",
+        "postingPassage": "Experience with React is a plus."
+      },
+      {
+        "text": "5+ YEARS OF BACKEND DEVELOPMENT IN C# AND .NET",
+        "type": "required",
+        "verifiabilityNote": "CV.",
+        "postingPassage": "At least five years of professional backend development in C# and .NET."
+      },
+      {
+        "text": "Docker and container-based deployments",
+        "type": "preferred",
+        "verifiabilityNote": "Interview question about a container deployment they ran.",
+        "postingPassage": "Familiarity with Docker and container-based deployments."
+      },
+      {
+        "text": "Knows data protection rules for personal data",
+        "type": "preferred",
+        "verifiabilityNote": "Interview question on handling personal data.",
+        "postingPassage": "Knowledge of data protection rules for personal data."
+      },
+      {
+        "text": "Experience designing APIs in a team",
+        "type": "preferred",
+        "verifiabilityNote": "Interview: an API they designed and how it was reviewed.",
+        "postingPassage": "Our product team builds an open-source HR application used by organizations of every size. We are looking for a backend developer who enjoys clean architecture, careful data handling and writing tests before calling a change done. You will design and build APIs, model data in a relational database, review pull requests from colleagues, and help the team keep its delivery steady from the first sketch of a feature to its release in production.\n\nWhat you bring\n- At least five years of professional "
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "kept": [
+      "5+ years of backend development in C# and .NET",
+      "PostgreSQL in production: schema design, migrations, query tuning",
+      "Writes automated tests with every change",
+      "Fluent English, written and spoken",
+      "Docker and container-based deployments",
+      "Knows data protection rules for personal data",
+      "Experience designing APIs in a team"
+    ],
+    "setAside": 2
+  }
+}
