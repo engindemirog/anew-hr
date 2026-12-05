@@ -55,6 +55,14 @@ public sealed class AuditLogEntryTests
         Should.Throw<ArgumentOutOfRangeException>(() => new AuditRationale(Guid.NewGuid(), Guid.NewGuid(), " " + new string('x', length) + " "));
 
     [Fact]
+    public void AC2_a_rationale_counts_code_points_as_the_database_does()
+    {
+        Should.Throw<ArgumentOutOfRangeException>(() => new AuditRationale(Guid.NewGuid(), Guid.NewGuid(), "Uygun 👍👍👍"));
+        new AuditRationale(Guid.NewGuid(), Guid.NewGuid(), "Uygun! 👍👍👍").Text.ShouldBe("Uygun! 👍👍👍");
+        new AuditRationale(Guid.NewGuid(), Guid.NewGuid(), string.Concat(Enumerable.Repeat("👍", 1000))).Text.Length.ShouldBe(2000);
+    }
+
+    [Fact]
     public void AC8_a_rationale_never_shows_its_text_in_its_text_form()
     {
         new AuditRationale(Guid.NewGuid(), Guid.NewGuid(), "A secret rationale text").ToString().ShouldNotContain("secret");

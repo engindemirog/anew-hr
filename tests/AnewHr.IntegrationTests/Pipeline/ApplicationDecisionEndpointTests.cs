@@ -148,6 +148,66 @@ public sealed class ApplicationDecisionEndpointTests(PostgresFixture postgres) :
         (await pipeline.RationalesAsync()).ShouldHaveSingleItem().Text.ShouldBe(new string('ç', length));
     }
 
+    /// <summary>
+    /// Review round 1, M-1: a character is a code point, as the database's <c>char_length</c> counts it. Nine with an
+    /// emoji (twelve UTF-16 units) is refused at the field, never a 500 from the check; ten, and a thousand emoji
+    /// (two thousand units), are saved.
+    /// </summary>
+    [Theory]
+    [InlineData("Uygun 👍👍👍", "applications.rationale-too-short")]
+    [InlineData(" Uygun! 👍👍👍\n", null)]
+    [InlineData("thousand", null)]
+    public async Task AC2_a_rationale_is_counted_in_characters_as_the_database_counts_them(string rationale, string? code)
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var pipeline = new PipelineApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid id = await pipeline.ApplicationAsync(sena, await pipeline.OpenPositionAsync(sena));
+        if (rationale == "thousand")
+        {
+            rationale = string.Concat(Enumerable.Repeat("👍", 1000));
+        }
+
+        ApiResult answer = await pipeline.MoveAsync(sena, id, "Interview", await pipeline.VersionAsync(sena, id), rationale);
+
+        if (code is null)
+        {
+            answer.Status.ShouldBe(HttpStatusCode.OK, answer.Body);
+            (await pipeline.RationalesAsync()).ShouldHaveSingleItem().Text.ShouldBe(rationale.Trim());
+        }
+        else
+        {
+            (answer.Status, answer.Code).ShouldBe((HttpStatusCode.BadRequest, "validation"), answer.Body);
+            answer.Json.GetProperty("errors").GetProperty("rationale").EnumerateArray().Select(e => e.GetString()).ShouldBe([code]);
+            (await pipeline.EntriesAsync()).ShouldBeEmpty();
+        }
+    }
+
+    /// <summary>
+    /// Review round 1, L-1: the version a move answers is the version the application has now — a following read
+    /// gives the same one, and a second move sent with it is saved (the screen keeps deciding without a reload).
+    /// </summary>
+    [Fact]
+    public async Task AC5_the_version_a_move_answers_is_current_and_a_second_move_with_it_succeeds()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var pipeline = new PipelineApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid id = await pipeline.ApplicationAsync(sena, await pipeline.OpenPositionAsync(sena));
+        uint loaded = await pipeline.VersionAsync(sena, id);
+
+        ApiResult first = await pipeline.MoveAsync(sena, id, "Interview", loaded);
+        first.Status.ShouldBe(HttpStatusCode.OK, first.Body);
+        uint answered = first.Json.GetProperty("version").GetUInt32();
+
+        answered.ShouldNotBe(loaded);
+        (await pipeline.VersionAsync(sena, id)).ShouldBe(answered);
+        ApiResult second = await pipeline.MoveAsync(sena, id, "Offer", answered);
+        second.Status.ShouldBe(HttpStatusCode.OK, second.Body);
+        second.Json.GetProperty("stage").GetString().ShouldBe("Offer");
+        (await pipeline.EntriesAsync()).Count.ShouldBe(2);
+    }
+
     [Fact]
     public async Task AC2_a_retention_end_of_today_allows_a_move_and_one_of_yesterday_refuses_moves_and_restores_but_not_an_archive()
     {

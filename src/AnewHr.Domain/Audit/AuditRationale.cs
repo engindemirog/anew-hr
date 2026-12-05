@@ -16,6 +16,16 @@ public sealed class AuditRationale : ITenantOwned
 
     public const int MaxLength = 1000;
 
+    /// <summary>
+    /// The length after trimming in characters as PostgreSQL counts them (<c>char_length</c>, <c>varchar(n)</c>):
+    /// code points, not UTF-16 units, so an emoji is one character (review round 1, M-1).
+    /// </summary>
+    public static int LengthOf(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Trim().EnumerateRunes().Count();
+    }
+
     private AuditRationale()
     {
     }
@@ -24,7 +34,7 @@ public sealed class AuditRationale : ITenantOwned
     {
         ArgumentNullException.ThrowIfNull(text);
         string trimmed = text.Trim();
-        if (trimmed.Length is < MinLength or > MaxLength)
+        if (LengthOf(trimmed) is < MinLength or > MaxLength)
         {
             throw new ArgumentOutOfRangeException(nameof(text), "A rationale is 10 to 1000 characters after trimming; the validator refuses it first.");
         }

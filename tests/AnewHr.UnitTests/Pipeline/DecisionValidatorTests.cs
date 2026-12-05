@@ -29,6 +29,13 @@ public sealed class DecisionValidatorTests
         { "     ", "validation.required" },
         { "\n\t \n", "validation.required" },
         { string.Empty, "validation.required" },
+
+        // Characters are code points, as PostgreSQL's char_length counts them (review round 1, M-1): an emoji is
+        // two UTF-16 units but one character.
+        { "Uygun 👍👍👍", DecisionRules.RationaleTooShort },
+        { " Uygun! 👍👍👍 ", null },
+        { string.Concat(Enumerable.Repeat("👍", 1000)), null },
+        { string.Concat(Enumerable.Repeat("👍", 1001)), DecisionRules.RationaleTooLong },
     };
 
     [Theory]

@@ -49,14 +49,20 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         return (entry, new AuditRationale(entry.Id, entry.TenantId, rationale));
     }
 
+    /// <summary>
+    /// Each refusal comes from the trigger of the table the statement names (VERIFY round 1, Info-1): a TRUNCATE of
+    /// the entries fires their own trigger first (PostgreSQL fires the named table's before the cascaded one's), so
+    /// neither the rationales' trigger nor the foreign key can stand in for a missing one.
+    /// </summary>
     [Theory]
-    [InlineData("UPDATE audit_log_entries SET to_stage = 'Outcome'")]
-    [InlineData("DELETE FROM audit_log_entries")]
-    [InlineData("TRUNCATE audit_log_entries CASCADE")]
-    [InlineData("UPDATE audit_rationales SET rationale = 'Rewritten after the fact'")]
-    [InlineData("DELETE FROM audit_rationales")]
-    [InlineData("TRUNCATE audit_rationales")]
-    public async Task AC8_the_database_refuses_to_change_or_remove_an_entry_or_a_rationale(string statement)
+    [InlineData("UPDATE audit_log_entries SET to_stage = 'Outcome'", "audit_log_entries")]
+    [InlineData("DELETE FROM audit_log_entries", "audit_log_entries")]
+    [InlineData("TRUNCATE audit_log_entries CASCADE", "audit_log_entries")]
+    [InlineData("TRUNCATE ONLY audit_log_entries CASCADE", "audit_log_entries")]
+    [InlineData("UPDATE audit_rationales SET rationale = 'Rewritten after the fact'", "audit_rationales")]
+    [InlineData("DELETE FROM audit_rationales", "audit_rationales")]
+    [InlineData("TRUNCATE audit_rationales", "audit_rationales")]
+    public async Task AC8_the_database_refuses_to_change_or_remove_an_entry_or_a_rationale(string statement, string table)
     {
         await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
         Seeded seeded = await SeedAsync(bed);
@@ -66,6 +72,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.ReadAsync(c => c.Database.ExecuteSqlRawAsync(statement, Ct)));
 
         refused.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege);
+        refused.MessageText.ShouldBe($"{table} is append-only");
         (await bed.ReadAsync(c => c.AuditLogEntries.CountAsync(Ct))).ShouldBe(1);
         (await bed.ReadAsync(c => c.AuditRationales.SingleAsync(Ct))).Text.ShouldBe("Rationale written by a person.");
     }

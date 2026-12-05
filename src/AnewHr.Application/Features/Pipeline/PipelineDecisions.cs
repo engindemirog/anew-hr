@@ -97,7 +97,10 @@ public sealed partial class PipelineDecisions(
     private static partial void LogDecided(ILogger logger, Guid applicationId, string candidateBusinessId, AuditAction action, ApplicationStage fromStage, ApplicationStage toStage);
 }
 
-/// <summary>The rationale rule of every decision (spec 0011, Requirement 2): given, not blank, 10 to 1000 characters after trimming.</summary>
+/// <summary>
+/// The rationale rule of every decision (spec 0011, Requirement 2): given, not blank, 10 to 1000 characters after
+/// trimming, a character being a code point as the database counts it (review round 1, M-1).
+/// </summary>
 public static class DecisionRules
 {
     public const string RationaleTooShort = "applications.rationale-too-short";
@@ -107,6 +110,6 @@ public static class DecisionRules
     public static void Rationale<T>(IRuleBuilderInitial<T, string> rule) =>
         rule.Cascade(CascadeMode.Stop)
             .Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("validation.required")
-            .Must(r => r.Trim().Length >= AuditRationale.MinLength).WithMessage(RationaleTooShort)
-            .Must(r => r.Trim().Length <= AuditRationale.MaxLength).WithMessage(RationaleTooLong);
+            .Must(r => AuditRationale.LengthOf(r) >= AuditRationale.MinLength).WithMessage(RationaleTooShort)
+            .Must(r => AuditRationale.LengthOf(r) <= AuditRationale.MaxLength).WithMessage(RationaleTooLong);
 }
