@@ -627,14 +627,22 @@ button:hover {
 }
 
 /* The candidates table is the positions table card (spec 0010, VERIFY round 1, M-1). Its name column
-   keeps 12rem, so a name wraps between its words ("Karabıyıkoğlu" whole at 360 px); only a string
-   without spaces wider than the column breaks inside. The table scrolls in the card instead. */
+   keeps 11rem, so a name wraps between its words ("Karabıyıkoğlu" whole at 360 px); only a string
+   without spaces wider than the column breaks inside. The source stays on one line. From 768 px,
+   where the sidebar is shown, "Retention period ended" may wrap between its words, so the five columns
+   fit the 1024 px card; a wider table scrolls in the card, as the positions table does. */
 .candidates-table .candidate-name-cell {
-  min-width: 12rem;
+  min-width: 11rem;
 }
 
 .candidates-table .candidate-text-cell {
-  min-width: 8rem;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .candidates-table .candidate-retention-cell .retention-ended {
+    white-space: normal;
+  }
 }
 
 .users-table tbody tr:last-child td,

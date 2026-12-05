@@ -112,11 +112,22 @@ describe('Candidates list as the positions table card (spec 0010, VERIFY round 1
   });
 
   it('keeps a name column wide enough that names wrap between words; only an unbroken string breaks anywhere', () => {
-    expect(rule('.candidates-table .candidate-name-cell')).toMatch(/min-width:\s*12rem/);
-    expect(rule('.candidates-table .candidate-text-cell')).toMatch(/min-width:\s*8rem/);
+    // 11rem: measured live, no realistic name ("Hacıosmanoğlu", "Kocabıyıkoğlu") breaks inside at 360–1440 px.
+    expect(rule('.candidates-table .candidate-name-cell')).toMatch(/min-width:\s*11rem/);
+    expect(rule('.candidates-table .candidate-text-cell')).toMatch(/white-space:\s*nowrap/);
     expect(candidatesPage).toContain('<td className="candidate-name-cell">');
     expect(candidatesPage).toContain('<td className="candidate-text-cell">');
     expect(rulesOf('.candidate-name-cell')).toMatch(/overflow-wrap:\s*anywhere/);
     expect(rules.filter((r) => r.selectors.some((s) => s.startsWith('.candidate'))).map((r) => r.declarations).join('\n')).not.toMatch(/word-break:\s*break-all/);
+  });
+
+  it('keeps every cell a table cell: the retention line is a flex box inside its cell, never the cell itself', () => {
+    expect(rulesOf('.candidate-retention-cell')).toMatch(/display:\s*flex/);
+    expect(candidatesPage).toContain('<div className="candidate-retention-cell">');
+    expect(candidatesPage).not.toMatch(/<td className="[^"]*candidate-retention-cell/);
+  });
+
+  it('lets "Retention period ended" wrap between its words only where the sidebar is shown, so the 1024 px card holds the five columns', () => {
+    expect(css).toMatch(/@media \(min-width: 768px\) \{\s*\.candidates-table \.candidate-retention-cell \.retention-ended \{\s*white-space: normal;/);
   });
 });

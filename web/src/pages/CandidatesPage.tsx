@@ -94,9 +94,12 @@ export function CandidatesPage({ organizationName }: { organizationName: string 
                     <td>
                       <ConsentBadge status={candidate.consentStatus} />
                     </td>
-                    <td className="candidate-retention-cell">
-                      <span>{formatDate(candidate.retentionEndsOn, i18n.language)}</span>
-                      {candidate.retentionEnded && <RetentionEndedBadge />}
+                    <td>
+                      {/* A flex line inside the cell, not on it: a flex <td> leaves the table's rows and lines (M-1). */}
+                      <div className="candidate-retention-cell">
+                        <span>{formatDate(candidate.retentionEndsOn, i18n.language)}</span>
+                        {candidate.retentionEnded && <RetentionEndedBadge />}
+                      </div>
                     </td>
                   </tr>
                 ))}
