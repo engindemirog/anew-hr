@@ -19,6 +19,8 @@
     <!-- Engine provider (spec 0013): the official Anthropic SDK (Infrastructure only, A3) and the MEAI abstractions -->
     <PackageVersion Include="Anthropic" Version="13.17.0" />
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="11.0.1" />
+    <!-- CV text extraction (spec 0015): PDF text, pure managed code, Apache-2.0 (Infrastructure only) -->
+    <PackageVersion Include="PdfPig" Version="0.1.16" />
     <!-- Tests -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
