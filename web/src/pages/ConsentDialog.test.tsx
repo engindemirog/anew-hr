@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { descriptionsAtFocus } from '../test/describedAtFocus';
 import { aCandidate, candidateOrganization, meReturns, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
@@ -22,6 +22,16 @@ async function openDialog(candidate: CandidateDetails = aCandidate()) {
 const kvkk = () => screen.getByRole('region', { name: 'KVKK' });
 
 describe('Record consent change (spec 0010, AC-5, AC-10)', () => {
+  // The fixtures' dates (consent 2026-11-20, retention 2027-12-05) are fixed, so the clock is pinned to their
+  // day and the suite reads the same in any year (review round 1, Low-3). Only Date is faked; timers stay real.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-05T10:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('offers Given → Withdrawn with its date, saves it, shows the new status and returns focus', async () => {
     const { organization, user, dialog, opener } = await openDialog();
     const today = utcToday();

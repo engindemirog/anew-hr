@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ada, candidateOrganization, hilal, meReturns, mert, problem, sam, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
@@ -18,6 +18,16 @@ function openForm(user = sena) {
 const form = () => screen.getByRole('heading', { name: 'New candidate', level: 2 }).closest('section') as HTMLElement;
 
 describe('New candidate (spec 0010, AC-1, AC-3, AC-10)', () => {
+  // The fixtures' dates (consent 2026-11-20, retention 2027-12-05) are fixed, so the clock is pinned to their
+  // day and the suite reads the same in any year (review round 1, Low-3). Only Date is faked; timers stay real.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-05T10:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('records a candidate with every field and shows their record', async () => {
     const { organization, user } = openForm();
     const today = utcToday();
