@@ -46,7 +46,7 @@ public sealed class PipelineTestBed
 
     public ApplicationViews Views => new(Log, Candidates.Positions.Store, Time);
 
-    public PipelineDecisions Decisions => new(Actor, Candidates.Positions.Visibility, Log, Log, Views, Log, Time);
+    public PipelineDecisions Decisions => new(Actor, Candidates.Positions.Visibility, Log, Log, Views, Log, Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<PipelineDecisions>.Instance);
 
     public FakeCurrentUser As(Role role) => Candidates.As(role);
 

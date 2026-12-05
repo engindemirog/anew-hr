@@ -5,6 +5,7 @@ using AnewHr.Application.Features.Positions.Rules;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 
 namespace AnewHr.Application.Features.Pipeline;
 
@@ -13,14 +14,15 @@ namespace AnewHr.Application.Features.Pipeline;
 /// <see cref="DecideAsync"/>, which changes the application and appends its audit log entry and rationale in one
 /// transaction. No other code turns an <see cref="ApplicationDecision"/> into a change (architecture test).
 /// </summary>
-public sealed class PipelineDecisions(
+public sealed partial class PipelineDecisions(
     ICurrentUser currentUser,
     PositionVisibility visibility,
     IPipelineRepository pipeline,
     IAuditLog auditLog,
     ApplicationViews views,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ILogger<PipelineDecisions> logger)
 {
     public Guid ActorId => currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
 
@@ -85,9 +87,14 @@ public sealed class PipelineDecisions(
                     throw new ConflictException(ConflictException.ApplicationChanged);
                 }
 
+                // The candidate by business id only, never the rationale (docs/security.md, Logs; AC-8).
+                LogDecided(logger, entry.ApplicationId, entry.CandidateBusinessId, entry.Action, entry.FromStage, entry.ToStage);
                 return await views.ViewAsync(found, token);
             },
             cancellationToken);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Application {ApplicationId} of candidate {CandidateBusinessId}: {Action} {FromStage} -> {ToStage}")]
+    private static partial void LogDecided(ILogger logger, Guid applicationId, string candidateBusinessId, AuditAction action, ApplicationStage fromStage, ApplicationStage toStage);
 }
 
 /// <summary>The rationale rule of every decision (spec 0011, Requirement 2): given, not blank, 10 to 1000 characters after trimming.</summary>
