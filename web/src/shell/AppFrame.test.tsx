@@ -170,9 +170,13 @@ describe('Dashboard status card (spec 0003, AC-3)', () => {
   });
 
   it('shows loading, then degraded as an amber badge', async () => {
-    server.use(http.get(SYSTEM_STATUS_URL, async () => (await delay(50), HttpResponse.json(degraded))));
+    let release!: () => void;
+    // The answer is held while loading is asserted, then released for the degraded part (B-53).
+    const answer = new Promise<void>((resolve) => (release = resolve));
+    server.use(http.get(SYSTEM_STATUS_URL, async () => (await answer, HttpResponse.json(degraded))));
     await signedIn();
     expect(within(card()).getByText('Checking system status…')).toHaveClass('status-badge-loading');
+    release();
     expect(await within(card()).findByText('Running with problems')).toHaveClass('status-badge-degraded');
   });
 

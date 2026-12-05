@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { ada, meReturns, problem, sessionContinues } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
@@ -56,7 +56,7 @@ describe('Add user and the setup link (spec 0005, AC-1, AC-2, AC-12)', () => {
     expect(link).toHaveAttribute('readonly');
     expect(within(panel).getByText(/Send this link to Rita Recruiter/)).toBeInTheDocument();
 
-    expect(within(panel).getByRole('button', { name: 'Copy link' })).toHaveFocus();
+    await waitFor(() => expect(within(panel).getByRole('button', { name: 'Copy link' })).toHaveFocus()); // the new dialog focuses in its mount effect (as B-52)
     await user.keyboard('{Enter}');
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/set-password#t=${TOKEN}`);
     expect(within(panel).getByText('The link is copied.')).toHaveAttribute('role', 'status');
@@ -92,9 +92,11 @@ describe('Add user and the setup link (spec 0005, AC-1, AC-2, AC-12)', () => {
 
   it('shows saving, then a server error that is announced', async () => {
     const { user } = await openAddUser();
+    let release!: () => void;
+    const answer = new Promise<void>((resolve) => (release = resolve)); // held while saving is asserted (as B-53)
     server.use(
       http.post(USERS_URL, async () => {
-        await delay(50);
+        await answer;
         return HttpResponse.error();
       }),
     );
@@ -102,6 +104,7 @@ describe('Add user and the setup link (spec 0005, AC-1, AC-2, AC-12)', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Add user' }));
     expect(within(dialog).getByRole('button', { name: 'Adding…' })).toBeDisabled();
+    release();
 
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('The user could not be added. Please try again.');

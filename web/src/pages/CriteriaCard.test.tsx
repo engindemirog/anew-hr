@@ -253,7 +253,7 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
     await waitFor(() => expect(within(card()).queryByRole('alert')).not.toBeInTheDocument());
     expect(within(card()).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
     // Reload went away with the refusal: focus is on the card's heading, not dropped to the page (review round 2, Low-A).
-    expect(cardHeading()).toHaveFocus();
+    await waitFor(() => expect(cardHeading()).toHaveFocus()); // set in a passive effect after the reload's commit (as B-52)
     expect(isInsideInert(cardHeading())).toBe(false);
   });
 
