@@ -1522,6 +1522,11 @@ a.button-secondary:hover {
 }
 
 /* ---------- criteria (spec 0009): the Criteria card in the frame of brief Screen 1's matrix rows ---------- */
+/* The rows follow the card's own width, not the viewport's (VERIFY round 2, M-2). */
+.criteria-card {
+  container: criteria-card / inline-size;
+}
+
 .criteria-card-header {
   display: flex;
   flex-wrap: wrap;
@@ -1713,7 +1718,10 @@ a.button-secondary:hover {
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 767.98px) {
+/* Below a 718 px card (44.875rem, its content width at a 1024 px viewport) the fixed actions leave the text and the note too
+   narrow, so the badge runs over the note and words break (VERIFY round 2, M-2): the row stacks — text and
+   badge, then the note, then the actions. */
+@container criteria-card (width < 44.875rem) {
   .criterion-row {
     grid-template-columns: minmax(0, 1fr);
   }

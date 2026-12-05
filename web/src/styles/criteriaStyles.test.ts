@@ -71,7 +71,8 @@ describe('Criterion row actions (spec 0009, AC-9; VERIFY round 1, L-2)', () => {
   });
 
   it('packs the actions to the start, with no empty slot, once the row is one column on a narrow screen', () => {
-    const narrow = rules.find((rule) => rule.media?.includes('max-width') && rule.selectors === '.criterion-actions');
+    // The narrow card is a container query since VERIFY round 2, M-2.
+    const narrow = rules.find((rule) => rule.media?.startsWith('@container criteria-card') && rule.selectors === '.criterion-actions');
     expect(narrow?.declarations).toMatch(/display:\s*flex/);
   });
 });
@@ -88,5 +89,23 @@ describe('Criterion type options (spec 0009, AC-9; VERIFY round 1, Info-5)', () 
   it('never breaks an option inside its label, so “Tercih edilen” stays on one line at 360 px', () => {
     expect(rulesOf('.criterion-type-field .radio-option')).toMatch(/white-space:\s*nowrap/);
     expect(rulesOf('.radio-row')).toMatch(/flex-wrap:\s*wrap/);
+  });
+});
+
+describe('Criterion rows on a narrow card (spec 0009, AC-9; VERIFY round 2, M-2)', () => {
+  const card = readFileSync(join(import.meta.dirname, '..', 'pages', 'CriteriaCard.tsx'), 'utf8');
+  const inCardQuery = (selector: string) => rules.find((rule) => rule.selectors === selector && rule.media?.startsWith('@container criteria-card'));
+
+  it('stacks the row — text and badge, then the note, then the actions — whenever the card is narrower than at a 1024 px viewport, by the card’s own width', () => {
+    expect(rulesOf('.criteria-card')).toMatch(/container:\s*criteria-card\s*\/\s*inline-size;/);
+    // 44.875rem = 718 px, the card's content width at a 1024 px viewport: 1023 px stacks, 1024 px keeps the columns.
+    expect(inCardQuery('.criterion-row')?.media).toMatch(/\(width < 44\.875rem\)/);
+    expect(inCardQuery('.criterion-row')?.declarations).toMatch(/grid-template-columns:\s*minmax\(0,\s*1fr\);/);
+    expect(inCardQuery('.criterion-actions')?.declarations).toMatch(/display:\s*flex/);
+    // One column draws them in source order: text and badge, note, actions.
+    expect(card.indexOf('className="criterion-main"')).toBeLessThan(card.indexOf('className="criterion-note"'));
+    expect(card.indexOf('className="criterion-note"')).toBeLessThan(card.indexOf('className="criterion-actions"'));
+    // No viewport breakpoint decides the row any more.
+    expect(rules.filter((rule) => rule.media?.startsWith('@media') && /\.criterion-(row|actions)\b/.test(rule.selectors))).toEqual([]);
   });
 });
