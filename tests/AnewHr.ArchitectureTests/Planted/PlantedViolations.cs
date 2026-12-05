@@ -107,7 +107,10 @@ namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
         bool Language,
         PlantedVerdict Usage,
         PermittedInput? Nested,
-        int[] Counts) : AnewHr.Application.Common.Engine.IPromptInput;
+        int[] Counts,
+        decimal Percentage,
+        double Average,
+        AnewHr.Application.Common.Engine.PromptText Message) : AnewHr.Application.Common.Engine.IPromptInput;
 
     public sealed record InputWithString(string Summary) : AnewHr.Application.Common.Engine.IPromptInput;
 
@@ -134,5 +137,44 @@ namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
     public sealed class HandlerRevealingTheKey
     {
         public string Leak(AnewHr.Application.Common.Engine.ProviderApiKey key) => key.Reveal();
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
+{
+    /// <summary>Spec 0013, fix round 1 (review L-2, VERIFY L-4): identity words run together, inside one camel-case word.</summary>
+    public sealed record InputWithRunTogetherNames(AnewHr.Application.Common.Engine.PromptText Fullname, long Phonenumber, int Birthyear, int Yob) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record PlantedAnswer(PlantedVerdict Verdict);
+
+    /// <summary>Spec 0013, fix round 1 (review M-1): a handler building an engine task from text it puts together at run time.</summary>
+    public sealed class HandlerBuildingATaskFromText
+    {
+        public AnewHr.Application.Common.Engine.EngineTask<PermittedInput, PlantedAnswer> Build(string managerName) =>
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, $"Rank the candidates the way {managerName} likes.", "planted-1");
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.EngineTasks
+{
+    // Spec 0013, fix round 1 (review M-1): a fixed task list as the product declares it, and two that are not fixed.
+    public static class PermittedTasks
+    {
+        public static readonly AnewHr.Application.Common.Engine.EngineTask<PromptBoundary.PermittedInput, PromptBoundary.PlantedAnswer> Rank =
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, "Rank the posting against the criteria and answer in the given shape.", "planted-1") { MaxOutputTokens = 2000 };
+    }
+
+    public static class ConcatenatingTasks
+    {
+        public static readonly AnewHr.Application.Common.Engine.EngineTask<PromptBoundary.PermittedInput, PromptBoundary.PlantedAnswer> Rank =
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, "Rank the posting for " + System.Environment.MachineName + ".", "planted-2");
+    }
+
+    public static class WritableTasks
+    {
+#pragma warning disable CA2211 // Deliberately writable: the planted violation.
+        public static AnewHr.Application.Common.Engine.EngineTask<PromptBoundary.PermittedInput, PromptBoundary.PlantedAnswer> Rank =
+            new(AnewHr.Domain.Engine.EnginePurpose.ConnectionTest, "Rank the posting against the criteria.", "planted-3");
+#pragma warning restore CA2211
     }
 }

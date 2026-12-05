@@ -8,12 +8,19 @@ namespace AnewHr.Application.Common.Engine;
 /// product, sent apart from the data — the version of those instructions (part of the engine version stamped on every
 /// result), and the exact shape of its answer, <typeparamref name="TOutput"/>: a record whose JSON schema is sent to
 /// the provider and checked again on every answer.
+/// <para>
+/// The instructions are sent unchanged as the system message, so they are never put together at run time (review M-1):
+/// the constructor is internal, and a product task is a <c>static readonly</c> field of a static class in
+/// <c>AnewHr.Application.Common.Engine.Tasks</c>, built from literals. Architecture rule A9 (PromptBoundaryTests) fails
+/// the build on a task built anywhere else, on a task list that calls or reads anything (concatenation, interpolation,
+/// formatting, lookups) and on a writable field. Anything that varies per call is the input, behind the prompt boundary.
+/// </para>
 /// </summary>
 public sealed partial class EngineTask<TInput, TOutput>
     where TInput : IPromptInput
     where TOutput : class
 {
-    public EngineTask(EnginePurpose purpose, string instructions, string instructionsVersion)
+    internal EngineTask(EnginePurpose purpose, string instructions, string instructionsVersion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(instructions);
         if (!VersionPattern().IsMatch(instructionsVersion))

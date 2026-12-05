@@ -31,6 +31,10 @@ own provider account and key (BYO-key, S7). Three things had to be decided befor
    factories for listed sources), numbers, `bool`, enums, lists of these and other prompt inputs. Architecture rule
    **A9** fails the build on anything else (a `string`, a date, an id, an entity, a member named like identity data)
    and on any code other than the gateway and the provider adapters reaching a chat client or a provider SDK.
+   The instructions are fixed product text too (review round 1, M-1): `EngineTask`'s constructor is internal, and a
+   product task is a `static readonly` field of a static class in `Application/Common/Engine/Tasks`, built from
+   literals; A9 fails the build on a task built anywhere else or from text put together at run time. Whatever varies
+   per call is the input, behind the boundary.
 4. **The provider SDK** (Anthropic's official .NET SDK) is used only in `AnewHr.Infrastructure.Engine` (A3 narrowed),
    with its OpenTelemetry off, its base URL fixed, a named HttpClient without logging handlers, and its exceptions
    rewrapped by reason only.
