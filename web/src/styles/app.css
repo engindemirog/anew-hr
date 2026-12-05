@@ -1520,3 +1520,217 @@ a.button-secondary:hover {
   align-items: center;
   gap: var(--space-3);
 }
+
+/* ---------- criteria (spec 0009): the Criteria card in the frame of brief Screen 1's matrix rows ---------- */
+/* The rows follow the card's own width, not the viewport's (VERIFY round 2, M-2). */
+.criteria-card {
+  container: criteria-card / inline-size;
+}
+
+.criteria-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.criteria-card-title {
+  padding: 0;
+  border-bottom: 0;
+}
+
+/* The counts read as a sentence, not a label: no capitals. */
+.criteria-counts {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.criteria-line,
+.criteria-empty,
+.criteria-refusal {
+  padding: var(--space-4) var(--space-5) 0;
+  color: var(--color-text-muted);
+}
+
+.criteria-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-5);
+}
+
+.criteria-empty-title {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.criteria-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Right under the heading the header's border is the divider: no gap and no second line (VERIFY round 1, Info-4). */
+.criteria-status + .criteria-list {
+  margin-top: 0;
+}
+
+.criteria-status + .criteria-list > .criterion-row:first-child {
+  border-top: 0;
+}
+
+/* One row per criterion, as the matrix rows: the text and its badge left, the note right, actions at the end. */
+.criterion-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.criterion-row[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* Long unbroken user text wraps inside its column (Known traps); scoped to criteria. */
+.criterion-main {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.criterion-text {
+  font-weight: 700;
+}
+
+/* The note in the muted italic of the brief's evidence column, with its own line breaks (BR-12b). */
+.criterion-note {
+  color: var(--color-text-muted);
+  font-style: italic;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Fixed slots for Move up and Move down, kept empty on the first and last rows, so the actions take the same
+   width on every row and the note column starts at one x (VERIFY round 1, L-2). */
+.criterion-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 3rem) auto auto;
+  justify-content: end;
+  gap: var(--space-2);
+}
+
+/* As tall as every other button (0008's 42 px), narrower at the sides so Move up and Move down fit their slots (VERIFY round 2, L-3). */
+.criterion-actions > button {
+  grid-row: 1;
+  padding: var(--space-2) var(--space-3);
+}
+
+.criterion-actions > [data-move='up'] {
+  grid-column: 1;
+}
+
+.criterion-actions > [data-move='down'] {
+  grid-column: 2;
+}
+
+.criterion-actions > .criterion-edit {
+  grid-column: 3;
+}
+
+.criterion-actions > .criterion-remove {
+  grid-column: 4;
+}
+
+.criterion-actions > button[aria-disabled='true'] {
+  cursor: progress;
+}
+
+/* Neutral type badges: upper case like the verdict badges, never their green, amber or red (Design reference). */
+.criterion-type-badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted-page);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+/* Required filled, Preferred outlined: the word says it, the fill only repeats it. */
+.criterion-type-Required {
+  background: var(--color-border);
+}
+
+.criterion-type-Preferred {
+  background: var(--color-surface);
+}
+
+/* Add criterion at the limit: announced as unavailable, looks it, keeps focus (B-28's look). */
+.criteria-add[aria-disabled='true'] {
+  border-color: var(--color-border);
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
+  cursor: not-allowed;
+}
+
+.criterion-type-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.criterion-type-field legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.radio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+/* An option never breaks inside its label ("Tercih edilen" at 360 px); the row wraps between options instead (VERIFY round 1, Info-5). */
+.criterion-type-field .radio-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.criterion-form textarea {
+  min-height: 6rem;
+}
+
+.remove-criterion-body {
+  overflow-wrap: anywhere;
+}
+
+/* Below a 718 px card (44.875rem, its content width at a 1024 px viewport) the fixed actions leave the text and the note too
+   narrow, so the badge runs over the note and words break (VERIFY round 2, M-2): the row stacks — text and
+   badge, then the note, then the actions. */
+@container criteria-card (width < 44.875rem) {
+  .criterion-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* One column: the actions sit under the note, packed to the start, with no empty slot. */
+  .criterion-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

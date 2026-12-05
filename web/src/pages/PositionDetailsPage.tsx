@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
+import { CriteriaCard } from './CriteriaCard';
 import { BusinessId, managesPositions, PositionStatusBadge, POSITIONS_URL, type PositionDetails } from './positionBadges';
 import { PositionStatusDialog, type StatusChange } from './PositionStatusDialog';
 
@@ -10,7 +11,8 @@ type DetailsState = { kind: 'loading' } | { kind: 'loaded'; position: PositionDe
 
 /**
  * Recruiting → Position details (spec 0008, Requirements 4–6): the details card, the posting text as
- * written, and for HR the actions its status allows. A Hiring Manager reads it, with no action.
+ * written, and for HR the actions its status allows. A Hiring Manager reads it, with no action. Below
+ * them, the position's criteria (spec 0009).
  */
 export function PositionDetailsPage({ role }: { role: Role }) {
   const { t, i18n } = useTranslation();
@@ -169,6 +171,17 @@ export function PositionDetailsPage({ role }: { role: Role }) {
               </p>
             )}
           </section>
+          {/* Spec 0009: the criteria sit below the posting text. A criteria change answers the details, so the
+              status dialogs above hold the new version without a reload. */}
+          <CriteriaCard
+            position={state.position}
+            role={role}
+            onChanged={(position) => setState({ kind: 'loaded', position })}
+            onReload={() => {
+              setDone(undefined);
+              reload();
+            }}
+          />
         </>
       )}
       {confirming && state.kind === 'loaded' && (

@@ -14,7 +14,10 @@ public sealed record GetPositionQuery(Guid PositionId) : IRequest<PositionDetail
     public string[] Roles => [Common.Security.Roles.HrSpecialist, Common.Security.Roles.HrManager, Common.Security.Roles.HiringManager];
 }
 
-/// <summary><see cref="Version"/> goes back with an edit or a status change (Requirement 7).</summary>
+/// <summary>
+/// <see cref="Version"/> goes back with an edit, a status change or a criteria change (Requirement 7; spec
+/// 0009, Requirement 6). <see cref="Criteria"/> are those on the list, in their order (spec 0009, Requirement 7).
+/// </summary>
 public sealed record PositionDetails(
     Guid Id,
     string BusinessId,
@@ -26,25 +29,15 @@ public sealed record PositionDetails(
     DateTimeOffset CreatedAt,
     DateTimeOffset? OpenedAt,
     DateTimeOffset? ClosedAt,
-    uint Version);
+    uint Version,
+    IReadOnlyList<CriterionDetails> Criteria);
+
+/// <summary>One criterion as the details show it: text and note as written (BR-12c), the type by its name.</summary>
+public sealed record CriterionDetails(Guid Id, string Text, CriterionType Type, string Note);
 
 public sealed class GetPositionQueryHandler(PositionManagement management)
     : IRequestHandler<GetPositionQuery, PositionDetails>
 {
-    public async Task<PositionDetails> Handle(GetPositionQuery request, CancellationToken cancellationToken)
-    {
-        Position position = await management.FindAsync(request.PositionId, cancellationToken);
-        return new PositionDetails(
-            position.Id,
-            position.BusinessId,
-            position.Title,
-            position.Unit,
-            await management.HiringManagerOfAsync(position, cancellationToken),
-            position.PostingText,
-            position.Status,
-            position.CreatedAt,
-            position.OpenedAt,
-            position.ClosedAt,
-            management.VersionOf(position));
-    }
+    public async Task<PositionDetails> Handle(GetPositionQuery request, CancellationToken cancellationToken) =>
+        await management.DetailsAsync(await management.FindAsync(request.PositionId, cancellationToken), cancellationToken);
 }

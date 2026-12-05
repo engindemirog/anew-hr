@@ -53,7 +53,7 @@ Code, database and API use the **English** term. Turkish is the UI translation (
 | Position status | `Draft` (editable) → `Open` (needs posting text) → `Closed` ↔ `Open` (reopen); a draft can be closed without opening. Only a draft is edited. | TR: Taslak · Açık · Kapalı |
 | Hiring manager (of a position) | The active `HiringManager` user a position names, or none. They read the positions naming them, nothing else, and change nothing. | TR: İşe alım yöneticisi |
 | Posting-to-criteria converter | Engine step that turns posting text into verifiable Criteria. | TR: İlan→kriter dönüştürücü |
-| Criterion | A verifiable requirement of a Position; type `Required` or `Preferred`, with a verifiability note. | TR: Kriter (zorunlu/tercih) |
+| Criterion | A verifiable requirement of a Position; type `Required` or `Preferred`, with a verifiability note. One line of at most 200 characters, unique per position (trimmed, case ignored); note at most 500. At most 30 per position, in an order 1..n moved one place at a time. Added, edited, moved and removed only while the position is a Draft; frozen once it opens. A removal keeps the row (`removed_at`) for its records, and the rest close the gap. Spec 0009. | TR: Kriter (zorunlu/tercih). Text and note are kept as written (BR-12c). |
 | Candidate | A person, business id `A-NNNN`; contact data (masked), consent status + date, retention end, source. | TR: Aday |
 | Application | A Candidate applying to a Position; has a Stage, mask state, optional archive reason. | TR: Başvuru |
 | Stage | Pipeline step: `Screening → Interview → Offer → Outcome`. Changed only by a human (BR-01). | TR: Aşama |

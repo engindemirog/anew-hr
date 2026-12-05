@@ -150,6 +150,28 @@
     `position_change_records` row (actor, time, position, kind, old and new status) in the same
     transaction; no free text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
   - **Posting text** is kept exactly as written and shown as a text node, never as markup.
+- **Criteria (spec 0009):** HR Specialists and HR Managers add, edit, move and remove the criteria of
+  a **draft** position; a Hiring Manager reads the criteria of own positions only through
+  `GetPosition` (the same `PositionVisibility` row rule, so no second query to guard); Administrators,
+  Employees and Hiring Managers get 403 on every write. `CriteriaRolesTests` pins each command's roles.
+  - **Lookups** go through the loaded position: a criterion of another position, another
+    organization, or one already removed answers 404 `not-found` like an unknown id, and nothing changes.
+  - **Lost updates and races:** each change carries the position `version`, takes the position row
+    with `SELECT … FOR UPDATE` (tenant written explicitly), checks the version, and saves in one
+    transaction with `criteria_revision + 1` under the `xmin` check. A criteria change, a position
+    edit and opening therefore serialize on that one row; the loser answers 409 `positions.changed`
+    or `positions.not-draft`. Lock order: position `FOR UPDATE` → criteria → record. The inserts also
+    take `FOR KEY SHARE` on the rows their foreign keys reference: adding a criterion on the
+    organization's `tenants` row, and every record on the actor's `users` row. So the full order is
+    position `FOR UPDATE` → tenant `KEY SHARE` → user `KEY SHARE`. A criteria change waits while an
+    organization or user row is held `FOR UPDATE` (AdministratorGuard, languages), but it cannot cycle:
+    key-share locks are compatible with each other, and no path that holds an organization or user row
+    `FOR UPDATE` then waits for a position or criteria row (spec 0009, review round 1, Low-2; review
+    round 2, Info-A).
+  - **Record of changes:** every change appends one `criterion_change_records` row (actor, time,
+    position, criterion, kind, type and place before and after) in the same transaction; no free
+    text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
+  - **Criterion text and note** are shown as text nodes, never as markup.
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).

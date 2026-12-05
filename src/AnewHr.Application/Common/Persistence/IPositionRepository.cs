@@ -19,7 +19,14 @@ public interface IPositionRepository
 {
     void Add(Position position);
 
-    /// <summary>The position, tracked for a change, if it is inside <paramref name="scope"/>.</summary>
+    /// <summary>
+    /// Holds the position's row until the transaction ends (<c>SELECT … FOR UPDATE</c>, the tenant written
+    /// explicitly), so changes to one position and its criteria queue up in one order: the position row,
+    /// then its criteria, then the record (plan 0009, Risks). An id outside the organization holds nothing.
+    /// </summary>
+    Task LockAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>The position, tracked for a change, with its criteria on the list, if it is inside <paramref name="scope"/>.</summary>
     Task<Position?> FindAsync(Guid id, PositionScope scope, CancellationToken cancellationToken);
 
     /// <summary>Newest first by business id: year, then number, descending (spec 0008, Requirement 4; VERIFY round 1, L-1).</summary>

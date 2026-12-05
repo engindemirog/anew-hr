@@ -37,6 +37,10 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     public DbSet<PositionChangeRecord> PositionChangeRecords => Set<PositionChangeRecord>();
 
+    public DbSet<Criterion> Criteria => Set<Criterion>();
+
+    public DbSet<CriterionChangeRecord> CriterionChangeRecords => Set<CriterionChangeRecord>();
+
     internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();
 
     internal DbSet<SetupLock> SetupLocks => Set<SetupLock>();
