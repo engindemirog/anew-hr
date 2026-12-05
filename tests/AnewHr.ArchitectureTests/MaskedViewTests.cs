@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.Applications;
 using AnewHr.Application.Features.Applications.Queries.ListPositionApplications;
+using AnewHr.Application.Features.Pipeline;
 using AnewHr.ArchitectureTests.Planted.MaskedViews;
 using Shouldly;
 
@@ -69,5 +70,30 @@ public sealed partial class MaskedViewTests
     public void Self_test_a_view_with_a_name_or_contact_member_is_found()
     {
         PersonalDataMembers(typeof(PlantedUnmaskedView)).ShouldBe(["PlantedUnmaskedView.FullName", "PlantedUnmaskedView.Contact", "PlantedUnmaskedView.Contact.Email"]);
+    }
+
+    // Spec 0011, AC-9: the pipeline's card, the pipeline answer, the application view with its history, and what
+    // the write path loads are masked the same way.
+    [Fact]
+    public void The_pipeline_card_holds_exactly_the_masked_fields_the_stage_dates_and_the_archive_state()
+    {
+        typeof(PipelineCardView).GetProperties().Select(p => p.Name).ShouldBe(
+            ["Id", "CandidateBusinessId", "Stage", "Masked", "AppliedAt", "InStageSince", "Archived", "ArchivedAt", "ArchiveReason"],
+            ignoreOrder: true);
+        typeof(IPipelineRepository).GetMethod(nameof(IPipelineRepository.ListForPositionAsync))!.ReturnType
+            .ShouldBe(typeof(Task<IReadOnlyList<PipelineCardView>>));
+    }
+
+    [Fact]
+    public void No_pipeline_answer_has_a_member_named_like_personal_data_except_the_deciding_staff_members_name()
+    {
+        PersonalDataMembers(typeof(PipelineCardView)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(PositionPipelineView)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(PipelineApplication)).ShouldBeEmpty();
+
+        // The history says who decided: a member of staff (spec 0011, Requirement 6), never the candidate.
+        PersonalDataMembers(typeof(HistoryLineView)).ShouldBe(["HistoryLineView.ActorName"]);
+        PersonalDataMembers(typeof(ApplicationView)).ShouldHaveSingleItem().ShouldEndWith(".ActorName");
+        typeof(HistoryLineView).GetProperty(nameof(HistoryLineView.ActorName))!.PropertyType.ShouldBe(typeof(string));
     }
 }

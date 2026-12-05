@@ -32,7 +32,13 @@ describe('Position details → Applications (spec 0010, AC-7, AC-10)', () => {
     expect(within(cards[0]).getByText('Screening')).toHaveClass('status-badge', 'stage-badge');
     expect(within(card).getByText('Masked screening')).toHaveClass('status-badge', 'masked-badge');
     expect(within(card).getByText('Identity stays hidden during screening. No candidate is removed without a human decision.')).toHaveClass('masked-notice');
-    expect(within(card).queryByRole('link')).not.toBeInTheDocument();
+    // Spec 0011 (User experience, Flow): each card opens its Application screen, and the card links to the
+    // position's pipeline; spec 0010's cards linked nowhere. No other link, no button.
+    expect(within(card).getAllByRole('link').map((link) => [link.getAttribute('aria-label') ?? link.textContent, link.getAttribute('href')])).toEqual([
+      ['Open pipeline', '/positions/p-1/pipeline'],
+      ['Application #A-0002, Screening', '/applications/app-2'],
+      ['Application #A-0001, Screening', '/applications/app-1'],
+    ]);
     expect(within(card).queryByRole('button')).not.toBeInTheDocument();
   });
 

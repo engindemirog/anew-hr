@@ -218,7 +218,7 @@ public sealed class CandidatePersistenceTests(PostgresFixture postgres) : IClass
         {
             await connection.OpenAsync(Ct);
             await using var command = new NpgsqlCommand(
-                "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ('candidates','applications','candidate_change_records','application_change_records','candidate_number_counters') ORDER BY table_name, ordinal_position",
+                "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ('candidates','applications','candidate_change_records','application_change_records','candidate_number_counters','audit_log_entries','audit_rationales') ORDER BY table_name, ordinal_position",
                 connection);
             await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Ct);
             while (await reader.ReadAsync(Ct))
@@ -229,7 +229,11 @@ public sealed class CandidatePersistenceTests(PostgresFixture postgres) : IClass
 
         columns["candidate_change_records"].ShouldBe(["id", "tenant_id", "actor_user_id", "candidate_id", "kind", "at", "old_consent_status", "new_consent_status"], ignoreOrder: true);
         columns["application_change_records"].ShouldBe(["id", "tenant_id", "actor_user_id", "application_id", "candidate_id", "position_id", "kind", "at", "new_stage"], ignoreOrder: true);
-        columns["applications"].ShouldBe(["id", "tenant_id", "candidate_id", "position_id", "stage", "masked", "applied_at", "created_by_user_id"], ignoreOrder: true);
+        // Spec 0011 adds the archive reason (one of six codes) and two system times to an application, and the
+        // audit log: ids, the business id, stages, the reason and its own time; the rationale in its own table.
+        columns["applications"].ShouldBe(["id", "tenant_id", "candidate_id", "position_id", "stage", "masked", "applied_at", "created_by_user_id", "stage_changed_at", "archived_at", "archive_reason"], ignoreOrder: true);
+        columns["audit_log_entries"].ShouldBe(["id", "sequence", "tenant_id", "actor_user_id", "action", "at", "application_id", "candidate_id", "candidate_business_id", "position_id", "from_stage", "to_stage", "archive_reason"], ignoreOrder: true);
+        columns["audit_rationales"].ShouldBe(["audit_entry_id", "tenant_id", "rationale"], ignoreOrder: true);
         columns["candidate_number_counters"].ShouldBe(["tenant_id", "last_number"], ignoreOrder: true);
         columns["candidates"].ShouldBe(
             ["id", "tenant_id", "business_id", "business_number", "full_name", "email", "phone", "source", "consent_status", "consent_date", "retention_ends_on", "created_at", "created_by_user_id"],

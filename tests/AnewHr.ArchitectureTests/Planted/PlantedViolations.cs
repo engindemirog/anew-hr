@@ -59,3 +59,16 @@ namespace AnewHr.ArchitectureTests.Planted.MaskedViews
 
     public sealed record PlantedContact(string Email);
 }
+
+namespace AnewHr.ArchitectureTests.Planted.SilentStageChanges
+{
+    /// <summary>Spec 0011, NoSilentStageChangeTests: code that moves and archives an application outside the pipeline's write path.</summary>
+    public sealed class SilentStageChanger
+    {
+        public void Run(AnewHr.Domain.Recruiting.JobApplication application)
+        {
+            application.Move(AnewHr.Domain.Recruiting.ApplicationStage.Interview, DateTimeOffset.UnixEpoch);
+            application.Archive(AnewHr.Domain.Recruiting.ArchiveReason.Other, DateTimeOffset.UnixEpoch);
+        }
+    }
+}
