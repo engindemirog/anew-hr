@@ -357,6 +357,25 @@ public sealed class SuggestionCommandTests
             .ShouldBe(["validation.too-long", "criteria.type-invalid"], ignoreOrder: true);
     }
 
+    /// <summary>
+    /// Review round 1, L-5: a suggestion of 200 astral characters is kept by the domain (code points), so Edit and
+    /// accept with the same words must not refuse it as too long — both count characters.
+    /// </summary>
+    [Fact]
+    public async Task S0014_L5_accept_and_edit_and_accept_agree_on_a_text_of_200_astral_characters()
+    {
+        string text200 = string.Concat(Enumerable.Repeat("😀", 200));
+        string note500 = string.Concat(Enumerable.Repeat("𝒩", 500));
+        var (bed, position, engine, converter) = Draft();
+        engine.Answers.Enqueue(new CriteriaSuggestionAnswer([new CriteriaSuggestionAnswerItem(text200, SuggestedCriterionType.Required, note500, "five years of C#")]));
+        SuggestionView kept = (await converter.SuggestAsync(position.Id, Ct)).Latest!.Pending.ShouldHaveSingleItem("the domain keeps 200 code points");
+
+        new AcceptSuggestionCommandValidator().Validate(new AcceptSuggestionCommand(position.Id, kept.Id, text200, "Preferred", note500, bed.VersionOf(position)))
+            .IsValid.ShouldBeTrue("Edit and accept takes what Accept takes");
+        new AcceptSuggestionCommandValidator().Validate(new AcceptSuggestionCommand(position.Id, kept.Id, text200 + "😀", "Preferred", note500, bed.VersionOf(position)))
+            .Errors.Select(e => e.ErrorMessage).ShouldBe(["validation.too-long"]);
+    }
+
     [Fact]
     public void S0014_requests_and_views_never_print_the_person_s_or_the_engine_s_words()
     {

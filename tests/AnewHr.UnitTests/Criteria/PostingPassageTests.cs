@@ -49,6 +49,34 @@ public sealed class PostingPassageTests
         PostingPassage.IsIn("Iyi derecede Ingilizce", posting).ShouldBeFalse("I is not İ");
     }
 
+    /// <summary>
+    /// Review round 1, L-4 (spec revision 1 of AC-3): a posting pasted in decomposed form (NFD — "ş" as "s" and a
+    /// combining cedilla, "İ" as "I" and a combining dot) and a passage the engine wrote composed (NFC) are the same
+    /// text to the human, so both sides are compared in NFC. Case still counts.
+    /// </summary>
+    [Fact]
+    public void AC3_L4_a_decomposed_Turkish_posting_and_a_composed_passage_are_compared_in_NFC()
+    {
+        const string composed = "İyi derecede İngilizce bilen, muhasebe süreçlerini yöneten bir uzman arıyoruz.";
+        string decomposed = composed.Normalize(System.Text.NormalizationForm.FormD);
+        decomposed.ShouldNotBe(composed, "the fixture really is decomposed");
+
+        PostingPassage.IsIn("muhasebe süreçlerini yöneten", decomposed).ShouldBeTrue("composed passage, decomposed posting");
+        PostingPassage.IsIn("muhasebe süreçlerini yöneten".Normalize(System.Text.NormalizationForm.FormD), composed).ShouldBeTrue("decomposed passage, composed posting");
+        PostingPassage.IsIn("İyi derecede İngilizce", decomposed).ShouldBeTrue();
+        PostingPassage.IsIn("iyi derecede ingilizce", decomposed).ShouldBeFalse("case still counts");
+        PostingPassage.IsIn("Iyi derecede", decomposed).ShouldBeFalse("a base letter without its combining mark is another letter");
+    }
+
+    [Fact]
+    public void AC3_L4_text_that_cannot_be_normalized_is_compared_as_it_is()
+    {
+        const string loneSurrogate = "C# \uD800 PostgreSQL";
+
+        PostingPassage.IsIn("\uD800 PostgreSQL", loneSurrogate).ShouldBeTrue();
+        PostingPassage.IsIn("C# PostgreSQL", loneSurrogate).ShouldBeFalse();
+    }
+
     [Fact]
     public void AC3_normalizing_replaces_each_run_of_white_space_by_one_space_and_nothing_else()
     {

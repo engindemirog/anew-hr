@@ -130,6 +130,31 @@ public sealed class SuggestionEndpointTests(PostgresFixture postgres) : IClassFi
         (stored.SetAsideCount, stored.Suggestions.Single().PostingPassage).ShouldBe((2, "Fluent written and spoken English."));
     }
 
+    /// <summary>
+    /// VERIFY round 1, Info-2 and review round 1, L-4, end to end on PostgreSQL: a passage in another letter case is set
+    /// aside; a posting stored in decomposed form (NFD) matches a passage written composed, and the passage is stored as
+    /// the engine sent it.
+    /// </summary>
+    [Fact]
+    public async Task S0014_AC3_a_passage_in_other_letter_case_is_set_aside_and_a_decomposed_posting_matches_a_composed_passage()
+    {
+        await using SuggestionInstall install = await SuggestionInstall.CreateAsync(postgres.NewInstallation());
+        string sena = await install.TokenAsync("sena@acme.test");
+        string posting = "Kıdemli Muhasebe Uzmanı\n\nİyi derecede İngilizce şart. Dış ticaret işlemlerinde deneyim artı.".Normalize(System.Text.NormalizationForm.FormD);
+        Guid id = await install.DraftAsync(sena, posting);
+        install.Provider.Script.Enqueue(SuggestionInstall.Answer(
+            ("İyi derecede İngilizce", "required", "Mülakat.", "İyi derecede İngilizce şart."),
+            ("Dış ticaret deneyimi", "preferred", "CV.", "dış ticaret işlemlerinde deneyim artı.")));
+
+        ApiResult asked = await install.SuggestAsync(sena, id);
+
+        asked.Status.ShouldBe(HttpStatusCode.OK, asked.Body);
+        SuggestionInstall.PendingTexts(asked).ShouldBe(["İyi derecede İngilizce"]);
+        asked.Json.GetProperty("latest").GetProperty("setAsideCount").GetInt32().ShouldBe(1, "case counts");
+        CriteriaSuggestionRun stored = (await install.RunsAsync()).Single();
+        stored.Suggestions.Single().PostingPassage.ShouldBe("İyi derecede İngilizce şart.", "stored as the engine sent it (composed), not as the posting is written");
+    }
+
     [Fact]
     public async Task S0014_AC3_an_answer_with_no_suggestions_is_a_stored_list_of_none()
     {

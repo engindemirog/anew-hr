@@ -43,6 +43,23 @@ public sealed class CriterionValidatorTests
     public void AC2_a_501_character_note_is_too_long(string command) =>
         ErrorsOf(Validate(command, note: Note500 + "n"), "Note").ShouldBe(["validation.too-long"]);
 
+    /// <summary>
+    /// Spec 0014 review round 1, L-5 (plan amendment A-12, a small change to 0009's behaviour): the limits count code
+    /// points, as the database's <c>varchar(n)</c> does (Known traps), not UTF-16 units. 200 emoji (400 units) are a
+    /// 200-character text; 201 are too long.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Commands))]
+    public void AC2_L5_the_limits_count_characters_not_UTF16_units(string command)
+    {
+        string text200 = string.Concat(Enumerable.Repeat("😀", 200));
+        string note500 = string.Concat(Enumerable.Repeat("𝒩", 500));
+
+        Validate(command, text200, "Required", note500).IsValid.ShouldBeTrue();
+        ErrorsOf(Validate(command, text: text200 + "😀"), "Text").ShouldBe(["validation.too-long"]);
+        ErrorsOf(Validate(command, note: note500 + "𝒩"), "Note").ShouldBe(["validation.too-long"]);
+    }
+
     [Theory]
     [MemberData(nameof(Commands))]
     public void AC2_an_empty_or_blank_text_or_note_is_required(string command)
