@@ -58,6 +58,18 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
   (`Infrastructure/Engine`; Anthropic's official SDK, `AsIChatClient`), per organization (BYO-key).
   No MEAI middleware in this slice: `UseLogging` and `UseOpenTelemetry` can carry prompts; caching
   (`UseDistributedCache`) is its own decision (backlog B-8).
+- **The gateway is called outside any database transaction and with no unsaved change pending**
+  (spec 0014, B-85): `EngineGateway.RunAsync` refuses at run time (`IUnitOfWork.HasOpenTransaction`,
+  `HasPendingChanges`), so a call of up to 3 × 120 s never holds a row lock or a connection's
+  transaction. A caller reads what it needs, calls, then stores the answer in its own short transaction
+  and re-checks what may have changed meanwhile (the converter re-reads the position's status under its
+  row lock).
+- **The posting-to-criteria converter lives in Recruiting** (spec 0014): suggestions are proposed
+  criteria of a position (`Features/Criteria/Suggestions`, tables `criteria_suggestion_runs`,
+  `criteria_suggestions`, `criteria_suggestion_decisions`), because accepting one creates a Recruiting
+  criterion (A5). The engine part is only the task (`Common/Engine/Tasks/CriteriaSuggestionTasks`, purpose
+  `CriteriaSuggestion`) and its prompt input and answer shape. Storing an answer, accepting, dismissing and
+  opening the position queue on the position's row.
 - **Caching:** LLM responses are cached **only** by MEAI `UseDistributedCache` (key includes
   candidate + criterion + prompt template + engine version); nArchitecture's caching behavior is
   not applied to engine requests. To be recorded as an ADR (backlog B-8).
