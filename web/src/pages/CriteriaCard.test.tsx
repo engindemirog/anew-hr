@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import type { CurrentUser } from '../auth/useAuth';
 import { aCriterion, aPosition, criteriaNamed, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
@@ -200,17 +200,28 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
   });
 
   it.each([
-    ['positions.changed', 'Someone else changed this position meanwhile. Nothing was moved. Reload to see its current state.'],
-    ['positions.not-draft', 'This position is no longer a draft, so its criteria are fixed. Nothing was moved. Reload to see its current state.'],
-  ])('announces a move refused as %s, with Reload that loads the position again', async (code, message) => {
-    const organization = positionOrganization({ positions: [aPosition({ criteria: THREE })] });
+    [
+      'positions.changed',
+      'Someone else changed this position meanwhile. Nothing was moved. Reload to see its current state.',
+      { criteria: [THREE[2], THREE[0], THREE[1]] },
+      () => expect(texts()).toEqual(['English B2+', '5+ years of backend experience', 'Microservice architecture']),
+    ],
+    [
+      'positions.not-draft',
+      'This position is no longer a draft, so its criteria are fixed. Nothing was moved. Reload to see its current state.',
+      { status: 'Open' as const },
+      () => expect(within(card()).queryByRole('button', { name: /^Move/ })).not.toBeInTheDocument(),
+    ],
+  ])('announces a move refused as %s, with Reload that loads the position again and clears the refusal', async (code, message, meanwhile, showsCurrent) => {
+    // Someone else changed the position after it was shown: the reload brings their version.
+    const organization = positionOrganization({ positions: [aPosition({ criteria: THREE, ...meanwhile, version: 101 })] });
     let loads = 0;
     server.use(
       sessionContinues(),
       meReturns(sena),
       http.get(`${POSITIONS_URL}/p-1`, () => {
         loads += 1;
-        return undefined;
+        return loads === 1 ? HttpResponse.json(aPosition({ criteria: THREE })) : undefined;
       }),
       http.post(`${POSITIONS_URL}/p-1/criteria/:criterionId/move`, () => problem(409, code)),
       ...organization.handlers,
@@ -226,6 +237,10 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
     expect(texts()[2]).toBe('English B2+');
     await user.click(within(card()).getByRole('button', { name: 'Reload' }));
     await waitFor(() => expect(loads).toBe(2));
+    await waitFor(showsCurrent);
+    // The refusal was about the view Reload replaced: it does not stay on screen (spec 0009, review round 1, Low-1).
+    await waitFor(() => expect(within(card()).queryByRole('alert')).not.toBeInTheDocument());
+    expect(within(card()).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
   });
 
   it('says a move failed on a server error, without Reload', async () => {
@@ -238,6 +253,27 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The criterion could not be moved. Please try again.');
     expect(within(card()).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
+  });
+
+  it('drops a move refusal once a newer version of the position is shown', async () => {
+    const organization = positionOrganization({ positions: [aPosition({ criteria: THREE })] });
+    server.use(sessionContinues(), meReturns(sena), http.post(`${POSITIONS_URL}/p-1/criteria/:criterionId/move`, () => problem(500, 'server-error')), ...organization.handlers);
+    renderApp(undefined, { route: '/positions/p-1' });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Move “English B2+” up' }));
+    expect(await within(card()).findByRole('alert')).toHaveTextContent('The criterion could not be moved. Please try again.');
+
+    await user.click(within(card()).getByRole('button', { name: 'Edit “English B2+”' }));
+    const dialog = await screen.findByRole('dialog');
+    const text = within(dialog).getByRole('textbox', { name: 'Criterion' });
+    await user.clear(text);
+    await user.type(text, 'English C1');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(texts()[2]).toBe('English C1'));
+    // The refusal was about version 100; the edit answered version 101 (spec 0009, review round 1, Low-1).
+    await waitFor(() => expect(within(card()).queryByRole('alert')).not.toBeInTheDocument());
   });
 
   it('shows the card in Turkish, user text as written', async () => {

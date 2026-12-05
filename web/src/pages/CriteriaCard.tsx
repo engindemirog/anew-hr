@@ -12,7 +12,7 @@ import { RemoveCriterionDialog } from './RemoveCriterionDialog';
 type Direction = 'up' | 'down';
 
 /** Why a move was refused; the card says so with Reload (spec 0009, User experience: move refused). */
-type MoveRefusal = { kind: 'changed' | 'notDraft' | 'moveFailed'; at: number };
+type MoveRefusal = { kind: 'changed' | 'notDraft' | 'moveFailed'; version: number; at: number };
 
 /** Where focus goes once the new list is shown (spec 0009, Accessibility). */
 type FocusTarget = { kind: 'move'; id: string; direction: Direction } | { kind: 'row'; index: number } | { kind: 'add' };
@@ -76,6 +76,10 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
     }
   }, [position]);
 
+  // A refusal speaks about the version it was refused on: once a newer position is shown it no longer
+  // applies, so it is not shown (spec 0009, review round 1, Low-1).
+  const shownRefusal = refusal?.version === position.version ? refusal : undefined;
+
   useEffect(() => {
     if (refusal) alertRef.current?.focus();
   }, [refusal]);
@@ -95,7 +99,7 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
     } catch (error) {
       const code = error instanceof ApiError ? error.code : undefined;
       const kind = (code && MOVE_REFUSALS[code]) || 'moveFailed';
-      setRefusal((previous) => ({ kind, at: (previous?.at ?? 0) + 1 }));
+      setRefusal((previous) => ({ kind, version: position.version, at: (previous?.at ?? 0) + 1 }));
     } finally {
       setMoving(undefined);
     }
@@ -144,13 +148,20 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
         </p>
       )}
       {managesPositions(role) && position.status !== 'Draft' && <p className="criteria-line">{t('criteria.fixed')}</p>}
-      {refusal && (
+      {shownRefusal && (
         <div className="criteria-refusal form-message-row">
-          <p role="alert" tabIndex={-1} ref={alertRef} className="form-message form-message-error" key={refusal.at}>
-            {t(`criteria.${refusal.kind}`)}
+          <p role="alert" tabIndex={-1} ref={alertRef} className="form-message form-message-error" key={shownRefusal.at}>
+            {t(`criteria.${shownRefusal.kind}`)}
           </p>
-          {refusal.kind !== 'moveFailed' && (
-            <button type="button" className="button-secondary" onClick={onReload}>
+          {shownRefusal.kind !== 'moveFailed' && (
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={() => {
+                setRefusal(undefined);
+                onReload();
+              }}
+            >
               {t('criteria.reload')}
             </button>
           )}
