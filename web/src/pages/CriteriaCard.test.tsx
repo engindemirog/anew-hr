@@ -1,13 +1,17 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
-import type { CurrentUser } from '../auth/useAuth';
+import { I18nextProvider } from 'react-i18next';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '../auth/AuthProvider';
+import type { CurrentUser, Role } from '../auth/useAuth';
+import { createI18n } from '../i18n/i18n';
 import { aCriterion, aPosition, criteriaNamed, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { isInsideInert } from '../test/inert';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+import { CriteriaCard } from './CriteriaCard';
 import type { Criterion } from './criterionBadges';
 import { POSITIONS_URL, type PositionDetails } from './positionBadges';
 
@@ -408,5 +412,41 @@ describe('Criteria card → Suggest from posting (spec 0014, AC-1, AC-2, AC-8, A
     expect(rows().map((row) => row.querySelector('.criterion-origin')?.textContent ?? null)).toEqual([null, 'From engine suggestion']);
     await i18n.changeLanguage('tr');
     await waitFor(() => expect(rows()[1].querySelector('.criterion-origin')).toHaveTextContent('Motor önerisinden'));
+  });
+});
+
+describe('Criteria card on its own: its own HR-and-draft check (spec 0014, VERIFY round 1, Info-3)', () => {
+  function renderCard(role: Role, status: PositionDetails['status'], postingText = 'We are hiring.') {
+    server.use(sessionContinues(), meReturns(sena));
+    const i18n = createI18n({});
+    const onSuggest = vi.fn();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AuthProvider>
+          <CriteriaCard position={aPosition({ status, postingText })} role={role} onChanged={() => {}} onReload={() => {}} suggest={{ running: false, pending: 0, onSuggest }} />
+        </AuthProvider>
+      </I18nextProvider>,
+    );
+    return { onSuggest };
+  }
+
+  it.each([
+    ['a hiring manager on a draft', 'HiringManager', 'Draft'],
+    ['an administrator on a draft', 'Admin', 'Draft'],
+    ['HR on an open position', 'HrSpecialist', 'Open'],
+    ['HR on a closed position', 'HrManager', 'Closed'],
+  ] as const)('offers no Suggest button, and no word about it, to %s even when the page hands it the control', async (_, role, status) => {
+    renderCard(role, status, '  ');
+
+    expect(await screen.findByRole('region', { name: /^Criteria/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Suggest from posting' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Suggestions need a posting text: add it to the draft first.')).not.toBeInTheDocument();
+  });
+
+  it('offers it to HR on a draft, and a press asks', async () => {
+    const { onSuggest } = renderCard('HrSpecialist', 'Draft');
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Suggest from posting' }));
+    expect(onSuggest).toHaveBeenCalledTimes(1);
   });
 });

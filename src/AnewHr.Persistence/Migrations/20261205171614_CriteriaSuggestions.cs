@@ -238,7 +238,10 @@ namespace AnewHr.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // Going back works only while no suggestion is stored: the append-only triggers refuse removing one.
+            // Going back drops the triggers first, then the three tables: every stored suggestion and decision is lost, and
+            // criteria lose their "from a suggestion" link. It fails once an engine call with purpose CriteriaSuggestion is
+            // on the audit log: the restored purpose CHECK refuses that row, and the append-only audit log keeps it
+            // (review round 1, I-3).
             migrationBuilder.Sql(
                 """
                 DROP TRIGGER criteria_suggestion_runs_no_truncate ON criteria_suggestion_runs;

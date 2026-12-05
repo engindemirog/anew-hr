@@ -18,9 +18,16 @@ type DetailsState = { kind: 'loading' } | { kind: 'loaded'; position: PositionDe
  * them, the position's criteria (spec 0009).
  */
 export function PositionDetailsPage({ role }: { role: Role }) {
+  const { id = '' } = useParams();
+  // One screen per position (spec 0014, review round 1, L-3): moving to another position on the same route (back,
+  // forward) starts afresh. The old screen unmounts, which cancels its running request for suggestions, and no state
+  // of one position (loaded details, dialogs, the suggestions card) is ever shown under another's id.
+  return <PositionDetailsScreen key={id} id={id} role={role} />;
+}
+
+function PositionDetailsScreen({ id, role }: { id: string; role: Role }) {
   const { t, i18n } = useTranslation();
   const { api } = useAuth();
-  const { id = '' } = useParams();
   const cardId = useId();
   const postingId = useId();
   const [state, setState] = useState<DetailsState>({ kind: 'loading' });
