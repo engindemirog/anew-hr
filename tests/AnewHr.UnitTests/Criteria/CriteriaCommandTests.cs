@@ -109,7 +109,7 @@ public sealed class CriteriaCommandTests
 
         PositionDetails details = await EditAsync(bed, position, b, " B2 ", "Preferred", " Interview ");
 
-        details.Criteria[1].ShouldBe(new CriterionDetails(b, "B2", CriterionType.Preferred, "Interview"));
+        details.Criteria[1].ShouldBe(new CriterionDetails(b, "B2", CriterionType.Preferred, "Interview", FromSuggestion: false));
         CriterionChangeRecord record = bed.Store.CriterionRecords.ShouldHaveSingleItem();
         (record.CriterionId, record.Kind, record.TypeBefore, record.TypeAfter, record.PlaceBefore, record.PlaceAfter)
             .ShouldBe((b, CriterionChangeKind.Edited, (CriterionType?)CriterionType.Required, (CriterionType?)CriterionType.Preferred, (int?)2, (int?)2));

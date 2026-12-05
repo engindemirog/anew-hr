@@ -19,6 +19,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<Features.Positions.Rules.PositionVisibility>();
         services.AddScoped<Features.Positions.PositionManagement>();
         services.AddScoped<Features.Criteria.CriteriaManagement>();
+        services.AddScoped<Features.Criteria.Suggestions.CriteriaSuggestionManagement>();
         services.AddScoped<Features.Candidates.CandidateManagement>();
         services.AddScoped<Features.Pipeline.ApplicationViews>();
         services.AddScoped<Features.Pipeline.PipelineDecisions>();

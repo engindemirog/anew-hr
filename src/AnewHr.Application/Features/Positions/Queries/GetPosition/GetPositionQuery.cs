@@ -32,8 +32,11 @@ public sealed record PositionDetails(
     uint Version,
     IReadOnlyList<CriterionDetails> Criteria);
 
-/// <summary>One criterion as the details show it: text and note as written (BR-12c), the type by its name.</summary>
-public sealed record CriterionDetails(Guid Id, string Text, CriterionType Type, string Note);
+/// <summary>
+/// One criterion as the details show it: text and note as written (BR-12c), the type by its name, and whether it was
+/// accepted from an engine suggestion (spec 0014: "From engine suggestion", shown to everyone who sees the criteria).
+/// </summary>
+public sealed record CriterionDetails(Guid Id, string Text, CriterionType Type, string Note, bool FromSuggestion);
 
 public sealed class GetPositionQueryHandler(PositionManagement management)
     : IRequestHandler<GetPositionQuery, PositionDetails>

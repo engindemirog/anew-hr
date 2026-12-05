@@ -2,6 +2,11 @@ using AnewHr.Application.Features.Criteria.Commands.AddCriterion;
 using AnewHr.Application.Features.Criteria.Commands.EditCriterion;
 using AnewHr.Application.Features.Criteria.Commands.MoveCriterion;
 using AnewHr.Application.Features.Criteria.Commands.RemoveCriterion;
+using AnewHr.Application.Features.Criteria.Suggestions;
+using AnewHr.Application.Features.Criteria.Suggestions.Commands.AcceptSuggestion;
+using AnewHr.Application.Features.Criteria.Suggestions.Commands.DismissSuggestion;
+using AnewHr.Application.Features.Criteria.Suggestions.Commands.SuggestCriteria;
+using AnewHr.Application.Features.Criteria.Suggestions.Queries.GetCriteriaSuggestions;
 using AnewHr.Application.Features.Positions.Commands.ClosePosition;
 using AnewHr.Application.Features.Positions.Commands.CreatePosition;
 using AnewHr.Application.Features.Positions.Commands.EditPosition;
@@ -89,6 +94,28 @@ public sealed class PositionsController(ISender sender) : ControllerBase
     public async Task<ActionResult<PositionDetails>> RemoveCriterion(Guid id, Guid criterionId, VersionRequest? request, CancellationToken cancellationToken) =>
         Ok(await sender.Send(new RemoveCriterionCommand(id, criterionId, request?.Version ?? NoVersion), cancellationToken));
 
+    /// <summary>The newest engine answer of a draft's criteria suggestions, or none (spec 0014); HR only.</summary>
+    [HttpGet("{id:guid}/criteria-suggestions")]
+    public async Task<ActionResult<CriteriaSuggestionsView>> CriteriaSuggestions(Guid id, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new GetCriteriaSuggestionsQuery(id), cancellationToken));
+
+    /// <summary>
+    /// Asks the engine for suggestions from the stored posting text (spec 0014). An engine with no answer is a 503
+    /// <c>engine-unavailable</c> with its <c>reason</c>; leaving the screen aborts the request, which cancels the call.
+    /// </summary>
+    [HttpPost("{id:guid}/criteria-suggestions")]
+    public async Task<ActionResult<CriteriaSuggestionsView>> SuggestCriteria(Guid id, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new SuggestCriteriaCommand(id), cancellationToken));
+
+    /// <summary>Accepts as suggested, or as edited when text, type and note are sent; answers the details and the suggestions.</summary>
+    [HttpPost("{id:guid}/criteria-suggestions/{suggestionId:guid}/accept")]
+    public async Task<ActionResult<AcceptedSuggestion>> AcceptSuggestion(Guid id, Guid suggestionId, AcceptSuggestionRequest? request, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new AcceptSuggestionCommand(id, suggestionId, request?.Text, request?.Type, request?.Note, request?.Version ?? NoVersion), cancellationToken));
+
+    [HttpPost("{id:guid}/criteria-suggestions/{suggestionId:guid}/dismiss")]
+    public async Task<ActionResult<CriteriaSuggestionsView>> DismissSuggestion(Guid id, Guid suggestionId, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new DismissSuggestionCommand(id, suggestionId), cancellationToken));
+
     /// <summary>No version given: no row has it, so the change answers "changed meanwhile" (after access is decided).</summary>
     private const uint NoVersion = 0;
 
@@ -102,4 +129,10 @@ public sealed class PositionsController(ISender sender) : ControllerBase
     public sealed record CriterionRequest(string? Text, string? Type, string? Note, uint? Version);
 
     public sealed record MoveCriterionRequest(string? Direction, uint? Version);
+
+    /// <summary>Text, type and note only for "Edit and accept" (spec 0014); the text and note are never printed.</summary>
+    public sealed record AcceptSuggestionRequest(string? Text, string? Type, string? Note, uint? Version)
+    {
+        public override string ToString() => $"{nameof(AcceptSuggestionRequest)} {{ Edited = {Text is not null || Type is not null || Note is not null}, Version = {Version} }}";
+    }
 }
