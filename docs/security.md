@@ -49,12 +49,16 @@
     unusable ("cannot connect", logged with the SQLSTATE and the server's text, e.g. `28P01:
     password authentication failed for user "anewhr_app"`).
   - **One-time provisioning** (development, demo, every deployment), as a database administrator. The
-    passwords are generated here and stored only in your secret store:
+    passwords are generated here and stored only in your secret store. They reach psql as exported
+    environment variables read with `\getenv` (psql 15 or later), never on its command line, where
+    other users of the machine could see them in the process list:
 
     ```sh
-    OWNER_PASSWORD="$(openssl rand -hex 24)"
-    APP_PASSWORD="$(openssl rand -hex 24)"
-    psql -h localhost -U postgres -v owner_pw="$OWNER_PASSWORD" -v app_pw="$APP_PASSWORD" <<'SQL'
+    export OWNER_PASSWORD="$(openssl rand -hex 24)"
+    export APP_PASSWORD="$(openssl rand -hex 24)"
+    psql -h localhost -U postgres <<'SQL'
+    \getenv owner_pw OWNER_PASSWORD
+    \getenv app_pw APP_PASSWORD
     CREATE ROLE anewhr_owner LOGIN PASSWORD :'owner_pw';
     CREATE ROLE anewhr_app LOGIN PASSWORD :'app_pw';
     CREATE DATABASE anewhr OWNER anewhr_owner;
