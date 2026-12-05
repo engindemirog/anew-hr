@@ -143,7 +143,12 @@ public sealed class MigrationRunTests(PostgresFixture postgres) : IClassFixture<
 
         logs.Lines.ShouldContain(line => line.Contains("Database migration skipped: ConnectionStrings:AnewHrMigrations (the owner identity) is not set"));
         logs.Lines.ShouldNotContain(line => line.Contains("Database migrations and the application identity's rights are applied"));
-        (await TestIdentities.ReadAsync(TestIdentities.OwnerOf(connectionString), "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace"))
+        // No attempt at all: a fallback to the product's own connection that still logs "skipped" fails as the
+        // application identity, so it would leave the schema empty too, but not this log clean (VERIFY round 1, L-2).
+        logs.Lines.ShouldNotContain(line => line.Contains("Database migration failed"));
+        string owner = TestIdentities.OwnerOf(connectionString);
+        (await TestIdentities.ReadAsync(owner, "SELECT to_regclass('public.\"__EFMigrationsHistory\"') IS NULL")).ShouldBe(["True"]);
+        (await TestIdentities.ReadAsync(owner, "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace"))
             .ShouldBe(["0"]);
     }
 }
