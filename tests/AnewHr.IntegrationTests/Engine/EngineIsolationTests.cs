@@ -21,7 +21,7 @@ public sealed class EngineIsolationTests(PostgresFixture postgres) : IClassFixtu
 {
     private static readonly EngineTask<ProbeInput, ProbeAnswer> Probe = new(EnginePurpose.ConnectionTest, "Answer in the given shape.", "probe-1");
 
-    private static async Task<EngineResult<ProbeAnswer>> RunAsAsync(EngineInstall install, Guid userId, Guid tenantId)
+    internal static async Task<EngineResult<ProbeAnswer>> RunAsAsync(EngineInstall install, Guid userId, Guid tenantId)
     {
         using IServiceScope scope = install.Factory.Services.CreateScope();
         var identity = new ClaimsIdentity(
