@@ -139,6 +139,8 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - Two autocommit writes to dependent rows of one parent leave a gap a concurrent delete can land in — write them in one transaction, and have the deleter first lock the row without its state condition (under READ COMMITTED a conditional `UPDATE`/`DELETE` skips a row whose committed version does not match, without waiting) — from spec 0007, review round 1 (M-1).
 - A lock on a referenced user (e.g. a position's hiring manager) must come after the organization row: AdministratorGuard locks tenant then user; the reverse deadlocks — from spec 0008, review round 1 (I-3).
 - A parallel race test can pass without hitting the race — assert the race was hit (the other side observed waiting) and pair it with a deterministic PostgreSQL test — from spec 0004 (L-a/F-1).
+- A generated EF migration can silently miss a column (spec 0009: the record's get-only `int?` `PlaceBefore`/`PlaceAfter` were left out) — read every generated `CreateTable` against the outline and map such properties with an explicit `builder.Property(...)` — from spec 0009, BUILD step 3.
+- `dotnet ef migrations remove` needs a reachable database — to redo a migration not yet pushed, delete its two files, `git checkout` the snapshot and generate again; never edit the snapshot by hand — from spec 0009, BUILD step 3.
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->

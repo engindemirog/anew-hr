@@ -150,6 +150,22 @@
     `position_change_records` row (actor, time, position, kind, old and new status) in the same
     transaction; no free text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
   - **Posting text** is kept exactly as written and shown as a text node, never as markup.
+- **Criteria (spec 0009):** HR Specialists and HR Managers add, edit, move and remove the criteria of
+  a **draft** position; a Hiring Manager reads the criteria of own positions only through
+  `GetPosition` (the same `PositionVisibility` row rule, so no second query to guard); Administrators,
+  Employees and Hiring Managers get 403 on every write. `CriteriaRolesTests` pins each command's roles.
+  - **Lookups** go through the loaded position: a criterion of another position, another
+    organization, or one already removed answers 404 `not-found` like an unknown id, and nothing changes.
+  - **Lost updates and races:** each change carries the position `version`, takes the position row
+    with `SELECT … FOR UPDATE` (tenant written explicitly), checks the version, and saves in one
+    transaction with `criteria_revision + 1` under the `xmin` check. A criteria change, a position
+    edit and opening therefore serialize on that one row; the loser answers 409 `positions.changed`
+    or `positions.not-draft`. Lock order: position → criteria → record; no organization or user row is
+    locked, so it cannot cycle with 0005–0008 paths (organization → dependent rows → user).
+  - **Record of changes:** every change appends one `criterion_change_records` row (actor, time,
+    position, criterion, kind, type and place before and after) in the same transaction; no free
+    text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
+  - **Criterion text and note** are shown as text nodes, never as markup.
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).
