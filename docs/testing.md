@@ -220,7 +220,9 @@ obvious gets an ADR.
   and hangs; it records whose key each call used, by its last four). Every integration host's
   `anthropic` HttpClient runs over `RefusingProviderHandler`, which refuses and counts every request
   before it leaves the process (`AnewHrApiFactory.ProviderNetwork`); a self-test proves a real-adapter
-  call is refused. Integration tests use `FakeProviderAdapter` unless they ask for the real adapter.
+  call is refused. Integration tests use `FakeProviderAdapter` unless they ask for the real adapter. A test
+  that needs a provider's answer (a 401 echoing the key, spec 0013 review L-6) sets the handler's `Answer`:
+  it then answers in process, offline, and records each request; nothing leaves the process either way.
 - **The request shape is proven offline**: `AnthropicProviderAdapterTests` capture what the SDK would
   send (one `POST /v1/messages` with the model, the system text, the data block and the schema as
   `output_config.format`; the connection test as one `GET /v1/models/{id}` with no body), map every
