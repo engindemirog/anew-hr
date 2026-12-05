@@ -1,6 +1,6 @@
 # Spec 0010 — Candidates and applications intake
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0010-plan.md`
@@ -62,7 +62,7 @@ answered by the agent and written here, as ADR-0001 allows):
   masking only on the screen (the identity would still travel to a Hiring Manager's browser). The
   residual risk — HR can match an id to a name on the Candidates screen — is the brief's own model
   (Screen 1 and 2 are HR's screens, masked by view); separating intake from screening staff is
-  decided with unmasking (backlog B-56).
+  decided with unmasking (backlog B-59).
 - **Business id.** `A-<number>`: the next number in the organization, from `A-0001`, at least four
   digits, growing past 9999 (`A-10000`) rather than refusing. Not per year (the brief's `#A-2041`
   carries none). It never changes and is never reused; a refused or failed creation takes no number.
@@ -79,13 +79,13 @@ answered by the agent and written here, as ADR-0001 allows):
     candidates can still be added to positions.
   - **Withdrawal** is recorded with its date and changes nothing else now: no application is touched
     and the retention end stays. What withdrawal does to retention and pool membership is decided
-    with anonymization (backlog B-54). Rejected: shortening the retention end on withdrawal now (that
+    with anonymization (backlog B-57). Rejected: shortening the retention end on withdrawal now (that
     designs the retention flow in passing).
 - **Retention end (S3).** A calendar date (UTC) on the candidate, required at intake. The form
   suggests one year from today; HR may pick any date from tomorrow up to two years from today. There
-  is no organization retention policy yet (backlog B-55), and it cannot be changed after intake in
-  this slice (backlog B-54). Once the date has passed, the candidate is shown as "Retention period
-  ended" and cannot be added to a position; their data stays until anonymization exists (B-54). The
+  is no organization retention policy yet (backlog B-58), and it cannot be changed after intake in
+  this slice (backlog B-57). Once the date has passed, the candidate is shown as "Retention period
+  ended" and cannot be added to a position; their data stays until anonymization exists (B-57). The
   record of changes holds no personal data, so anonymizing later means changing one candidate's own
   fields, never an append-only record.
 - **Applications.** HR adds a candidate to a position from the candidate's record. Only an *Open*
@@ -96,7 +96,7 @@ answered by the agent and written here, as ADR-0001 allows):
   it was added. Nothing changes its stage in this slice (BR-01). Applications of a position that is
   later closed stay and stay visible.
 - **Duplicates.** The same person recorded twice gets two ids: there is no duplicate check. Duplicate
-  detection belongs to the talent pool (`docs/domain.md`, Talent pool; backlog B-53). Rejected:
+  detection belongs to the talent pool (`docs/domain.md`, Talent pool; backlog B-56). Rejected:
   refusing a known e-mail now (it reveals that someone is already on file and misses a changed
   address, so it gives false comfort).
 - **Two people at once.** Candidates created at the same moment get distinct, consecutive numbers. A
@@ -109,7 +109,7 @@ answered by the agent and written here, as ADR-0001 allows):
   after, or the stage. Append-only, like spec 0008's record. No record holds a name, contact data or
   any date given by the candidate.
 - **Correcting a candidate's data** (a mistyped e-mail, the KVKK right to rectification) needs an
-  edit with its own record; it is not in this slice (backlog B-57).
+  edit with its own record; it is not in this slice (backlog B-60).
 
 Self-critique (agent, delegated, ADR-0001, 2026-12-05). Gaps found and folded in above or below:
 - which contact data is required, and the phone format;
@@ -236,14 +236,14 @@ None left open.
 - **Where later specs connect.**
   - **Stage changes, the pipeline board (brief Screen 2), archiving with a reason, unmasking (BR-01,
     BR-04, BR-08):** one later spec; it introduces the general audit log and decides whether these
-    records move into it (backlog B-58), and who may unmask (B-56).
+    records move into it (backlog B-61), and who may unmask (B-59).
   - **CV upload and parsing** (B-2), **the engine and the matrix** (Screen 1): attach to an
     application. The engine's prompt is built only from a masked view (`docs/security.md`, Prompt
     boundary); this spec's masked application view is the start of it.
   - **Candidate portal** (B-1): the candidate applies and gives consent themselves.
-  - **Talent pool**: duplicate detection (B-53), consent as the pool's gate (BR-07).
-  - **Anonymization, deletion requests, changing the retention end, withdrawal's effect** (B-54);
-    **an organization retention policy** (B-55); **correcting contact data** (B-57).
+  - **Talent pool**: duplicate detection (B-56), consent as the pool's gate (BR-07).
+  - **Anonymization, deletion requests, changing the retention end, withdrawal's effect** (B-57);
+    **an organization retention policy** (B-58); **correcting contact data** (B-60).
   - **Requiring criteria before opening** (B-48) and **changing criteria after applications exist**
     (B-46) stay with 0009's backlog entries; this slice changes neither rule.
 - **Out of scope:** stage changes and archiving; unmasking; the pipeline board; CV upload; the engine;
@@ -252,7 +252,7 @@ None left open.
   adding an application from the position's screen; search, filters and paging of the candidates list;
   viewing the record of changes; organization time zones.
 - **Limits:** full name 150, e-mail 254, phone 20 characters. Up to 500 candidates per organization
-  shown without paging in v1, as Positions (B-59).
+  shown without paging in v1, as Positions (B-62).
 - **Split:** proposed none. Candidates and applications are one capability here (intake: record a
   person and put them on a position); either alone gives HR nothing usable. 10 criteria.
 

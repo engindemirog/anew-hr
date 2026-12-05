@@ -11,7 +11,7 @@ namespace AnewHr.UnitTests.Support;
 /// a saved change gives the position a new version, and a failed transaction gives its numbers back, as
 /// with PostgreSQL.
 /// </summary>
-public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumberAllocator, IPositionChangeLog, IStaffDirectory, IUnitOfWork
+public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumberAllocator, IPositionChangeLog, ICriterionChangeLog, IStaffDirectory, IUnitOfWork
 {
     private readonly List<object> _pending = [];
     private readonly Dictionary<Guid, uint> _versions = [];
@@ -21,6 +21,11 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
     public List<Position> Positions { get; } = [];
 
     public List<PositionChangeRecord> ChangeRecords { get; } = [];
+
+    public List<CriterionChangeRecord> CriterionRecords { get; } = [];
+
+    /// <summary>What the store was asked, in order (<c>lock:</c>, <c>find:</c>, <c>save</c>): the lock order of a change.</summary>
+    public List<string> Calls { get; } = [];
 
     /// <summary>The organization's staff, as Identity's directory sees them.</summary>
     public List<User> Staff { get; } = [];
@@ -40,8 +45,15 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
 
     public void Add(Position position) => _pending.Add(position);
 
+    public Task LockAsync(Guid id, CancellationToken cancellationToken)
+    {
+        Calls.Add($"lock:{id}");
+        return Task.CompletedTask;
+    }
+
     public Task<Position?> FindAsync(Guid id, PositionScope scope, CancellationToken cancellationToken)
     {
+        Calls.Add($"find:{id}");
         Position? found = Positions.Find(p => p.Id == id && InScope(p, scope));
         if (found is not null)
         {
@@ -65,6 +77,8 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
     }
 
     public void Append(PositionChangeRecord record) => _pending.Add(record);
+
+    public void Append(CriterionChangeRecord record) => _pending.Add(record);
 
     public Task<bool> IsActiveHiringManagerAsync(Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult(Staff.Exists(u => u.Id == userId && u.Role == Role.HiringManager && u.Status == UserStatus.Active));
@@ -110,6 +124,8 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
             throw new ConflictException(ConflictException.Concurrent);
         }
 
+        Calls.Add("save");
+
         // Every loaded position counts as changed by this save, as EF's tracked entities would be when modified.
         foreach (Guid loaded in _loadedVersions.Keys)
         {
@@ -127,6 +143,9 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
                     break;
                 case PositionChangeRecord r:
                     ChangeRecords.Add(r);
+                    break;
+                case CriterionChangeRecord r:
+                    CriterionRecords.Add(r);
                     break;
             }
         }

@@ -1,6 +1,7 @@
 using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Security;
+using AnewHr.Application.Features.Positions.Queries.GetPosition;
 using AnewHr.Application.Features.Positions.Rules;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
@@ -30,7 +31,26 @@ public sealed class PositionManagement(
     public async Task<Position> FindAsync(Guid positionId, CancellationToken cancellationToken) =>
         await positions.FindAsync(positionId, visibility.Scope, cancellationToken) ?? throw new NotFoundException();
 
+    /// <summary>Holds the position's row for the rest of the transaction (spec 0009): criteria changes queue on it.</summary>
+    public Task LockAsync(Guid positionId, CancellationToken cancellationToken) => positions.LockAsync(positionId, cancellationToken);
+
     public uint VersionOf(Position position) => positions.VersionOf(position);
+
+    /// <summary>The position as its details screen shows it, criteria in their order (spec 0008, Requirement 4; spec 0009, Requirement 7).</summary>
+    public async Task<PositionDetails> DetailsAsync(Position position, CancellationToken cancellationToken) =>
+        new(
+            position.Id,
+            position.BusinessId,
+            position.Title,
+            position.Unit,
+            await HiringManagerOfAsync(position, cancellationToken),
+            position.PostingText,
+            position.Status,
+            position.CreatedAt,
+            position.OpenedAt,
+            position.ClosedAt,
+            VersionOf(position),
+            [.. position.Criteria.Select(c => new CriterionDetails(c.Id, c.Text, c.Type, c.VerifiabilityNote))]);
 
     /// <summary>A change based on an older version is refused before anything changes (Requirement 7).</summary>
     public void RequireVersion(Position position, uint version)

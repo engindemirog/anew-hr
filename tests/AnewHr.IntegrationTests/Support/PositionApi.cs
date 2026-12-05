@@ -29,6 +29,37 @@ public sealed class PositionApi(AuthApi api)
     public Task<ApiResult> ChangeStatusAsync(string? accessToken, Guid id, string change, uint version) =>
         api.SendAsync(HttpMethod.Post, $"{Url}/{id}/{change}", new { version }, accessToken);
 
+    // Spec 0009: criteria, under their position; every change carries the position's version.
+    public Task<ApiResult> AddCriterionAsync(string? accessToken, Guid id, uint version, string? text = "5+ years of backend", string? type = "Required", string? note = "CV, experience section") =>
+        api.SendAsync(HttpMethod.Post, $"{Url}/{id}/criteria", new { text, type, note, version }, accessToken);
+
+    public Task<ApiResult> EditCriterionAsync(string? accessToken, Guid id, Guid criterionId, uint version, string? text = "Edited", string? type = "Preferred", string? note = "Interview") =>
+        api.SendAsync(HttpMethod.Put, $"{Url}/{id}/criteria/{criterionId}", new { text, type, note, version }, accessToken);
+
+    public Task<ApiResult> MoveCriterionAsync(string? accessToken, Guid id, Guid criterionId, string direction, uint version) =>
+        api.SendAsync(HttpMethod.Post, $"{Url}/{id}/criteria/{criterionId}/move", new { direction, version }, accessToken);
+
+    public Task<ApiResult> RemoveCriterionAsync(string? accessToken, Guid id, Guid criterionId, uint version) =>
+        api.SendAsync(HttpMethod.Post, $"{Url}/{id}/criteria/{criterionId}/remove", new { version }, accessToken);
+
+    /// <summary>Adds criteria through the API, as HR would, and answers their ids in order.</summary>
+    public async Task<Guid[]> WithCriteriaAsync(string accessToken, Guid id, params string[] texts)
+    {
+        foreach (string text in texts)
+        {
+            ApiResult added = await AddCriterionAsync(accessToken, id, await VersionAsync(accessToken, id), text);
+            added.Status.ShouldBe(HttpStatusCode.OK, added.Body);
+        }
+
+        return await CriterionIdsAsync(accessToken, id);
+    }
+
+    public async Task<Guid[]> CriterionIdsAsync(string accessToken, Guid id) =>
+        [.. (await GetAsync(accessToken, id)).Json.GetProperty("criteria").EnumerateArray().Select(c => c.GetProperty("id").GetGuid())];
+
+    public async Task<string[]> CriterionTextsAsync(string accessToken, Guid id) =>
+        [.. (await GetAsync(accessToken, id)).Json.GetProperty("criteria").EnumerateArray().Select(c => c.GetProperty("text").GetString()!)];
+
     /// <summary>Creates a position and answers its id; fails the test if creation is refused.</summary>
     public async Task<Guid> CreatedAsync(string accessToken, Guid? hiringManagerId = null, string postingText = "We are hiring.", string title = "Backend Developer")
     {
@@ -136,6 +167,14 @@ public sealed class PositionInstall : IAsyncDisposable
 
     public Task<List<PositionChangeRecord>> RecordsOfAsync(Guid positionId) =>
         TestTenants.QueryAsync(Factory, c => c.PositionChangeRecords.IgnoreQueryFilters().AsNoTracking().Where(r => r.PositionId == positionId).OrderBy(r => r.At).ThenBy(r => r.Kind).ToListAsync(TestContext.Current.CancellationToken));
+
+    /// <summary>Spec 0009: the criteria change records, of one position or of all.</summary>
+    public Task<List<CriterionChangeRecord>> CriterionRecordsAsync(Guid? positionId = null) =>
+        TestTenants.QueryAsync(Factory, c => c.CriterionChangeRecords.IgnoreQueryFilters().AsNoTracking().Where(r => positionId == null || r.PositionId == positionId).OrderBy(r => r.At).ThenBy(r => r.Id).ToListAsync(TestContext.Current.CancellationToken));
+
+    /// <summary>Spec 0009: every stored criterion of a position, removed ones included.</summary>
+    public Task<List<Criterion>> StoredCriteriaAsync(Guid positionId) =>
+        TestTenants.QueryAsync(Factory, c => c.Criteria.IgnoreQueryFilters().AsNoTracking().Where(x => x.PositionId == positionId).OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).ToListAsync(TestContext.Current.CancellationToken));
 
     public Task<Position> StoredAsync(Guid positionId) =>
         TestTenants.QueryAsync(Factory, c => c.Positions.IgnoreQueryFilters().AsNoTracking().SingleAsync(p => p.Id == positionId, TestContext.Current.CancellationToken));

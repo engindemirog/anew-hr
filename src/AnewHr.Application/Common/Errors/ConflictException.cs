@@ -60,5 +60,14 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The hiring manager is not an active Hiring Manager of the organization (spec 0008, Requirement 2).</summary>
     public const string HiringManagerInvalid = "positions.hiring-manager-invalid";
 
+    /// <summary>Another criterion of the position has the same text, ignoring case and surrounding spaces (spec 0009, Requirement 2).</summary>
+    public const string CriterionDuplicate = "criteria.duplicate";
+
+    /// <summary>The position already has 30 criteria (spec 0009, Requirement 3).</summary>
+    public const string CriteriaLimit = "criteria.limit";
+
+    /// <summary>The first criterion does not move up, nor the last down (spec 0009, Requirement 4).</summary>
+    public const string CriterionCannotMove = "criteria.cannot-move";
+
     public string Code { get; } = code;
 }

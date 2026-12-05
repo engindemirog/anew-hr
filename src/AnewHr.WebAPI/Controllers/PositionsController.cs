@@ -1,3 +1,7 @@
+using AnewHr.Application.Features.Criteria.Commands.AddCriterion;
+using AnewHr.Application.Features.Criteria.Commands.EditCriterion;
+using AnewHr.Application.Features.Criteria.Commands.MoveCriterion;
+using AnewHr.Application.Features.Criteria.Commands.RemoveCriterion;
 using AnewHr.Application.Features.Positions.Commands.ClosePosition;
 using AnewHr.Application.Features.Positions.Commands.CreatePosition;
 using AnewHr.Application.Features.Positions.Commands.EditPosition;
@@ -12,8 +16,8 @@ using NArchitecture.Core.Mediator;
 namespace AnewHr.WebAPI.Controllers;
 
 /// <summary>
-/// Positions (spec 0008): HR Specialists and HR Managers write them up and change their status; a Hiring
-/// Manager reads the ones naming them. Every rule is in the Application pipeline (roles, row rule).
+/// Positions (spec 0008) and their criteria (spec 0009, under the position): HR Specialists and HR Managers
+/// write them up and change them; a Hiring Manager reads the ones naming them. Every rule is in the Application pipeline (roles, row rule).
 /// </summary>
 [ApiController]
 [Route("api/v1/positions")]
@@ -60,6 +64,31 @@ public sealed class PositionsController(ISender sender) : ControllerBase
     public async Task<ActionResult<PositionChanged>> Reopen(Guid id, VersionRequest? request, CancellationToken cancellationToken) =>
         Ok(await sender.Send(new ReopenPositionCommand(id, request?.Version ?? NoVersion), cancellationToken));
 
+    /// <summary>
+    /// Adds a criterion to a draft (spec 0009); <c>version</c> is the position's, as for every criteria change.
+    /// Each criteria change answers the position's details with its criteria and new version.
+    /// </summary>
+    [HttpPost("{id:guid}/criteria")]
+    public async Task<ActionResult<PositionDetails>> AddCriterion(Guid id, CriterionRequest request, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(
+            new AddCriterionCommand(id, request.Text ?? string.Empty, request.Type ?? string.Empty, request.Note ?? string.Empty, request.Version ?? NoVersion),
+            cancellationToken));
+
+    [HttpPut("{id:guid}/criteria/{criterionId:guid}")]
+    public async Task<ActionResult<PositionDetails>> EditCriterion(Guid id, Guid criterionId, CriterionRequest request, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(
+            new EditCriterionCommand(id, criterionId, request.Text ?? string.Empty, request.Type ?? string.Empty, request.Note ?? string.Empty, request.Version ?? NoVersion),
+            cancellationToken));
+
+    /// <summary>One place <c>up</c> or <c>down</c>.</summary>
+    [HttpPost("{id:guid}/criteria/{criterionId:guid}/move")]
+    public async Task<ActionResult<PositionDetails>> MoveCriterion(Guid id, Guid criterionId, MoveCriterionRequest request, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new MoveCriterionCommand(id, criterionId, request.Direction ?? string.Empty, request.Version ?? NoVersion), cancellationToken));
+
+    [HttpPost("{id:guid}/criteria/{criterionId:guid}/remove")]
+    public async Task<ActionResult<PositionDetails>> RemoveCriterion(Guid id, Guid criterionId, VersionRequest? request, CancellationToken cancellationToken) =>
+        Ok(await sender.Send(new RemoveCriterionCommand(id, criterionId, request?.Version ?? NoVersion), cancellationToken));
+
     /// <summary>No version given: no row has it, so the change answers "changed meanwhile" (after access is decided).</summary>
     private const uint NoVersion = 0;
 
@@ -69,4 +98,8 @@ public sealed class PositionsController(ISender sender) : ControllerBase
     public sealed record EditPositionRequest(string? Title, string? Unit, Guid? HiringManagerId, string? PostingText, uint? Version);
 
     public sealed record VersionRequest(uint? Version);
+
+    public sealed record CriterionRequest(string? Text, string? Type, string? Note, uint? Version);
+
+    public sealed record MoveCriterionRequest(string? Direction, uint? Version);
 }

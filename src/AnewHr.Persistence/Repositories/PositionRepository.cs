@@ -10,8 +10,16 @@ internal sealed class PositionRepository(AnewHrDbContext context) : IPositionRep
 {
     public void Add(Position position) => context.Positions.Add(position);
 
+    /// <summary>Raw SQL skips the tenant filter, so the tenant is written explicitly (A7; docs/conventions.md, Known traps).</summary>
+    public async Task LockAsync(Guid id, CancellationToken cancellationToken) =>
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM positions WHERE id = {id} AND tenant_id = {context.CurrentTenantId} FOR UPDATE", cancellationToken);
+
+    /// <summary>With the criteria on the list only: removed ones are kept for their records, never loaded (spec 0009).</summary>
     public Task<Position?> FindAsync(Guid id, PositionScope scope, CancellationToken cancellationToken) =>
-        InScope(context.Positions, scope).SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+        InScope(context.Positions, scope)
+            .Include(p => p.Criteria.Where(c => c.RemovedAt == null))
+            .SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<Position>> ListAsync(PositionScope scope, CancellationToken cancellationToken) =>
         await InScope(context.Positions.AsNoTracking(), scope)

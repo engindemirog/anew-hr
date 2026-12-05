@@ -22,6 +22,74 @@ namespace AnewHr.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.CriterionChangeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CriterionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criterion_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<int?>("PlaceAfter")
+                        .HasColumnType("integer")
+                        .HasColumnName("place_after");
+
+                    b.Property<int?>("PlaceBefore")
+                        .HasColumnType("integer")
+                        .HasColumnName("place_before");
+
+                    b.Property<Guid>("PositionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("position_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TypeAfter")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type_after");
+
+                    b.Property<string>("TypeBefore")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type_before");
+
+                    b.HasKey("Id")
+                        .HasName("pk_criterion_change_records");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_criterion_change_records_actor_user_id");
+
+                    b.HasIndex("CriterionId")
+                        .HasDatabaseName("ix_criterion_change_records_criterion_id");
+
+                    b.HasIndex("PositionId")
+                        .HasDatabaseName("ix_criterion_change_records_position_id");
+
+                    b.HasIndex("TenantId", "PositionId", "At")
+                        .HasDatabaseName("ix_criterion_change_records_tenant_id_position_id_at");
+
+                    b.ToTable("criterion_change_records", (string)null);
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.PositionChangeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -510,6 +578,66 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("translations", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.Criterion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("PositionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("position_id");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("removed_at");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("VerifiabilityNote")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("verifiability_note");
+
+                    b.HasKey("Id")
+                        .HasName("pk_criteria");
+
+                    b.HasIndex("PositionId")
+                        .HasDatabaseName("ix_criteria_position_id");
+
+                    b.HasIndex("TenantId", "PositionId", "SortOrder")
+                        .HasDatabaseName("ix_criteria_tenant_id_position_id_sort_order")
+                        .HasFilter("removed_at IS NULL");
+
+                    b.ToTable("criteria", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_criteria_type", "type IN ('Required','Preferred')");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Recruiting.Position", b =>
                 {
                     b.Property<Guid>("Id")
@@ -533,6 +661,12 @@ namespace AnewHr.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_user_id");
+
+                    b.Property<int>("CriteriaRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("criteria_revision");
 
                     b.Property<Guid?>("HiringManagerUserId")
                         .HasColumnType("uuid")
@@ -669,6 +803,30 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("setup_locks", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.CriterionChangeRecord", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criterion_change_records_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.Criterion", null)
+                        .WithMany()
+                        .HasForeignKey("CriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criterion_change_records_criteria_criterion_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criterion_change_records_positions_position_id");
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.PositionChangeRecord", b =>
                 {
                     b.HasOne("AnewHr.Domain.Identity.User", null)
@@ -774,6 +932,23 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_translations_languages_tenant_id_language_tag");
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.Criterion", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Recruiting.Position", null)
+                        .WithMany("Criteria")
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_positions_position_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Recruiting.Position", b =>
                 {
                     b.HasOne("AnewHr.Domain.Identity.User", null)
@@ -815,6 +990,11 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_setup_locks_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.Position", b =>
+                {
+                    b.Navigation("Criteria");
                 });
 #pragma warning restore 612, 618
         }

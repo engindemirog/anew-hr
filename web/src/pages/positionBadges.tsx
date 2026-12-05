@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { Role } from '../auth/useAuth';
+import type { Criterion } from './criterionBadges';
 
 export const POSITIONS_URL = '/api/v1/positions';
 export const HIRING_MANAGERS_URL = `${POSITIONS_URL}/hiring-managers`;
@@ -26,8 +27,10 @@ export interface PositionDetails extends PositionListItem {
   postingText: string;
   openedAt: string | null;
   closedAt: string | null;
-  /** Sent back with an edit or a status change: a change from an older one is refused (Requirement 7). */
+  /** Sent back with an edit, a status change or a criteria change: a change from an older one is refused (Requirement 7). */
   version: number;
+  /** The criteria on the list, in their order (spec 0009). */
+  criteria: Criterion[];
 }
 
 /** HR Specialists and HR Managers write positions up and change them; a Hiring Manager only reads (spec 0008). */

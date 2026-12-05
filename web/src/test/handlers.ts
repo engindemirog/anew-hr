@@ -5,6 +5,7 @@ import type { CurrentUser } from '../auth/useAuth';
 import { ENROLMENT_CONFIRM_URL, ENROLMENT_URL } from '../pages/EnrolPage';
 import { SECOND_FACTOR_DISABLE_URL, SECOND_FACTOR_STATUS_URL } from '../pages/SecurityPage';
 import { USERS_URL } from '../pages/UsersPage';
+import type { Criterion, CriterionType } from '../pages/criterionBadges';
 import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
@@ -124,6 +125,7 @@ export function aPosition(overrides: Partial<PositionDetails> = {}): PositionDet
     openedAt: null,
     closedAt: null,
     version: 100,
+    criteria: [],
     ...overrides,
   };
 }
@@ -140,6 +142,16 @@ export function positionOrganization({ positions = [aPosition()], hiringManagers
   const changed = (row: PositionDetails, next: Partial<PositionDetails>) => {
     rows = rows.map((p) => (p.id === row.id ? { ...p, ...next, version: p.version + 1 } : p));
     return HttpResponse.json({ version: row.version + 1 });
+  };
+  let nextCriterion = rows.reduce((most, p) => most + p.criteria.length, 0);
+  const criteriaRefusal = (row: PositionDetails, version: number) =>
+    row.version !== version ? problem(409, 'positions.changed') : row.status !== 'Draft' ? problem(409, 'positions.not-draft') : undefined;
+  const duplicate = (row: PositionDetails, text: string, except?: string) =>
+    row.criteria.some((c) => c.id !== except && c.text.toLowerCase() === text.trim().toLowerCase());
+  const criteriaChanged = (row: PositionDetails, criteria: Criterion[]) => {
+    const next = { ...row, criteria, version: row.version + 1 };
+    rows = rows.map((p) => (p.id === row.id ? next : p));
+    return HttpResponse.json(next);
   };
   const STATUS_CHANGES: Record<string, { from: PositionStatus[]; to: PositionStatus }> = {
     open: { from: ['Draft'], to: 'Open' },
@@ -167,7 +179,7 @@ export function positionOrganization({ positions = [aPosition()], hiringManagers
         const businessId = `POZ-2026-${String(rows.length + 1).padStart(3, '0')}`;
         const hiringManager = hiringManagers.find((m) => m.id === body.hiringManagerId) ?? null;
         rows = [
-          { id, businessId, title: body.title.trim(), unit: body.unit.trim(), hiringManager, postingText: body.postingText, status: 'Draft', createdAt: '2026-12-04T10:00:00Z', openedAt: null, closedAt: null, version: 1 },
+          { id, businessId, title: body.title.trim(), unit: body.unit.trim(), hiringManager, postingText: body.postingText, status: 'Draft', createdAt: '2026-12-04T10:00:00Z', openedAt: null, closedAt: null, version: 1, criteria: [] },
           ...rows,
         ];
         return HttpResponse.json({ id, businessId }, { status: 201 });
@@ -181,6 +193,47 @@ export function positionOrganization({ positions = [aPosition()], hiringManagers
         if (row.status !== 'Draft') return problem(409, 'positions.not-draft');
         const hiringManager = hiringManagers.find((m) => m.id === body.hiringManagerId) ?? null;
         return changed(row, { title: body.title.trim(), unit: body.unit.trim(), hiringManager, postingText: body.postingText });
+      }),
+      // Spec 0009: criteria, under the position. Each change checks the version and status, bumps the version
+      // and answers the whole details, as the API does. Registered before `/:id/:change`, which would match `/criteria`.
+      http.post(`${POSITIONS_URL}/:id/criteria`, async ({ params, request }) => {
+        const body = (await request.json()) as { text: string; type: CriterionType; note: string; version: number };
+        requests.push({ method: 'POST', path: `${POSITIONS_URL}/${String(params.id)}/criteria`, body });
+        const row = find(params.id);
+        if (!row) return problem(404, 'not-found');
+        const refused = criteriaRefusal(row, body.version);
+        if (refused) return refused;
+        if (row.criteria.length >= 30) return problem(409, 'criteria.limit');
+        if (duplicate(row, body.text)) return problem(409, 'criteria.duplicate');
+        nextCriterion += 1;
+        const added: Criterion = { id: `c-${nextCriterion}`, text: body.text.trim(), type: body.type, note: body.note.trim() };
+        return criteriaChanged(row, [...row.criteria, added]);
+      }),
+      http.put(`${POSITIONS_URL}/:id/criteria/:criterionId`, async ({ params, request }) => {
+        const body = (await request.json()) as { text: string; type: CriterionType; note: string; version: number };
+        requests.push({ method: 'PUT', path: `${POSITIONS_URL}/${String(params.id)}/criteria/${String(params.criterionId)}`, body });
+        const row = find(params.id);
+        const criterion = row?.criteria.find((c) => c.id === params.criterionId);
+        if (!row || !criterion) return problem(404, 'not-found');
+        const refused = criteriaRefusal(row, body.version);
+        if (refused) return refused;
+        if (duplicate(row, body.text, criterion.id)) return problem(409, 'criteria.duplicate');
+        return criteriaChanged(row, row.criteria.map((c) => (c.id === criterion.id ? { ...c, text: body.text.trim(), type: body.type, note: body.note.trim() } : c)));
+      }),
+      http.post(`${POSITIONS_URL}/:id/criteria/:criterionId/:action`, async ({ params, request }) => {
+        const body = (await request.json()) as { direction?: 'up' | 'down'; version: number };
+        requests.push({ method: 'POST', path: `${POSITIONS_URL}/${String(params.id)}/criteria/${String(params.criterionId)}/${String(params.action)}`, body });
+        const row = find(params.id);
+        const index = row ? row.criteria.findIndex((c) => c.id === params.criterionId) : -1;
+        if (!row || index < 0) return problem(404, 'not-found');
+        const refused = criteriaRefusal(row, body.version);
+        if (refused) return refused;
+        if (params.action === 'remove') return criteriaChanged(row, row.criteria.filter((c) => c.id !== params.criterionId));
+        const target = body.direction === 'up' ? index - 1 : index + 1;
+        if (target < 0 || target >= row.criteria.length) return problem(409, 'criteria.cannot-move');
+        const order = [...row.criteria];
+        [order[index], order[target]] = [order[target], order[index]];
+        return criteriaChanged(row, order);
       }),
       http.post(`${POSITIONS_URL}/:id/:change`, async ({ params, request }) => {
         const body = (await request.json()) as { version: number };
@@ -197,3 +250,12 @@ export function positionOrganization({ positions = [aPosition()], hiringManagers
     ],
   };
 }
+
+/** Spec 0009: a criterion as the details answer it; any field can be overridden. */
+export function aCriterion(overrides: Partial<Criterion> = {}): Criterion {
+  return { id: 'c-1', text: '5+ years of backend experience', type: 'Required', note: 'CV, experience section; reference call', ...overrides };
+}
+
+/** Spec 0009: n criteria named "Criterion 1" … "Criterion n", ids c-1 … c-n. */
+export const criteriaNamed = (count: number): Criterion[] =>
+  Array.from({ length: count }, (_, i) => aCriterion({ id: `c-${i + 1}`, text: `Criterion ${i + 1}`, type: i % 3 === 2 ? 'Preferred' : 'Required', note: `Note ${i + 1}` }));
