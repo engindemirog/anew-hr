@@ -3,6 +3,7 @@ using AnewHr.Application.Features.CandidateCvs;
 using AnewHr.Application.Features.CandidateCvs.Commands.RemoveCv;
 using AnewHr.Application.Features.CandidateCvs.Commands.ReplaceCv;
 using AnewHr.Application.Features.CandidateCvs.Commands.UploadCv;
+using AnewHr.Application.Features.CandidateCvs.Queries.CheckCvUploadAccess;
 using AnewHr.Application.Features.CandidateCvs.Queries.GetCv;
 using AnewHr.Application.Features.CandidateCvs.Queries.GetCvEvidenceText;
 using AnewHr.Application.Features.CandidateCvs.Queries.GetCvOriginal;
@@ -25,8 +26,13 @@ public sealed class CandidateCvsController(ISender sender) : ControllerBase
     /// <summary>A body may carry the largest file and its multipart framing; beyond, the server stops reading.</summary>
     public const long MaxRequestBytes = CandidateCv.MaxSizeBytes + (64 * 1024);
 
-    /// <summary>A file part one byte over the limit is still read, so it is refused by the same rule as an import (AC-2).</summary>
-    private const long MaxFilePartBytes = CandidateCv.MaxSizeBytes + 1;
+    /// <summary>
+    /// The server reads a body up to this size (fix round 1, VERIFY F1), keeping at most <see cref="MaxRequestBytes"/> of it:
+    /// a body over the limit is read to its end and discarded, so the client receives the too-large answer instead of a
+    /// connection reset while it is still sending. Past this the server stops reading and closes the connection.
+    /// </summary>
+    public const long MaxDrainedBytes = 64L * 1024 * 1024;
+
 
     [HttpGet]
     public async Task<ActionResult<CandidateCvView>> Get(Guid id, CancellationToken cancellationToken)
@@ -36,8 +42,9 @@ public sealed class CandidateCvsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
-    [RequestSizeLimit(MaxRequestBytes)]
-    [RequestFormLimits(MultipartBodyLengthLimit = MaxFilePartBytes, MemoryBufferThreshold = (int)MaxRequestBytes)]
+    [RequestSizeLimit(MaxDrainedBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes, MemoryBufferThreshold = (int)MaxRequestBytes)]
+    [NoFormBinding]
     public async Task<ActionResult<CandidateCvView>> Upload(Guid id, CancellationToken cancellationToken)
     {
         NoStore();
@@ -46,8 +53,9 @@ public sealed class CandidateCvsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("{cvId:guid}/replace")]
-    [RequestSizeLimit(MaxRequestBytes)]
-    [RequestFormLimits(MultipartBodyLengthLimit = MaxFilePartBytes, MemoryBufferThreshold = (int)MaxRequestBytes)]
+    [RequestSizeLimit(MaxDrainedBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxRequestBytes, MemoryBufferThreshold = (int)MaxRequestBytes)]
+    [NoFormBinding]
     public async Task<ActionResult<CandidateCvView>> Replace(Guid id, Guid cvId, CancellationToken cancellationToken)
     {
         NoStore();
@@ -86,33 +94,48 @@ public sealed class CandidateCvsController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// The bytes of the part named <c>file</c>. A body that is not a form or has no such part is an empty file; a body
-    /// over the limits is too large. The part's file name is never read (it often holds the person's name, S3).
+    /// The bytes of the part named <c>file</c>, read only after the caller's access is checked (review L-3). A body over the
+    /// request limit — declared by its length, or found while streaming at the server's limit — is too large (VERIFY F1);
+    /// a body that is not a form or has no such part is an empty file; a malformed form is damaged (review L-4). A file
+    /// part over 5 MB within the request limit is read and refused by the extractor's own rule, as an import would be
+    /// (AC-2). The part's file name is never read (it often holds the person's name, S3).
     /// </summary>
     private async Task<byte[]> ReadFileAsync(CancellationToken cancellationToken)
     {
+        await sender.Send(new CheckCvUploadAccessQuery(), cancellationToken);
+        if (Request.ContentLength > MaxRequestBytes)
+        {
+            await DiscardBodyAsync(cancellationToken);
+            throw new FileRefusedException(FileRefusedException.TooLarge);
+        }
+
         if (!Request.HasFormContentType)
         {
             return [];
         }
 
+        // At most MaxRequestBytes are kept: a longer body (sent in chunks, without a declared length) is too large.
+        var body = new MemoryStream();
+        if (!await CopyAtMostAsync(Request.Body, body, MaxRequestBytes, cancellationToken))
+        {
+            await DiscardBodyAsync(cancellationToken);
+            throw new FileRefusedException(FileRefusedException.TooLarge);
+        }
+
+        body.Position = 0;
+        Request.Body = body;
         IFormFile? part;
         try
         {
             IFormCollection form = await Request.ReadFormAsync(cancellationToken);
             part = form.Files.GetFile("file");
         }
-        catch (InvalidDataException)
+        catch (Exception exception) when (exception is InvalidDataException or IOException && !cancellationToken.IsCancellationRequested)
         {
-            // A multipart section over MultipartBodyLengthLimit (or a malformed body).
-            throw new FileRefusedException(FileRefusedException.TooLarge);
-        }
-        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
-        {
-            throw new FileRefusedException(FileRefusedException.TooLarge);
+            // Multipart framing that does not parse: a missing or broken boundary, a body that ends inside a part (review L-4).
+            throw new FileRefusedException(FileRefusedException.Damaged);
         }
 
-        // At most one byte over the limit (MultipartBodyLengthLimit): the size rule itself is the extractor's, after access.
         if (part is null || part.Length == 0)
         {
             return [];
@@ -122,5 +145,47 @@ public sealed class CandidateCvsController(ISender sender) : ControllerBase
         await using Stream stream = part.OpenReadStream();
         await stream.ReadExactlyAsync(bytes, cancellationToken);
         return bytes;
+    }
+
+    /// <summary>Copies at most <paramref name="limit"/> bytes; answers false when the source holds more.</summary>
+    private static async Task<bool> CopyAtMostAsync(Stream source, Stream target, long limit, CancellationToken cancellationToken)
+    {
+        byte[] buffer = new byte[81920];
+        long copied = 0;
+        int read;
+        while ((read = await ReadBodyAsync(source, buffer, cancellationToken)) > 0)
+        {
+            copied += read;
+            if (copied > limit)
+            {
+                return false;
+            }
+
+            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
+
+        return true;
+    }
+
+    /// <summary>Reads the rest of the body into nothing, up to the server's limit (<see cref="MaxDrainedBytes"/>).</summary>
+    private async Task DiscardBodyAsync(CancellationToken cancellationToken)
+    {
+        byte[] buffer = new byte[81920];
+        while (await ReadBodyAsync(Request.Body, buffer, cancellationToken) > 0)
+        {
+        }
+    }
+
+    /// <summary>One read of the body; the server's request size limit ends it (the connection is then closed by the server).</summary>
+    private static async Task<int> ReadBodyAsync(Stream body, byte[] buffer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await body.ReadAsync(buffer, cancellationToken);
+        }
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            return 0;
+        }
     }
 }

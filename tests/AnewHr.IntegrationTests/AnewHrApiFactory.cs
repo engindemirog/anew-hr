@@ -4,6 +4,9 @@ using AnewHr.Infrastructure.Security;
 using AnewHr.Persistence;
 using AnewHr.Persistence.Services;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,7 +77,31 @@ public sealed class AnewHrApiFactory(
         });
     }
 
-    /// <summary>A client on https (the session cookie is Secure) that does not keep cookies: tests pass them explicitly.</summary>
-    public HttpClient CreateApiClient() =>
-        CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+    private bool _kestrel;
+
+    /// <summary>
+    /// Serves on a real Kestrel server on a free loopback port instead of the test server (spec 0015, fix round 1, VERIFY F1:
+    /// the request size limit is Kestrel's). Call before the first client.
+    /// </summary>
+    public void UseKestrelServer()
+    {
+        _kestrel = true;
+        UseKestrel(0);
+    }
+
+    /// <summary>
+    /// A client that does not keep cookies (tests pass them explicitly): on https for the test server (the session cookie is
+    /// Secure), on Kestrel's own address when it serves.
+    /// </summary>
+    public HttpClient CreateApiClient()
+    {
+        var baseAddress = new Uri("https://localhost");
+        if (_kestrel)
+        {
+            StartServer();
+            baseAddress = new Uri(Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.First());
+        }
+
+        return CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = baseAddress, HandleCookies = false });
+    }
 }

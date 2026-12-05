@@ -39,7 +39,7 @@ public sealed class CandidateCvRulesTests
     public void S0015_the_scan_sees_every_cv_request()
     {
         CvRequests().Select(t => t.Name).ShouldBe(
-            ["UploadCvCommand", "ReplaceCvCommand", "RemoveCvCommand", "GetCvQuery", "GetCvOriginalQuery", "GetCvEvidenceTextQuery"],
+            ["UploadCvCommand", "ReplaceCvCommand", "RemoveCvCommand", "GetCvQuery", "GetCvOriginalQuery", "GetCvEvidenceTextQuery", "CheckCvUploadAccessQuery"],
             ignoreOrder: true);
     }
 
@@ -58,7 +58,7 @@ public sealed class CandidateCvRulesTests
     {
         CvCarriers().Select(t => t.Name).ShouldBe(
             [
-                "UploadCvCommand", "ReplaceCvCommand", "RemoveCvCommand", "GetCvQuery", "GetCvOriginalQuery", "GetCvEvidenceTextQuery",
+                "UploadCvCommand", "ReplaceCvCommand", "RemoveCvCommand", "GetCvQuery", "GetCvOriginalQuery", "GetCvEvidenceTextQuery", "CheckCvUploadAccessQuery",
                 "CvView", "CandidateCvView", "CvEvidenceTextView", "CvOriginal", "CvIdentity", "CvSection", "CvExtraction",
                 "Prepared", "Stored", "StoredSection",
             ],
