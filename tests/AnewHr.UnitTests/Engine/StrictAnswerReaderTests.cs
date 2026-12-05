@@ -45,6 +45,67 @@ public sealed class StrictAnswerReaderTests
         StrictAnswerReader.TryRead(null, out Outer? _).ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("met", true)]
+    [InlineData("notMet", true)]
+    [InlineData("uncertain", true)]
+    [InlineData("MET", false)]
+    [InlineData("Met", false)]
+    [InlineData("NotMet", false)]
+    [InlineData("notmet", false)]
+    [InlineData("met, notMet", false)]
+    [InlineData("met,notMet", false)]
+    [InlineData(" met", false)]
+    [InlineData("met ", false)]
+    [InlineData("0", false)]
+    [InlineData("", false)]
+    public void AC7_an_enum_is_read_only_by_one_of_the_exact_names_the_schema_lists(string value, bool accepted)
+    {
+        string answer = $$"""{"label":"Backend","verdict":"{{value}}","quotes":[]}""";
+
+        StrictAnswerReader.TryRead(answer, out EngineGatewayTests.ProbeAnswer? read).ShouldBe(accepted, $"verdict \"{value}\"");
+        if (accepted)
+        {
+            JsonElement schema = StrictAnswerReader.SchemaOf<EngineGatewayTests.ProbeAnswer>();
+            schema.GetProperty("properties").GetProperty("verdict").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ShouldContain(value);
+            read!.Verdict.ToString().ShouldBe(value, StringCompareShould.IgnoreCase);
+        }
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("2.0")]
+    [InlineData("null")]
+    [InlineData("true")]
+    [InlineData("[\"met\"]")]
+    [InlineData("{\"value\":\"met\"}")]
+    public void AC7_an_enum_given_as_anything_but_a_string_is_not_an_answer(string value)
+    {
+        StrictAnswerReader.TryRead($$"""{"label":"Backend","verdict":{{value}},"quotes":[]}""", out EngineGatewayTests.ProbeAnswer? _).ShouldBeFalse(value);
+    }
+
+    [Fact]
+    public void AC7_a_nullable_enum_is_read_by_its_exact_name_or_null_and_its_schema_lists_both()
+    {
+        StrictAnswerReader.TryRead("""{"verdict":"notMet"}""", out MaybeVerdict? read).ShouldBeTrue();
+        read!.Verdict.ShouldBe(EngineGatewayTests.ProbeVerdict.NotMet);
+        StrictAnswerReader.TryRead("""{"verdict":null}""", out read).ShouldBeTrue();
+        read!.Verdict.ShouldBeNull();
+        StrictAnswerReader.TryRead("""{"verdict":"NotMet"}""", out MaybeVerdict? _).ShouldBeFalse();
+
+        JsonElement verdict = StrictAnswerReader.SchemaOf<MaybeVerdict>().GetProperty("properties").GetProperty("verdict");
+        verdict.GetProperty("enum").EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Null ? null : e.GetString()).ShouldBe(["met", "notMet", "uncertain", null]);
+    }
+
+    [Fact]
+    public void A_written_enum_uses_the_same_exact_names()
+    {
+        JsonSerializer.Serialize(EngineGatewayTests.ProbeVerdict.NotMet, StrictAnswerReader.Options).ShouldBe("\"notMet\"");
+    }
+
+    public sealed record MaybeVerdict(EngineGatewayTests.ProbeVerdict? Verdict);
+
     public sealed record Outer(Inner Inner);
 
     public sealed record Inner(string Note, int Count);

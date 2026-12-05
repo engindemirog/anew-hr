@@ -10,7 +10,7 @@ namespace AnewHr.Application.Common.Engine;
 /// <summary>
 /// Reads an engine answer only if it is exactly the task's shape (spec 0013, Clarify, Answers; BR-05): one JSON object,
 /// every field of the record present, no other field, no field twice, no null where none is allowed, an enum only by
-/// one of its names. Anything else — prose, a code fence, a missing or extra field, a value outside its list — is not
+/// one of the exact names the schema lists (<see cref="StrictEnumConverterFactory"/>). Anything else — prose, a code fence, a missing or extra field, a value outside its list — is not
 /// an answer. Nothing is filled in or defaulted. The same rules give the JSON schema sent to the provider, whose own
 /// schema mode is help, not proof: every answer is checked here again.
 /// </summary>
@@ -26,8 +26,27 @@ public static class StrictAnswerReader
         JsonNode schema = Options.GetJsonSchemaAsNode(type, new JsonSchemaExporterOptions
         {
             TreatNullObliviousAsNonNullable = true,
-            TransformSchemaNode = (_, node) =>
+            TransformSchemaNode = (context, node) =>
             {
+                // An enum is listed by the exact names StrictEnumConverterFactory reads, and nothing else.
+                Type nodeType = context.TypeInfo.Type;
+                Type? nullableOf = Nullable.GetUnderlyingType(nodeType);
+                if (nodeType.IsEnum || nullableOf is { IsEnum: true })
+                {
+                    bool nullable = nullableOf is not null;
+                    var names = new JsonArray([.. StrictEnumConverterFactory.NamesOf(nullableOf ?? nodeType).Select(n => (JsonNode)n)]);
+                    if (nullable)
+                    {
+                        names.Add(null);
+                    }
+
+                    return new JsonObject
+                    {
+                        ["type"] = nullable ? new JsonArray("string", "null") : "string",
+                        ["enum"] = names,
+                    };
+                }
+
                 if (node is JsonObject obj && obj.TryGetPropertyValue("properties", out JsonNode? properties) && properties is JsonObject props)
                 {
                     obj["additionalProperties"] = false;
@@ -77,7 +96,7 @@ public static class StrictAnswerReader
             PropertyNameCaseInsensitive = false,
             TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         };
-        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.Converters.Add(new StrictEnumConverterFactory());
         options.MakeReadOnly();
         return options;
     }
