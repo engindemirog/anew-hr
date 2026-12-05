@@ -1,6 +1,6 @@
 # Spec 0010 — Candidates and applications intake
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0010-plan.md`
@@ -258,29 +258,29 @@ None left open.
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An HR Specialist and an HR Manager each record a candidate with full name, e-mail and/or phone, source, consent (*Given* with a date, or *Not given*) and retention end. The candidate gets `A-<NNNN>`, the next number in the organization from `A-0001`; the 10,000th gets `A-10000`. The record shows every value as entered, names and e-mails trimmed.
-- [ ] AC-2 — Candidates recorded at the same moment in one organization get distinct, consecutive numbers with no gap. A refused or failed recording takes no number. Two organizations each start at `A-0001`.
-- [ ] AC-3 — Recording is refused, with the reason at the field and nothing changed, for: an empty or 151-character name; neither e-mail nor phone; an e-mail without `@` or of 255 characters; a phone of 6 or 21 characters, with a letter, or with 6 digits; a missing or unknown source; a missing consent status or *Withdrawn* at intake; *Given* without a date; *Not given* with a date; a consent date tomorrow or two years and a day back; a retention end today, missing, or two years and a day from today. 150 and 254 characters, a 7- and a 20-character phone, a consent date today and exactly two years back, and a retention end tomorrow and exactly two years from today are accepted.
-- [ ] AC-4 — HR sees every candidate of the organization in the list with id, name, source, consent badge and retention end, newest first, and the empty state when there is none. A candidate's record shows contact data, source, consent with its date, retention end ("Retention period ended" once it has passed) and their applications.
-- [ ] AC-5 — HR records *Not given* → *Given*, *Given* → *Withdrawn* and *Withdrawn* → *Given*, each with its date, and the record shows the new status. Recording the current status again, *Not given* → *Withdrawn*, a date in the future, more than two years back or before the current consent date is refused. A change from an outdated view is refused with "changed meanwhile", and the other change stays.
-- [ ] AC-6 — HR adds a candidate to an *Open* position: the application appears on the candidate's record and on the position's Applications card in *Screening*, masked, with its applied time. A candidate with consent *Not given* or *Withdrawn* can be added. Adding is refused for a *Draft* or *Closed* position, a second time to the same position ("already applied"), and when the candidate's retention end is before today; a candidate whose retention end is today can still be added. An add racing a close of the position either lands while the position is open or is refused as not open; two identical adds at once: exactly one succeeds.
-- [ ] AC-7 — On a position's details, HR and the position's Hiring Manager see every application of it masked: business id, "[Masked profile]", stage and applied date. The answer for that view contains no name, e-mail or phone of any candidate, for any role. A Hiring Manager gets "not found" for the applications of a position not naming them, exactly as for an unknown position.
-- [ ] AC-8 — A Hiring Manager, an Administrator and an Employee are refused every candidate request (list, record, new candidate, consent change, add to position), see no Candidates entry, and see the no-permission state on the candidates address. Administrators and Employees are refused a position's applications. A candidate or position id of another organization answers "not found" to every role and action, and changes nothing.
-- [ ] AC-9 — Recording a candidate, a consent change and an application each write exactly one record with actor, time, candidate (and position for an application), kind, and the consent status before and after or the stage; a refused action writes none. No record can be changed or removed. No record and no log line holds a candidate's name, e-mail, phone or consent date; logs and error answers name a candidate by business id only.
-- [ ] AC-10 — The Candidates list, New candidate, Candidate record, the consent and add-to-position dialogs and the position's Applications card show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). Names are shown as plain text; markup in them is shown as written. Fields are labelled, dialogs trap and return focus, messages are announced, and every action works from the keyboard. A status is never shown by colour alone. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
+- [x] AC-1 — An HR Specialist and an HR Manager each record a candidate with full name, e-mail and/or phone, source, consent (*Given* with a date, or *Not given*) and retention end. The candidate gets `A-<NNNN>`, the next number in the organization from `A-0001`; the 10,000th gets `A-10000`. The record shows every value as entered, names and e-mails trimmed.
+- [x] AC-2 — Candidates recorded at the same moment in one organization get distinct, consecutive numbers with no gap. A refused or failed recording takes no number. Two organizations each start at `A-0001`.
+- [x] AC-3 — Recording is refused, with the reason at the field and nothing changed, for: an empty or 151-character name; neither e-mail nor phone; an e-mail without `@` or of 255 characters; a phone of 6 or 21 characters, with a letter, or with 6 digits; a missing or unknown source; a missing consent status or *Withdrawn* at intake; *Given* without a date; *Not given* with a date; a consent date tomorrow or two years and a day back; a retention end today, missing, or two years and a day from today. 150 and 254 characters, a 7- and a 20-character phone, a consent date today and exactly two years back, and a retention end tomorrow and exactly two years from today are accepted.
+- [x] AC-4 — HR sees every candidate of the organization in the list with id, name, source, consent badge and retention end, newest first, and the empty state when there is none. A candidate's record shows contact data, source, consent with its date, retention end ("Retention period ended" once it has passed) and their applications.
+- [x] AC-5 — HR records *Not given* → *Given*, *Given* → *Withdrawn* and *Withdrawn* → *Given*, each with its date, and the record shows the new status. Recording the current status again, *Not given* → *Withdrawn*, a date in the future, more than two years back or before the current consent date is refused. A change from an outdated view is refused with "changed meanwhile", and the other change stays.
+- [x] AC-6 — HR adds a candidate to an *Open* position: the application appears on the candidate's record and on the position's Applications card in *Screening*, masked, with its applied time. A candidate with consent *Not given* or *Withdrawn* can be added. Adding is refused for a *Draft* or *Closed* position, a second time to the same position ("already applied"), and when the candidate's retention end is before today; a candidate whose retention end is today can still be added. An add racing a close of the position either lands while the position is open or is refused as not open; two identical adds at once: exactly one succeeds.
+- [x] AC-7 — On a position's details, HR and the position's Hiring Manager see every application of it masked: business id, "[Masked profile]", stage and applied date. The answer for that view contains no name, e-mail or phone of any candidate, for any role. A Hiring Manager gets "not found" for the applications of a position not naming them, exactly as for an unknown position.
+- [x] AC-8 — A Hiring Manager, an Administrator and an Employee are refused every candidate request (list, record, new candidate, consent change, add to position), see no Candidates entry, and see the no-permission state on the candidates address. Administrators and Employees are refused a position's applications. A candidate or position id of another organization answers "not found" to every role and action, and changes nothing.
+- [x] AC-9 — Recording a candidate, a consent change and an application each write exactly one record with actor, time, candidate (and position for an application), kind, and the consent status before and after or the stage; a refused action writes none. No record can be changed or removed. No record and no log line holds a candidate's name, e-mail, phone or consent date; logs and error answers name a candidate by business id only.
+- [x] AC-10 — The Candidates list, New candidate, Candidate record, the consent and add-to-position dialogs and the position's Applications card show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). Names are shown as plain text; markup in them is shown as written. Fields are labelled, dialogs trap and return focus, messages are announced, and every action works from the keyboard. A status is never shown by colour alone. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 2 (fix-1 re-reviewed; fix-2 CSS only, measured live); VERIFY 2 rounds |
+| Review findings: real / noise / deferred | 11 / 6 / 0 (review and VERIFY; review Info-A and VERIFY Info-1 are the same pill, counted once each) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |
