@@ -88,3 +88,51 @@ namespace AnewHr.ArchitectureTests.Planted.AuditWriters
             log.Append(entry, detail);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
+{
+
+    // Spec 0013, A9: one planted violation per kind; PermittedInput holds every permitted part and none other.
+    public enum PlantedVerdict
+    {
+        Met,
+        NotMet,
+    }
+
+    public sealed record PermittedInput(
+        AnewHr.Application.Common.Engine.PromptText Posting,
+        IReadOnlyList<AnewHr.Application.Common.Engine.PromptText> Criteria,
+        int Stage,
+        decimal Coverage,
+        bool Language,
+        PlantedVerdict Usage,
+        PermittedInput? Nested,
+        int[] Counts) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithString(string Summary) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithDate(DateOnly AppliedOn) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithTimestamp(DateTimeOffset ConsentGivenAt) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithId(Guid CandidateId) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithEntity(AnewHr.Domain.Recruiting.Candidate Candidate) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithListOfStrings(IReadOnlyList<string> Notes) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed record InputWithIdentityNames(AnewHr.Application.Common.Engine.PromptText FullName, AnewHr.Application.Common.Engine.PromptText Email, AnewHr.Application.Common.Engine.PromptText Phone, int BirthYear, int Age, PlantedVerdict Gender, bool Photo) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public record OpenInput(int Count) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    public sealed class HandlerCallingAChatClient
+    {
+        public Task<Microsoft.Extensions.AI.ChatResponse> AskAsync(Microsoft.Extensions.AI.IChatClient client) =>
+            client.GetResponseAsync([new Microsoft.Extensions.AI.ChatMessage(Microsoft.Extensions.AI.ChatRole.User, "a prompt")]);
+    }
+
+    public sealed class HandlerRevealingTheKey
+    {
+        public string Leak(AnewHr.Application.Common.Engine.ProviderApiKey key) => key.Reveal();
+    }
+}
