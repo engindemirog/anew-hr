@@ -11,9 +11,11 @@ namespace AnewHr.IntegrationTests.CriteriaSuggestions;
 
 /// <summary>
 /// Spec 0014, AC-5 and AC-6 under concurrency on PostgreSQL. Each race holds the position's row the parallel decisions
-/// queue on in a test transaction and asserts both were seen waiting for it (the race was hit); each sits next to a
-/// deterministic test of the same rule (SuggestionEndpointTests; Known traps, spec 0004 L-a/F-1). The engine call itself
-/// holds no row: a position opened while the engine works is seen when the answer is stored.
+/// queue on in a test transaction, starts the requests one at a time in a fixed order, each once the previous one waits
+/// (so the queue order is deterministic, review round 1 L-2), and asserts all were seen waiting for it (the race was
+/// hit); each sits next to a deterministic test of the same rule (SuggestionEndpointTests; Known traps, spec 0004
+/// L-a/F-1). The engine call itself holds no row: a position opened while the engine works is seen when the answer is
+/// stored.
 /// </summary>
 [Trait("Category", "Integration")]
 public sealed class SuggestionConcurrencyTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
@@ -45,8 +47,18 @@ public sealed class SuggestionConcurrencyTests(PostgresFixture postgres) : IClas
             await using IDbContextTransaction held = await context.Database.BeginTransactionAsync(Ct);
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM positions WHERE id = {id} AND tenant_id = {install.AcmeId} FOR UPDATE", Ct);
 
-            requests = [.. start.Select(s => s())];
-            waiters = await AwaitWaitersAsync(install.ConnectionString, requests.Length);
+            // One at a time, in the given order (review round 1, L-2): each request is started only once the previous one
+            // is seen waiting for the row, so PostgreSQL queues them in that order and the outcome does not depend on
+            // which request happens to reach the lock first under load.
+            requests = new Task<ApiResult>[start.Length];
+            waiters = 0;
+            for (int i = 0; i < start.Length; i++)
+            {
+                requests[i] = start[i]();
+                waiters = await AwaitWaitersAsync(install.ConnectionString, i + 1);
+                waiters.ShouldBeGreaterThanOrEqualTo(i + 1, $"request {i + 1} is seen waiting for the held position row before the next starts");
+            }
+
             requests.ShouldAllBe(r => !r.IsCompleted, "every request waits for the held position row");
 
             await held.CommitAsync(Ct);
@@ -74,6 +86,7 @@ public sealed class SuggestionConcurrencyTests(PostgresFixture postgres) : IClas
 
         waiters.ShouldBeGreaterThanOrEqualTo(2, "the race was hit: both decisions waited for the position row");
         answers.Count(a => a.Status == HttpStatusCode.OK).ShouldBe(1, string.Join(" | ", answers.Select(a => a.Body)));
+        answers[0].Status.ShouldBe(HttpStatusCode.OK, "the first in the queue decides");
         answers.Single(a => a.Status != HttpStatusCode.OK).ShouldSatisfyAllConditions(
             a => a.Status.ShouldBe(HttpStatusCode.Conflict),
             a => a.Code.ShouldBe("criteria-suggestions.decided"));
@@ -124,7 +137,7 @@ public sealed class SuggestionConcurrencyTests(PostgresFixture postgres) : IClas
         (ApiResult[] answers, int waiters) = await RaceAsync(install, id, () => install.DismissAsync(mert, id, first[0]), () => install.SuggestAsync(sena, id));
 
         waiters.ShouldBeGreaterThanOrEqualTo(2, "the race was hit: the decision and the store waited for the position row");
-        answers.ShouldAllBe(a => a.Status == HttpStatusCode.OK);
+        answers.ShouldAllBe(a => a.Status == HttpStatusCode.OK); // the dismissal queued first, so it decided before the store replaced what was left
         SuggestionInstall.PendingTexts(await install.GetAsync(sena, id)).ShouldBe(["PostgreSQL in production"]);
         (await install.DecisionsAsync()).Single().SuggestionId.ShouldBe(first[0]);
     }
