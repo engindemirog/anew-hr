@@ -30,6 +30,9 @@ export function EngineProviderForm({ choices, onSaved, onReload }: EngineProvide
   const [problem, setProblem] = useState<{ kind: 'server' | 'exists'; at: number }>();
   const inputs = useRef<Partial<Record<FieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
   const alertRef = useRef<HTMLDivElement>(null);
+  // The busy Save stays focusable (a disabled button drops focus to the page body), so a second press is ignored
+  // here instead, before any state has rendered (VERIFY round 1, L-1).
+  const inFlight = useRef(false);
   // One provider today (Anthropic); a second one (B-75) makes the model list follow the chosen provider.
   const choice = choices[0];
 
@@ -37,17 +40,25 @@ export function EngineProviderForm({ choices, onSaved, onReload }: EngineProvide
     if (problem) alertRef.current?.focus();
   }, [problem]);
 
+  /** A field's error goes as soon as the field is edited (VERIFY round 1, L-2). */
+  const clear = (field: FieldName) => setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     const form = event.currentTarget;
     const data = new FormData(form);
     const body = { provider: String(data.get('provider') ?? ''), model: String(data.get('model') ?? ''), apiKey: String(data.get('apiKey') ?? '') };
+    // An earlier field error never stays beside "Saving…" (VERIFY round 1, L-2).
+    setErrors({});
     setSaving(true);
     setProblem(undefined);
     try {
       const view = await api.request<EngineProviderView>(ENGINE_PROVIDER_URL, { method: 'PUT', body });
       onSaved(view);
     } catch (error) {
+      inFlight.current = false;
       setSaving(false);
       if (error instanceof ApiError && error.status === 400) {
         const next = Object.fromEntries(FIELDS.filter((f) => error.errors[f]?.length).map((f) => [f, engineFieldError(f, error.errors[f][0])]));
@@ -83,6 +94,7 @@ export function EngineProviderForm({ choices, onSaved, onReload }: EngineProvide
         options={choices.map((c) => ({ value: c.provider, label: t(`engineProviderName.${c.provider}`) }))}
         defaultValue={choice?.provider ?? ''}
         error={errors.provider}
+        onChange={() => clear('provider')}
       />
       <EngineSelect
         ref={(el) => { inputs.current.model = el; }}
@@ -91,18 +103,21 @@ export function EngineProviderForm({ choices, onSaved, onReload }: EngineProvide
         options={(choice?.models ?? []).map((m) => ({ value: m, label: modelName(m) }))}
         defaultValue={choice?.defaultModel ?? ''}
         error={errors.model}
+        onChange={() => clear('model')}
       />
       <Field
         ref={(el) => { inputs.current.apiKey = el; }}
         name="apiKey"
         type="password"
-        autoComplete="off"
+        autoComplete="new-password"
+        secret
         label={t('engineProvider.apiKey')}
         hint={t('engineProvider.apiKeyHint')}
         error={errors.apiKey}
+        onInput={() => clear('apiKey')}
       />
       <div className="form-actions">
-        <button type="submit" className="button-primary" disabled={saving} aria-busy={saving || undefined}>
+        <button type="submit" className="button-primary engine-action" aria-disabled={saving || undefined} aria-busy={saving || undefined}>
           {saving ? t('engineProvider.saving') : t('engineProvider.save')}
         </button>
       </div>

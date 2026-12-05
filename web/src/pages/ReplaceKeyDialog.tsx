@@ -22,15 +22,22 @@ export function ReplaceKeyDialog({ setup, onClose, onSaved, onReload }: ReplaceK
   const [error, setError] = useState<string>();
   const [problem, setProblem] = useState<DialogProblem>();
   const input = useRef<HTMLInputElement>(null);
+  // The busy Save stays focusable (a disabled button drops focus to the page body); a second press is ignored here.
+  const inFlight = useRef(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     const apiKey = String(new FormData(event.currentTarget).get('apiKey') ?? '');
+    // An earlier field error never stays beside "Saving…" (VERIFY round 1, L-2).
+    setError(undefined);
     setSaving(true);
     setProblem(undefined);
     try {
       onSaved(await api.request<EngineProviderView>(ENGINE_KEY_URL, { method: 'POST', body: { apiKey, version: setup.version } }));
     } catch (failure) {
+      inFlight.current = false;
       setSaving(false);
       if (failure instanceof ApiError && failure.status === 400) {
         setError(engineFieldError('apiKey', failure.errors.apiKey?.[0] ?? 'invalid'));
@@ -46,12 +53,22 @@ export function ReplaceKeyDialog({ setup, onClose, onSaved, onReload }: ReplaceK
     <Dialog title={t('engineProvider.replaceKeyHeading')} onClose={onClose} busy={saving}>
       <DialogAlert problem={problem} serverText={t('engineProvider.saveError')} onReload={onReload} />
       <form noValidate onSubmit={(event) => void submit(event)} aria-busy={saving} className="dialog-form">
-        <Field ref={input} name="apiKey" type="password" autoComplete="off" label={t('engineProvider.newApiKey')} hint={t('engineProvider.apiKeyHint')} error={error} />
+        <Field
+          ref={input}
+          name="apiKey"
+          type="password"
+          autoComplete="new-password"
+          secret
+          label={t('engineProvider.newApiKey')}
+          hint={t('engineProvider.apiKeyHint')}
+          error={error}
+          onInput={() => setError(undefined)}
+        />
         <div className="dialog-actions">
           <button type="button" className="button-secondary" onClick={onClose} disabled={saving}>
             {t('dialog.cancel')}
           </button>
-          <button type="submit" className="button-primary" disabled={saving} aria-busy={saving || undefined}>
+          <button type="submit" className="button-primary engine-action" aria-disabled={saving || undefined} aria-busy={saving || undefined}>
             {saving ? t('engineProvider.saving') : t('engineProvider.save')}
           </button>
         </div>

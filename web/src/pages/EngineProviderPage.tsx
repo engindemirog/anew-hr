@@ -6,7 +6,7 @@ import { LockIcon } from '../shell/icons';
 import { ChangeModelDialog } from './ChangeModelDialog';
 import { TestOutcomeBadge, useModelName } from './engineBadges';
 import { EngineProviderForm } from './EngineProviderForm';
-import { ENGINE_CHANGED, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestResult, type EngineProviderView } from './engineProviderApi';
+import { changedMeanwhile, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestResult, type EngineProviderView } from './engineProviderApi';
 import { RemoveProviderDialog } from './RemoveProviderDialog';
 import { ReplaceKeyDialog } from './ReplaceKeyDialog';
 
@@ -30,6 +30,9 @@ export function EngineProviderPage() {
   const [message, setMessage] = useState<Message>();
   const [focusCard, setFocusCard] = useState(0);
   const shown = useRef(false);
+  // Test connection stays focusable while it runs (a disabled button drops focus to the page body), so a second
+  // press is ignored here, before any state has rendered (VERIFY round 1, L-1).
+  const testInFlight = useRef(false);
   const alertRef = useRef<HTMLDivElement>(null);
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -79,6 +82,8 @@ export function EngineProviderPage() {
   const when = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
   async function test(version: number) {
+    if (testInFlight.current) return;
+    testInFlight.current = true;
     setTesting(true);
     setMessage(undefined);
     try {
@@ -87,9 +92,11 @@ export function EngineProviderPage() {
       announce('done', result.kept ? t('engineProvider.tested', { outcome }) : t('engineProvider.testedNotKept', { outcome }));
       setAttempt((value) => value + 1);
     } catch (error) {
-      if (error instanceof ApiError && error.code === ENGINE_CHANGED) announce('changed', t('engineProvider.changed'));
+      // Changed or removed meanwhile (review L-4): either way the screen is out of date, and Reload shows the set-up.
+      if (changedMeanwhile(error)) announce('changed', t('engineProvider.changed'));
       else announce('error', t('engineProvider.testError'));
     } finally {
+      testInFlight.current = false;
       setTesting(false);
     }
   }
@@ -153,16 +160,16 @@ export function EngineProviderPage() {
           <h3 id="engine-setup-heading" className="card-title details-card-title" tabIndex={-1} ref={cardHeadingRef}>
             {t('engineProvider.setUp')}
           </h3>
-          <dl className="details-list engine-details-list">
-            <div>
+          <dl className="engine-info">
+            <div className="profile-item">
               <dt>{t('engineProvider.provider')}</dt>
               <dd>{t(`engineProviderName.${setup.provider}`)}</dd>
             </div>
-            <div>
+            <div className="profile-item">
               <dt>{t('engineProvider.model')}</dt>
               <dd>{modelName(setup.model)}</dd>
             </div>
-            <div>
+            <div className="profile-item">
               <dt>{t('engineProvider.apiKey')}</dt>
               <dd>
                 <span className="engine-key" aria-label={t('engineProvider.keyEndingLabel', { lastFour: setup.keyLastFour })}>
@@ -170,21 +177,21 @@ export function EngineProviderPage() {
                 </span>
               </dd>
             </div>
-            <div>
+            <div className="profile-item">
               <dt>{t('engineProvider.lastTest')}</dt>
               <dd className="candidate-badge-line">
                 <TestOutcomeBadge outcome={setup.lastTestOutcome} />
                 {setup.lastTestedAt && <span>{when(setup.lastTestedAt)}</span>}
               </dd>
             </div>
-            <div>
+            <div className="profile-item">
               <dt>{t('engineProvider.lastChanged')}</dt>
               <dd>{when(setup.updatedAt)}</dd>
             </div>
           </dl>
           <div className="details-actions">
             <div className="inline-controls">
-              <button type="button" className="button-primary" disabled={testing} aria-busy={testing || undefined} onClick={() => void test(setup.version)}>
+              <button type="button" className="button-primary engine-action" aria-disabled={testing || undefined} aria-busy={testing || undefined} onClick={() => void test(setup.version)}>
                 {testing ? t('engineProvider.testing') : t('engineProvider.test')}
               </button>
               <button type="button" className="button-secondary" disabled={testing} onClick={() => setOpen('model')}>

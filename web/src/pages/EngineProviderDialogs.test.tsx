@@ -196,3 +196,130 @@ describe('Remove (spec 0013, AC-1, AC-10)', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Motor sağlayıcısı kaldırılamadı.');
   });
 });
+
+describe('Busy dialogs keep focus and send once (spec 0013, VERIFY round 1, L-1, L-2; review L-3)', () => {
+  it('keeps focus on Save while a model change is saved, and a second click or Enter sends nothing', async () => {
+    const user = userEvent.setup();
+    let saves = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await openSetUp('en', [
+      http.post(ENGINE_MODEL_URL, async () => {
+        saves += 1;
+        await held;
+        return problem(500, 'server');
+      }),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Change model' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const busy = await within(dialog).findByRole('button', { name: 'Saving…' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).not.toBeDisabled();
+    await waitFor(() => expect(busy).toHaveFocus());
+    await user.click(busy);
+    await user.keyboard('{Enter}');
+    release();
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveFocus());
+    expect(saves).toBe(1);
+  });
+
+  it('keeps focus on Remove while it runs, and a second click sends nothing', async () => {
+    const user = userEvent.setup();
+    let removes = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await openSetUp('en', [
+      http.delete(ENGINE_PROVIDER_URL, async () => {
+        removes += 1;
+        await held;
+        return problem(500, 'server');
+      }),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    const busy = await within(dialog).findByRole('button', { name: 'Removing…' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).not.toBeDisabled();
+    await waitFor(() => expect(busy).toHaveFocus());
+    await user.click(busy);
+    await user.keyboard('{Enter}');
+    release();
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveFocus());
+    expect(removes).toBe(1);
+  });
+
+  it('keeps focus on Save while a new key is saved; the key field is never offered to a password manager', async () => {
+    const user = userEvent.setup();
+    let saves = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await openSetUp('en', [
+      http.post(ENGINE_KEY_URL, async () => {
+        saves += 1;
+        await held;
+        return problem(500, 'server');
+      }),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Replace key' }));
+    const dialog = await screen.findByRole('dialog');
+    const key = within(dialog).getByLabelText('New API key');
+    expect(key).toHaveAttribute('autocomplete', 'new-password');
+    expect(key).toHaveAttribute('data-1p-ignore');
+    expect(key).toHaveAttribute('data-lpignore', 'true');
+    await user.type(key, NEW_KEY);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const busy = await within(dialog).findByRole('button', { name: 'Saving…' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(busy).toHaveFocus());
+    await user.click(busy);
+    release();
+
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveFocus());
+    expect(saves).toBe(1);
+  });
+
+  it('clears the new key’s error on edit, and none stays beside Saving…', async () => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let hold = false;
+    await openSetUp('en', [
+      http.post(ENGINE_KEY_URL, async () => {
+        if (!hold) return undefined;
+        await held;
+        return problem(500, 'server');
+      }),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Replace key' }));
+    const dialog = await screen.findByRole('dialog');
+    const key = within(dialog).getByLabelText('New API key');
+    await user.type(key, 'test-key-short');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    const text = 'The key is too short: at least 20 characters.';
+    expect(await within(dialog).findByText(text)).toBeInTheDocument();
+
+    await user.type(key, '-0123456789');
+    expect(within(dialog).queryByText(text)).not.toBeInTheDocument();
+    expect(key).not.toHaveAttribute('aria-invalid');
+
+    await user.clear(key);
+    await user.type(key, 'test-key-short');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText(text)).toBeInTheDocument();
+    hold = true;
+    key.focus();
+    await user.keyboard('{Enter}');
+    expect(await within(dialog).findByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    expect(within(dialog).queryByText(text)).not.toBeInTheDocument();
+    release();
+    await within(dialog).findByRole('alert');
+  });
+});

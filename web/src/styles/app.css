@@ -2488,11 +2488,51 @@ a.button-secondary:hover {
   white-space: nowrap;
 }
 
+/* The set-up as brief Screen 1's key-value rows, label left and value right at every width, row lines from edge to
+   edge of the card, as spec 0011's Assessment card (VERIFY round 1, Info-3). */
+.engine-info {
+  margin: 0 calc(-1 * var(--space-5));
+}
+
+.engine-info .profile-item {
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
+
+.engine-info dt {
+  flex: 0 1 auto;
+  /* Words never break: a long label wraps between its words. */
+  min-width: min-content;
+}
+
+.engine-info dd {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.engine-info .candidate-badge-line {
+  justify-content: flex-end;
+}
+
+/* The form spans the card, so its heading's rule does too (VERIFY round 1, Info-3); the fields keep a readable width. */
 .engine-form {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.engine-form > .form-field,
+.engine-form > .form-message {
   max-width: 32rem;
+}
+
+/* A busy engine action stays focusable (aria-disabled, not disabled), so focus never falls to the page (VERIFY
+   round 1, L-1); it shows busy, not unavailable. */
+.engine-action[aria-busy='true'] {
+  cursor: progress;
 }
 
 .engine-form .form-field select,

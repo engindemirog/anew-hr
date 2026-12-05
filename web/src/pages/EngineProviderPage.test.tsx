@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ada, engineOrganization, meReturns, problem, sam, sessionContinues } from '../test/handlers';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
-import { ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type EngineProviderSetup } from './engineProviderApi';
+import { ENGINE_PROVIDER_URL, ENGINE_TEST_URL, engineRemoveUrl, type EngineProviderSetup } from './engineProviderApi';
 
 const KEY = 'test-key-acme-organization-0000-7Qx2'; // gitleaks:allow fake provider key fixture, not a credential
 const INVALID_CHARACTERS = 'The key can hold only the letters, digits and symbols of an English keyboard: no spaces, tabs, accented letters or other characters.';
@@ -43,7 +43,10 @@ describe('Engine provider screen (spec 0013, AC-1, AC-4, AC-5, AC-10)', () => {
     expect(screen.getByRole('combobox', { name: model })).toHaveDisplayValue(opus);
     const key = screen.getByLabelText(apiKey);
     expect(key).toHaveAttribute('type', 'password');
-    expect(key).toHaveAttribute('autocomplete', 'off');
+    // No saved password offered and no password manager filling it (review L-3, VERIFY Info-6).
+    expect(key).toHaveAttribute('autocomplete', 'new-password');
+    expect(key).toHaveAttribute('data-1p-ignore');
+    expect(key).toHaveAttribute('data-lpignore', 'true');
     expect(key).toHaveValue('');
     expect(key).toHaveAccessibleDescription(/not shown again|bir daha gösterilmez/);
     expect(missingKeys).toEqual([]);
@@ -282,5 +285,142 @@ describe('Engine provider screen (spec 0013, AC-1, AC-4, AC-5, AC-10)', () => {
     renderApp();
     expect(await screen.findByRole('link', { name: /Security|My security/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Engine provider' })).not.toBeInTheDocument();
+  });
+
+  it('says the set-up was removed meanwhile as changed meanwhile, and Reload shows the form (review L-4)', async () => {
+    const user = userEvent.setup();
+    const organization = setUpOrganization();
+    await open('en', organization);
+    const button = await screen.findByRole('button', { name: 'Test connection' });
+    // Another Administrator removes the set-up: this test is refused as not configured.
+    await fetch(new URL(engineRemoveUrl(700), window.location.href), { method: 'DELETE' });
+    expect(organization.setup).toBeNull();
+
+    await user.click(button);
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The engine provider was changed meanwhile. Reload to see its current state.');
+    await waitFor(() => expect(alert).toHaveFocus());
+    await user.click(within(alert).getByRole('button', { name: 'Reload' }));
+    expect(await screen.findByRole('heading', { name: 'Not set up' })).toBeInTheDocument();
+  });
+
+  it('keeps focus on Test connection while it runs and after, and sends nothing more on a second click or Enter (VERIFY L-1)', async () => {
+    const user = userEvent.setup();
+    const organization = setUpOrganization();
+    let tests = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      sessionContinues(),
+      meReturns(ada),
+      http.post(ENGINE_TEST_URL, async () => {
+        tests += 1;
+        await held;
+        return HttpResponse.json({ outcome: 'Connected', testedAt: '2026-12-05T11:00:00Z', kept: true });
+      }),
+      ...organization.handlers,
+    );
+    const { i18n } = renderApp(undefined, { route: '/engine-provider' });
+    await i18n.changeLanguage('en');
+
+    const button = await screen.findByRole('button', { name: 'Test connection' });
+    await user.click(button);
+    const busy = await screen.findByRole('button', { name: 'Testing the connection…' });
+    expect(busy).toBe(button);
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).not.toBeDisabled();
+    await waitFor(() => expect(busy).toHaveFocus());
+    await user.click(busy);
+    await user.keyboard('{Enter}');
+    release();
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Connection test: Connected.'));
+    expect(tests).toBe(1);
+    const ready = screen.getByRole('button', { name: 'Test connection' });
+    expect(ready).not.toHaveAttribute('aria-disabled');
+    await waitFor(() => expect(ready).toHaveFocus());
+  });
+
+  it('keeps focus on Save while the set-up is saved and sends it once (VERIFY L-1)', async () => {
+    const user = userEvent.setup();
+    const organization = engineOrganization();
+    let saves = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      sessionContinues(),
+      meReturns(ada),
+      http.put(ENGINE_PROVIDER_URL, async () => {
+        saves += 1;
+        await held;
+        return problem(500, 'server');
+      }),
+      ...organization.handlers,
+    );
+    const { i18n } = renderApp(undefined, { route: '/engine-provider' });
+    await i18n.changeLanguage('en');
+
+    await user.type(await screen.findByLabelText('API key'), KEY);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const busy = await screen.findByRole('button', { name: 'Saving…' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).not.toBeDisabled();
+    await waitFor(() => expect(busy).toHaveFocus());
+    await user.click(busy);
+    await user.keyboard('{Enter}');
+    release();
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
+    expect(saves).toBe(1);
+  });
+
+  it('clears a key error as soon as the key is edited, and none stays beside Saving… (VERIFY L-2)', async () => {
+    const user = userEvent.setup();
+    const organization = engineOrganization();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(sessionContinues(), meReturns(ada), ...organization.handlers);
+    const { i18n } = renderApp(undefined, { route: '/engine-provider' });
+    await i18n.changeLanguage('en');
+
+    const field = await screen.findByLabelText('API key');
+    await user.type(field, 'test-key-0123 456789-abcd');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(INVALID_CHARACTERS)).toBeInTheDocument();
+
+    await user.clear(field);
+    expect(screen.queryByText(INVALID_CHARACTERS)).not.toBeInTheDocument();
+    expect(field).not.toHaveAttribute('aria-invalid');
+
+    // Refused again, then corrected and saved while the request is held: no error beside "Saving…".
+    await user.type(field, 'test-key-0123 456789-abcd');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(INVALID_CHARACTERS)).toBeInTheDocument();
+    server.use(
+      http.put(ENGINE_PROVIDER_URL, async () => {
+        await held;
+        return problem(500, 'server');
+      }),
+    );
+    field.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+    expect(screen.queryByText(INVALID_CHARACTERS)).not.toBeInTheDocument();
+    expect(field).not.toHaveAttribute('aria-invalid');
+    release();
+    await screen.findByRole('alert');
+  });
+
+  it('lays the set-up out as brief Screen 1 key-value rows (VERIFY Info-3)', async () => {
+    await open('en', setUpOrganization());
+
+    await screen.findByRole('heading', { name: 'Set-up' });
+    const list = card().querySelector('dl');
+    expect(list).toHaveClass('engine-info');
+    expect(list).not.toHaveClass('details-list');
+    const rows = [...list!.children];
+    expect(rows).toHaveLength(5);
+    for (const row of rows) expect(row).toHaveClass('profile-item');
   });
 });

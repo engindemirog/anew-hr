@@ -1,3 +1,5 @@
+import { ApiError } from '../auth/apiClient';
+
 /** Spec 0013: the organization's engine provider set-up (Administrators only). */
 export const ENGINE_PROVIDER_URL = '/api/v1/engine-provider';
 export const ENGINE_MODEL_URL = `${ENGINE_PROVIDER_URL}/model`;
@@ -60,3 +62,11 @@ export function engineFieldError(field: 'provider' | 'model' | 'apiKey', code: s
 export const ENGINE_CHANGED = 'engine-provider.changed';
 export const ENGINE_EXISTS = 'engine-provider.exists';
 export const ENGINE_NOT_CONFIGURED = 'engine-provider.not-configured';
+
+/**
+ * True when the set-up changed or was removed meanwhile: both answer "changed meanwhile" with Reload, since the screen
+ * is out of date either way (review round 1, L-4).
+ */
+export function changedMeanwhile(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === ENGINE_CHANGED || error.code === ENGINE_NOT_CONFIGURED);
+}
