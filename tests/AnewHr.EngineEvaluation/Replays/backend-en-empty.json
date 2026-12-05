@@ -1,0 +1,12 @@
+{
+  "posting": "backend-en.txt",
+  "description": "An answer of no suggestions is valid: no criteria found.",
+  "answer": {
+    "suggestions": []
+  },
+  "expected": {
+    "readable": true,
+    "kept": [],
+    "setAside": 0
+  }
+}

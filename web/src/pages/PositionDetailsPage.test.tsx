@@ -1,10 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { aCriterion, aPosition, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
+import { aCriterion, aPosition, aSuggestionRun, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
-import { renderApp } from '../test/renderApp';
+import { renderApp, renderAppWithRouter } from '../test/renderApp';
 import { server } from '../test/server';
 import { POSITIONS_URL } from './positionBadges';
 
@@ -192,5 +192,60 @@ describe('Position details → Pipeline (spec 0011, User experience, Flow)', () 
 
     await screen.findByRole('heading', { name: 'Backend Developer — POZ-2026-001', level: 2 });
     expect(screen.queryByRole('link', { name: 'Pipeline' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Position details → Engine suggestions (spec 0014, User experience)', () => {
+  it.each([
+    [sena, 'Draft', true],
+    [mert, 'Draft', true],
+    [hilal, 'Draft', false],
+    [sena, 'Open', false],
+    [mert, 'Closed', false],
+  ] as const)('for $role.role on a %s position shows the suggestions card directly below the Criteria card: %s', async (user, status, shown) => {
+    const organization = positionOrganization({ positions: [aPosition({ status })], suggestions: { 'p-1': aSuggestionRun() } });
+    server.use(sessionContinues(), meReturns(user), ...organization.handlers);
+    renderApp(undefined, { route: '/positions/p-1' });
+
+    await screen.findByRole('region', { name: /^Criteria/ });
+    if (shown) {
+      const card = await screen.findByRole('region', { name: 'Engine suggestions · 3 to review' });
+      expect(document.querySelector('.criteria-card')?.nextElementSibling?.nextElementSibling).toBe(card);
+    } else {
+      expect(screen.queryByRole('region', { name: /^Engine suggestions/ })).not.toBeInTheDocument();
+      expect(organization.requests.filter((r) => r.path.includes('criteria-suggestions'))).toEqual([]);
+    }
+  });
+});
+
+describe('Position details → another position on the same screen (spec 0014, review round 1, L-3)', () => {
+  it('moving to another position (back or forward) cancels a running request for suggestions and starts the new position afresh', async () => {
+    const organization = positionOrganization({
+      positions: [aPosition(), aPosition({ id: 'p-2', businessId: 'POZ-2026-002', title: 'Accountant' })],
+    });
+    let aborted = false;
+    server.use(
+      sessionContinues(),
+      meReturns(sena),
+      http.post(`${POSITIONS_URL}/p-1/criteria-suggestions`, async ({ request }) => {
+        request.signal.addEventListener('abort', () => {
+          aborted = true;
+        });
+        await delay('infinite');
+        return HttpResponse.json({ latest: null });
+      }),
+      ...organization.handlers,
+    );
+    const { router } = renderAppWithRouter('/positions/p-1');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Suggest from posting' }));
+    expect(await screen.findByRole('button', { name: 'Reading the posting… this can take a minute' })).toBeInTheDocument();
+    await act(() => router.navigate('/positions/p-2'));
+
+    expect(await screen.findByRole('heading', { name: 'Accountant — POZ-2026-002', level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Suggest from posting' })).not.toHaveAttribute('aria-busy');
+    expect(screen.queryByRole('button', { name: /Reading the posting/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(aborted).toBe(true));
   });
 });

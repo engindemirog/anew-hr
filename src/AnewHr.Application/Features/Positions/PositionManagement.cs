@@ -50,7 +50,7 @@ public sealed class PositionManagement(
             position.OpenedAt,
             position.ClosedAt,
             VersionOf(position),
-            [.. position.Criteria.Select(c => new CriterionDetails(c.Id, c.Text, c.Type, c.VerifiabilityNote))]);
+            [.. position.Criteria.Select(c => new CriterionDetails(c.Id, c.Text, c.Type, c.VerifiabilityNote, c.FromSuggestion))]);
 
     /// <summary>A change based on an older version is refused before anything changes (Requirement 7).</summary>
     public void RequireVersion(Position position, uint version)

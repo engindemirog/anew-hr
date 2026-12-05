@@ -26,6 +26,10 @@ internal sealed class UnitOfWork(AnewHrDbContext context) : IUnitOfWork
         }
     }
 
+    public bool HasOpenTransaction => context.Database.CurrentTransaction is not null;
+
+    public bool HasPendingChanges => context.ChangeTracker.HasChanges();
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken);

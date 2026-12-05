@@ -35,6 +35,9 @@ public sealed class FakeEngineProvider : IEngineProviderAdapter
 
     public void Answer(string text) => Answers.Enqueue(_ => Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text))));
 
+    /// <summary>An answer stopped at the output limit: the provider's <c>max_tokens</c> stop, finish reason Length.</summary>
+    public void AnswerCutOff(string text) => Answers.Enqueue(_ => Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { FinishReason = ChatFinishReason.Length }));
+
     public void Fail(EngineUnavailableReason reason) => Answers.Enqueue(_ => throw new EngineProviderException(reason));
 
     public void Hang() => Answers.Enqueue(async token =>

@@ -1,0 +1,16 @@
+{
+  "posting": "backend-en.txt",
+  "description": "A suggestion without its passage is not the shape: nothing is filled in (BR-05).",
+  "answer": {
+    "suggestions": [
+      {
+        "text": "Fluent English",
+        "type": "required",
+        "verifiabilityNote": "Interview."
+      }
+    ]
+  },
+  "expected": {
+    "readable": false
+  }
+}

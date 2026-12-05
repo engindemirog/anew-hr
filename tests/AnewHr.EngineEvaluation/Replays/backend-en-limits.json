@@ -1,0 +1,39 @@
+{
+  "posting": "backend-en.txt",
+  "description": "Each limit exactly and one past it: a passage of 500, a text of 200 and a note of 500 are kept; 501, 201 and 501 are set aside.",
+  "answer": {
+    "suggestions": [
+      {
+        "text": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+        "type": "required",
+        "verifiabilityNote": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+        "postingPassage": "Our product team builds an open-source HR application used by organizations of every size. We are looking for a backend developer who enjoys clean architecture, careful data handling and writing tests before calling a change done. You will design and build APIs, model data in a relational database, review pull requests from colleagues, and help the team keep its delivery steady from the first sketch of a feature to its release in production.\n\nWhat you bring\n- At least five years of professional "
+      },
+      {
+        "text": "Passage one character too long",
+        "type": "required",
+        "verifiabilityNote": "Interview.",
+        "postingPassage": "Our product team builds an open-source HR application used by organizations of every size. We are looking for a backend developer who enjoys clean architecture, careful data handling and writing tests before calling a change done. You will design and build APIs, model data in a relational database, review pull requests from colleagues, and help the team keep its delivery steady from the first sketch of a feature to its release in production.\n\nWhat you bring\n- At least five years of professional b"
+      },
+      {
+        "text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+        "type": "required",
+        "verifiabilityNote": "Interview.",
+        "postingPassage": "Fluent written and spoken English"
+      },
+      {
+        "text": "Note one character too long",
+        "type": "required",
+        "verifiabilityNote": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+        "postingPassage": "Fluent written and spoken English"
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "kept": [
+      "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+    ],
+    "setAside": 3
+  }
+}

@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Reflection;
 using AnewHr.Application.Common.Engine;
+using AnewHr.Application.Common.Engine.Tasks;
+using AnewHr.Application.Features.Criteria.Suggestions;
 using AnewHr.Application.Features.EngineProviders;
 using AnewHr.Infrastructure.Engine;
 using AnewHr.Infrastructure.Security;
@@ -141,6 +143,25 @@ public sealed class PromptBoundaryTests
     public void A9_every_prompt_input_of_the_product_holds_only_permitted_parts()
     {
         PromptInputs(Product).SelectMany(Violations).ShouldBeEmpty();
+    }
+
+    /// <summary>Spec 0014, AC-2: the converter's prompt input is found among the product's and is one posting text.</summary>
+    [Fact]
+    public void A9_the_converter_s_prompt_input_is_one_posting_text_and_passes_the_boundary()
+    {
+        Type input = PromptInputs(Product).Where(t => t == typeof(CriteriaSuggestionInput)).ShouldHaveSingleItem();
+        Violations(input).ShouldBeEmpty();
+        input.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(p => p.Name != "EqualityContract")
+            .Select(p => (p.Name, p.PropertyType)).ShouldBe([("PostingText", typeof(PromptText))]);
+    }
+
+    /// <summary>Spec 0014: the converter's task is a fixed text of the task list, and the rule sees it there.</summary>
+    [Fact]
+    public void A9_the_converter_s_task_is_a_static_readonly_field_of_the_task_list()
+    {
+        System.Reflection.FieldInfo field = typeof(CriteriaSuggestionTasks).GetField(nameof(CriteriaSuggestionTasks.SuggestFromPosting))!;
+        (field.IsStatic, field.IsInitOnly, typeof(CriteriaSuggestionTasks).Namespace).ShouldBe((true, true, ProductTasksNamespace));
+        TaskViolations("AnewHr.Application", ProductTasksNamespace).ShouldBeEmpty();
     }
 
     [Fact]

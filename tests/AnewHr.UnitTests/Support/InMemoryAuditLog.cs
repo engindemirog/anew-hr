@@ -85,6 +85,11 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
                 .Select(e => new StoredHistoryLine(e.Entry.At, e.Entry.ActorUserId, ActionOf(e.Entry.Action), e.Entry.FromStage, e.Entry.ToStage!.Value, e.Entry.ArchiveReason, e.Rationale.Text)),
         ]);
 
+    // Never handed to the engine gateway: only its own store reads these (spec 0014, B-85 guard).
+    public bool HasOpenTransaction => false;
+
+    public bool HasPendingChanges => false;
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         Transactions++;

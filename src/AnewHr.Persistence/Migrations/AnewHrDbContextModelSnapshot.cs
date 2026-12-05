@@ -152,7 +152,7 @@ namespace AnewHr.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_audit_engine_details_provider_model", "(provider IS NULL) = (model IS NULL)");
 
-                            t.HasCheckConstraint("ck_audit_engine_details_purpose", "purpose IN ('ConnectionTest')");
+                            t.HasCheckConstraint("ck_audit_engine_details_purpose", "purpose IN ('ConnectionTest','CriteriaSuggestion')");
                         });
                 });
 
@@ -1061,6 +1061,77 @@ namespace AnewHr.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.CriteriaSuggestionRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("EngineVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("engine_version");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid>("PositionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("position_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
+                    b.Property<int>("SetAsideCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("set_aside_count");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_criteria_suggestion_runs");
+
+                    b.HasIndex("PositionId")
+                        .HasDatabaseName("ix_criteria_suggestion_runs_position_id");
+
+                    b.HasIndex("RequestedByUserId")
+                        .HasDatabaseName("ix_criteria_suggestion_runs_requested_by_user_id");
+
+                    b.HasIndex("Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_criteria_suggestion_runs_sequence");
+
+                    b.HasIndex("TenantId", "PositionId", "Sequence")
+                        .HasDatabaseName("ix_criteria_suggestion_runs_tenant_id_position_id_sequence");
+
+                    b.ToTable("criteria_suggestion_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_criteria_suggestion_runs_engine_version", "engine_version ~ '^[0-9A-Za-z.+_-]{1,96}/[0-9A-Za-z.-]{1,31}$'");
+
+                            t.HasCheckConstraint("ck_criteria_suggestion_runs_model", "model ~ '^[a-z0-9][a-z0-9.-]{0,63}$'");
+
+                            t.HasCheckConstraint("ck_criteria_suggestion_runs_set_aside_count", "set_aside_count >= 0");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Recruiting.Criterion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1082,6 +1153,10 @@ namespace AnewHr.Persistence.Migrations
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
+
+                    b.Property<Guid?>("SuggestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suggestion_id");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
@@ -1111,6 +1186,11 @@ namespace AnewHr.Persistence.Migrations
                     b.HasIndex("PositionId")
                         .HasDatabaseName("ix_criteria_position_id");
 
+                    b.HasIndex("SuggestionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_criteria_suggestion_id")
+                        .HasFilter("suggestion_id IS NOT NULL");
+
                     b.HasIndex("TenantId", "PositionId", "SortOrder")
                         .HasDatabaseName("ix_criteria_tenant_id_position_id_sort_order")
                         .HasFilter("removed_at IS NULL");
@@ -1118,6 +1198,66 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("criteria", null, t =>
                         {
                             t.HasCheckConstraint("ck_criteria_type", "type IN ('Required','Preferred')");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.CriterionSuggestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<short>("Place")
+                        .HasColumnType("smallint")
+                        .HasColumnName("place");
+
+                    b.Property<string>("PostingPassage")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("posting_passage");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("text");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<string>("VerifiabilityNote")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("verifiability_note");
+
+                    b.HasKey("Id")
+                        .HasName("pk_criteria_suggestions");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_criteria_suggestions_tenant_id");
+
+                    b.HasIndex("RunId", "Place")
+                        .IsUnique()
+                        .HasDatabaseName("ix_criteria_suggestions_run_id_place");
+
+                    b.ToTable("criteria_suggestions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_criteria_suggestions_place", "place BETWEEN 1 AND 30");
+
+                            t.HasCheckConstraint("ck_criteria_suggestions_type", "type IN ('Required','Preferred')");
                         });
                 });
 
@@ -1308,6 +1448,54 @@ namespace AnewHr.Persistence.Migrations
                         .HasDatabaseName("ix_positions_tenant_id_year_number");
 
                     b.ToTable("positions", (string)null);
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.SuggestionDecision", b =>
+                {
+                    b.Property<Guid>("SuggestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("suggestion_id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<Guid?>("CriterionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criterion_id");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("SuggestionId")
+                        .HasName("pk_criteria_suggestion_decisions");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_criteria_suggestion_decisions_actor_user_id");
+
+                    b.HasIndex("CriterionId")
+                        .HasDatabaseName("ix_criteria_suggestion_decisions_criterion_id");
+
+                    b.HasIndex("TenantId", "DecidedAt")
+                        .HasDatabaseName("ix_criteria_suggestion_decisions_tenant_id_decided_at");
+
+                    b.ToTable("criteria_suggestion_decisions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_criteria_suggestion_decisions_criterion", "(kind = 'Dismissed') = (criterion_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_criteria_suggestion_decisions_kind", "kind IN ('Accepted','AcceptedWithChanges','Dismissed')");
+                        });
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Tenancy.Tenant", b =>
@@ -1656,6 +1844,30 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_candidates_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.CriteriaSuggestionRun", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Recruiting.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestion_runs_positions_position_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestion_runs_users_requested_by_user_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestion_runs_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Recruiting.Criterion", b =>
                 {
                     b.HasOne("AnewHr.Domain.Recruiting.Position", null)
@@ -1665,12 +1877,35 @@ namespace AnewHr.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_criteria_positions_position_id");
 
+                    b.HasOne("AnewHr.Domain.Recruiting.CriterionSuggestion", null)
+                        .WithMany()
+                        .HasForeignKey("SuggestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_criteria_criterion_suggestions_suggestion_id");
+
                     b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_criteria_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.CriterionSuggestion", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Recruiting.CriteriaSuggestionRun", null)
+                        .WithMany("Suggestions")
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestions_criteria_suggestion_runs_run_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestions_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Recruiting.JobApplication", b =>
@@ -1727,6 +1962,36 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_positions_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.SuggestionDecision", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestion_decisions_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.Criterion", null)
+                        .WithMany()
+                        .HasForeignKey("CriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_criteria_suggestion_decisions_criteria_criterion_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.CriterionSuggestion", null)
+                        .WithOne()
+                        .HasForeignKey("AnewHr.Domain.Recruiting.SuggestionDecision", "SuggestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestion_decisions_criteria_suggestions_suggesti");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_criteria_suggestion_decisions_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Persistence.Configurations.CandidateNumberCounter", b =>
                 {
                     b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
@@ -1755,6 +2020,11 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_setup_locks_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.CriteriaSuggestionRun", b =>
+                {
+                    b.Navigation("Suggestions");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Recruiting.Position", b =>
