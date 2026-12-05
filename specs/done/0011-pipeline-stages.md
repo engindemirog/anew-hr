@@ -1,6 +1,6 @@
 # Spec 0011 — Pipeline stages and the audit log
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0011-plan.md`
@@ -260,29 +260,29 @@ None left open.
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An HR Specialist and an HR Manager each move an application *Screening → Interview → Offer → Outcome* and back *Outcome → Offer*, one step at a time, each with a rationale; after each move the application is in the new stage on the Pipeline and Application screens, and its history shows actor, time, from, to and the rationale exactly as written (markup shown as text, line breaks kept). A move works on an application of a *Closed* position.
-- [ ] AC-2 — A move is refused, with its reason and nothing changed (stage, history and audit log as before), when it skips a stage (*Screening → Offer*), goes back from *Screening* or forward from *Outcome*, targets the current stage, the application is archived, or the candidate's retention end was yesterday (a retention end of today still allows it). A rationale of 9 or 1001 characters after trimming, or of spaces only, is refused at its field; 10 and 1000 are accepted.
-- [ ] AC-3 — HR archives an application in each of the four stages with each of the six reasons and a rationale; it keeps its stage, leaves the columns, and appears under *Archived* with its stage, reason and date, and as archived on its Application screen. Archiving is refused when the application is already archived, the reason is missing or not in the list, or the rationale is out of bounds; an application whose retention end has passed can be archived.
-- [ ] AC-4 — HR restores an archived application with a rationale; it returns to the stage it was archived from and to that column, and its history shows the archive and the restore. Restoring is refused when the application is not archived, the candidate's retention end has passed, or the rationale is out of bounds.
-- [ ] AC-5 — An action based on an outdated view of the application is refused with "changed meanwhile" and changes nothing, and the other action stays. Two actions on the same application at the same moment (two moves, a move and an archive): exactly one succeeds and exactly one audit entry is written. Closing and reopening a position, a consent change and a retention end passing change no application's stage or archive state.
-- [ ] AC-6 — The Pipeline screen shows, for HR and for the position's Hiring Manager, the position's active applications in four stage columns with correct counts, oldest application first, and the archived ones in the *Archived* list; the position picker switches positions. The Application screen shows the masked heading, mask state, stage, applied on, archive reason when archived, and the full history oldest first, including 0010's "Added in Screening". HR sees the actions allowed in the current state only; the Hiring Manager sees no action.
-- [ ] AC-7 — A Hiring Manager gets "not found" for the pipeline and the applications of a position not naming them, exactly as for an unknown id. A Hiring Manager, an Administrator and an Employee are refused every move, archive and restore, and nothing changes. Administrators and Employees are refused the pipeline and the Application screen, and see the no-permission state on their addresses. An application or position id of another organization answers "not found" to every role and action, and changes nothing.
-- [ ] AC-8 — Every successful move, archive and restore appends exactly one audit log entry with actor, time, action, application, candidate business id, position, stage before and after, and archive reason; a refused action appends none. Entries are read back in the order written, also when written in the same instant. The database refuses to update, delete or truncate entries and their rationales. No entry holds the rationale or any name, e-mail, phone or date given by the candidate; no log line and no error answer names a candidate other than by business id.
-- [ ] AC-9 — The answers behind the Pipeline and Application screens and the action answers contain no candidate's name, e-mail or phone, for any role, HR included; moving to *Interview* unmasks nothing.
-- [ ] AC-10 — The Pipeline screen, the Application screen and the move, archive and restore dialogs show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference: Screens 1 and 2). Fields are labelled, dialogs trap and return focus, results and refusals are announced, every action works from the keyboard, and no state is shown by colour alone. Stage names and archive reasons come from resource keys; every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
+- [x] AC-1 — An HR Specialist and an HR Manager each move an application *Screening → Interview → Offer → Outcome* and back *Outcome → Offer*, one step at a time, each with a rationale; after each move the application is in the new stage on the Pipeline and Application screens, and its history shows actor, time, from, to and the rationale exactly as written (markup shown as text, line breaks kept). A move works on an application of a *Closed* position.
+- [x] AC-2 — A move is refused, with its reason and nothing changed (stage, history and audit log as before), when it skips a stage (*Screening → Offer*), goes back from *Screening* or forward from *Outcome*, targets the current stage, the application is archived, or the candidate's retention end was yesterday (a retention end of today still allows it). A rationale of 9 or 1001 characters after trimming, or of spaces only, is refused at its field; 10 and 1000 are accepted.
+- [x] AC-3 — HR archives an application in each of the four stages with each of the six reasons and a rationale; it keeps its stage, leaves the columns, and appears under *Archived* with its stage, reason and date, and as archived on its Application screen. Archiving is refused when the application is already archived, the reason is missing or not in the list, or the rationale is out of bounds; an application whose retention end has passed can be archived.
+- [x] AC-4 — HR restores an archived application with a rationale; it returns to the stage it was archived from and to that column, and its history shows the archive and the restore. Restoring is refused when the application is not archived, the candidate's retention end has passed, or the rationale is out of bounds.
+- [x] AC-5 — An action based on an outdated view of the application is refused with "changed meanwhile" and changes nothing, and the other action stays. Two actions on the same application at the same moment (two moves, a move and an archive): exactly one succeeds and exactly one audit entry is written. Closing and reopening a position, a consent change and a retention end passing change no application's stage or archive state.
+- [x] AC-6 — The Pipeline screen shows, for HR and for the position's Hiring Manager, the position's active applications in four stage columns with correct counts, oldest application first, and the archived ones in the *Archived* list; the position picker switches positions. The Application screen shows the masked heading, mask state, stage, applied on, archive reason when archived, and the full history oldest first, including 0010's "Added in Screening". HR sees the actions allowed in the current state only; the Hiring Manager sees no action.
+- [x] AC-7 — A Hiring Manager gets "not found" for the pipeline and the applications of a position not naming them, exactly as for an unknown id. A Hiring Manager, an Administrator and an Employee are refused every move, archive and restore, and nothing changes. Administrators and Employees are refused the pipeline and the Application screen, and see the no-permission state on their addresses. An application or position id of another organization answers "not found" to every role and action, and changes nothing.
+- [x] AC-8 — Every successful move, archive and restore appends exactly one audit log entry with actor, time, action, application, candidate business id, position, stage before and after, and archive reason; a refused action appends none. Entries are read back in the order written, also when written in the same instant. The database refuses to update, delete or truncate entries and their rationales. No entry holds the rationale or any name, e-mail, phone or date given by the candidate; no log line and no error answer names a candidate other than by business id.
+- [x] AC-9 — The answers behind the Pipeline and Application screens and the action answers contain no candidate's name, e-mail or phone, for any role, HR included; moving to *Interview* unmasks nothing.
+- [x] AC-10 — The Pipeline screen, the Application screen and the move, archive and restore dialogs show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference: Screens 1 and 2). Fields are labelled, dialogs trap and return focus, results and refusals are announced, every action works from the keyboard, and no state is shown by colour alone. Stage names and archive reasons come from resource keys; every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 1 (fix-1 re-reviewed clean) + the ship-time test for VERIFY L-4; review 2 rounds, VERIFY 2 rounds |
+| Review findings: real / noise / deferred | 12 / 2 / 2 (review rounds 1–2 and VERIFY rounds 1–2 per the plan's triage; review I-2 merged with VERIFY L-2 and VERIFY Info-5 a duplicate of review I-1, counted once each; deferred: Info-6 → B-81, Info-7 = existing B-80) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |
