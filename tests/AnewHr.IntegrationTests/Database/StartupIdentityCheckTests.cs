@@ -72,7 +72,9 @@ public sealed class StartupIdentityCheckTests(PostgresFixture postgres) : IClass
     [InlineData("", "GRANT CREATE ON SCHEMA public TO {role}", DatabaseIdentityCheck.CanCreateInSchema)]
     [InlineData("", "GRANT SELECT, UPDATE ON audit_log_entries TO {role}", DatabaseIdentityCheck.AppendOnlyWritable)]
     [InlineData("", "GRANT SELECT, DELETE ON user_change_records TO {role}", DatabaseIdentityCheck.AppendOnlyWritable)]
+    [InlineData("", "GRANT UPDATE (action) ON audit_log_entries TO {role}", DatabaseIdentityCheck.AppendOnlyWritable)]
     [InlineData("", "GRANT REFERENCES ON positions TO {role}", DatabaseIdentityCheck.StructuralRights)]
+    [InlineData("", "GRANT REFERENCES (id) ON positions TO {role}", DatabaseIdentityCheck.StructuralRights)]
     [InlineData("", "GRANT TRIGGER ON tenants TO {role}", DatabaseIdentityCheck.StructuralRights)]
     public async Task AC8_an_identity_with_one_right_too_many_is_refused_with_that_cause_alone(string attributes, string setup, string cause)
     {

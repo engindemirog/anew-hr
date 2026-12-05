@@ -85,6 +85,7 @@ public static partial class DatabaseIdentityCheck
     }
 
     // Every right is read for current_user, through PUBLIC and inherited memberships alike (has_*_privilege).
+    // UPDATE and REFERENCES can be granted per column, so they are read with has_any_column_privilege (review L-2).
     private const string CausesSql =
         """
         SELECT r.rolname::text, array_remove(ARRAY[
@@ -104,11 +105,11 @@ public static partial class DatabaseIdentityCheck
             CASE WHEN EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
                               WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal
                                 AND t.tgname = c.relname || '_append_only'
-                                AND (has_table_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
+                                AND (has_any_column_privilege(c.oid, 'UPDATE') OR has_table_privilege(c.oid, 'DELETE')
                                      OR has_table_privilege(c.oid, 'TRUNCATE'))) THEN 'append-only-writable' END,
             CASE WHEN EXISTS (SELECT 1 FROM pg_class c
                               WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
-                                AND (has_table_privilege(c.oid, 'TRUNCATE') OR has_table_privilege(c.oid, 'REFERENCES')
+                                AND (has_table_privilege(c.oid, 'TRUNCATE') OR has_any_column_privilege(c.oid, 'REFERENCES')
                                      OR has_table_privilege(c.oid, 'TRIGGER'))) THEN 'structural-rights' END
         ], NULL)
         FROM pg_roles r
