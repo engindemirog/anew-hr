@@ -69,12 +69,16 @@ export function CriterionDialog({ position, criterion, onClose, onSaved, onReloa
 
   function refused(error: unknown) {
     const code = error instanceof ApiError ? error.code : undefined;
-    if (error instanceof ApiError && error.status === 400 && Object.keys(error.errors).length > 0) {
-      const found: Partial<Record<FieldName, string>> = {};
+    const found: Partial<Record<FieldName, string>> = {};
+    if (error instanceof ApiError && error.status === 400) {
       for (const name of FIELD_ORDER) {
         const fieldCode = error.errors[name]?.[0];
         if (fieldCode) found[name] = FIELD_TEXTS[fieldCode]?.[name] ?? 'criterionDialog.invalid';
       }
+    }
+    // A 400 naming no field of this form has nothing to show at a field: it falls through to the refusal
+    // line below, never silence (review round 1, Info-3).
+    if (Object.keys(found).length > 0) {
       focusFirstError.current = true;
       setErrors(found);
       setRefusal(undefined);

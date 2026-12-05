@@ -185,6 +185,20 @@ describe('Criterion dialog (spec 0009, AC-1, AC-2, AC-3, AC-9)', () => {
     expect(within(dialog).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
   });
 
+  it('says the criterion could not be saved when a refusal names no field of the form', async () => {
+    const before = [http.post(`${POSITIONS_URL}/p-1/criteria`, () => problem(400, 'validation', { version: ['validation.required'] }))];
+    const { user, dialog } = await openDialog('Add criterion', { before });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Add criterion' }));
+
+    // Nothing to show at a field, so the refusal is said, never swallowed (spec 0009, review round 1, Info-3).
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The criterion could not be saved. Please try again.');
+    expect(within(dialog).getByRole('button', { name: 'Add criterion' })).toBeEnabled();
+    within(dialog)
+      .getAllByRole('textbox')
+      .forEach((input) => expect(input).not.toHaveAttribute('aria-invalid'));
+  });
+
   it('keeps Tab inside, closes with Escape and returns focus to the control that opened it', async () => {
     const { user, dialog, opener } = await openDialog('Edit “5+ years of backend experience”');
 
