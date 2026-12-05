@@ -90,7 +90,7 @@ export function CandidatesPage({ organizationName }: { organizationName: string 
                       {/* A name is plain text in a text node: markup shows as written (AC-10). */}
                       <Link to={`/candidates/${candidate.id}`}>{candidate.fullName}</Link>
                     </td>
-                    <td>{t(`candidateSource.${candidate.source}`)}</td>
+                    <td className="candidate-text-cell">{t(`candidateSource.${candidate.source}`)}</td>
                     <td>
                       <ConsentBadge status={candidate.consentStatus} />
                     </td>

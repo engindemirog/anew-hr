@@ -565,16 +565,19 @@ button:hover {
   box-shadow: none;
 }
 
-/* The positions table looks like the users table but has its own class, so the users table's
-   column rules (the e-mail no-wrap below) never reach it (spec 0008, VERIFY round 1, M-1). */
+/* The positions and candidates tables look like the users table but have their own classes, so the
+   users table's column rules (the e-mail no-wrap below) never reach them (spec 0008, VERIFY round 1,
+   M-1; spec 0010, VERIFY round 1, M-1). */
 .users-table,
-.positions-table {
+.positions-table,
+.candidates-table {
   width: 100%;
   border-collapse: collapse;
 }
 
 .users-table caption,
-.positions-table caption {
+.positions-table caption,
+.candidates-table caption {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
@@ -583,7 +586,8 @@ button:hover {
 }
 
 .users-table th,
-.positions-table th {
+.positions-table th,
+.candidates-table th {
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text-muted);
@@ -594,7 +598,8 @@ button:hover {
 }
 
 .users-table td,
-.positions-table td {
+.positions-table td,
+.candidates-table td {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--color-border);
   overflow-wrap: break-word;
@@ -607,7 +612,8 @@ button:hover {
 
 /* A title, unit or name wraps anywhere, even without spaces (up to 150 characters), so no column is
    pushed out of the card; ids and badges keep their own no-wrap (spec 0008, VERIFY round 1, M-1). */
-.positions-table td {
+.positions-table td,
+.candidates-table td {
   overflow-wrap: anywhere;
 }
 
@@ -620,8 +626,20 @@ button:hover {
   min-width: 8rem;
 }
 
+/* The candidates table is the positions table card (spec 0010, VERIFY round 1, M-1). Its name column
+   keeps 12rem, so a name wraps between its words ("Karabıyıkoğlu" whole at 360 px); only a string
+   without spaces wider than the column breaks inside. The table scrolls in the card instead. */
+.candidates-table .candidate-name-cell {
+  min-width: 12rem;
+}
+
+.candidates-table .candidate-text-cell {
+  min-width: 8rem;
+}
+
 .users-table tbody tr:last-child td,
-.positions-table tbody tr:last-child td {
+.positions-table tbody tr:last-child td,
+.candidates-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
@@ -1017,7 +1035,10 @@ button:hover {
   .users-table caption,
   .positions-table th,
   .positions-table td,
-  .positions-table caption {
+  .positions-table caption,
+  .candidates-table th,
+  .candidates-table td,
+  .candidates-table caption {
     padding-right: var(--space-3);
     padding-left: var(--space-3);
   }
@@ -1070,7 +1091,8 @@ button:hover {
 }
 
 .users-table td a,
-.positions-table td a {
+.positions-table td a,
+.candidates-table td a {
   color: var(--color-accent);
   font-weight: 600;
 }
@@ -1771,7 +1793,6 @@ a.button-secondary:hover {
   text-transform: uppercase;
 }
 
-.candidates-table td a,
 .candidate-application-position a {
   color: var(--color-accent);
   font-weight: 600;
