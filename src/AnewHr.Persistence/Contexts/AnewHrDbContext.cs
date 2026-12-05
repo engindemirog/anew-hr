@@ -58,6 +58,12 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     public DbSet<EngineProviderSetup> EngineProviderSetups => Set<EngineProviderSetup>();
 
+    public DbSet<CriteriaSuggestionRun> CriteriaSuggestionRuns => Set<CriteriaSuggestionRun>();
+
+    public DbSet<CriterionSuggestion> CriterionSuggestions => Set<CriterionSuggestion>();
+
+    public DbSet<SuggestionDecision> SuggestionDecisions => Set<SuggestionDecision>();
+
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 
     internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();
