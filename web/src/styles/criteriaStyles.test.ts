@@ -4,18 +4,34 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(join(import.meta.dirname, 'app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
-/** Every rule as its selector list and its declarations (a rule opening a media block keeps its own selector). */
-const rules = css
-  .split('}')
-  .map((block) => block.split('{'))
-  .filter((parts) => parts.length >= 2)
-  .map((parts) => parts.slice(-2))
-  .map(([selectors, declarations]) => ({ selectors: selectors.trim(), declarations }));
+type Rule = { selectors: string; declarations: string; media?: string };
 
-/** The declarations of every rule that lists this selector, alone or in a group, joined. */
+/** Every rule as its selector list and its declarations, with the media block it sits in, if any. */
+const rules: Rule[] = [];
+{
+  let text = '';
+  let selectors: string | undefined;
+  let media: string | undefined;
+  for (const char of css) {
+    if (char === '{') {
+      if (text.trim().startsWith('@')) media = text.trim();
+      else selectors = text.trim();
+      text = '';
+    } else if (char === '}') {
+      if (selectors !== undefined) rules.push({ selectors, declarations: text, media });
+      else media = undefined;
+      selectors = undefined;
+      text = '';
+    } else {
+      text += char;
+    }
+  }
+}
+
+/** The declarations of every rule outside a media block that lists this selector, alone or in a group, joined. */
 const rulesOf = (selector: string) =>
   rules
-    .filter(({ selectors }) => selectors.split(',').some((s) => s.trim() === selector))
+    .filter((rule) => rule.media === undefined && rule.selectors.split(',').some((s) => s.trim() === selector))
     .map(({ declarations }) => declarations)
     .join('\n');
 
@@ -37,5 +53,25 @@ describe('Criterion type badges and notes (spec 0009, AC-9; VERIFY round 1, L-1)
   it('keeps the note’s own line breaks and wraps long unbroken notes inside their column', () => {
     expect(rulesOf('.criterion-note')).toMatch(/white-space:\s*pre-wrap/);
     expect(rulesOf('.criterion-note')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+});
+
+describe('Criterion row actions (spec 0009, AC-9; VERIFY round 1, L-2)', () => {
+  const card = readFileSync(join(import.meta.dirname, '..', 'pages', 'CriteriaCard.tsx'), 'utf8');
+
+  it('keeps a fixed slot for Move up and Move down, so the actions take one width on every row and the notes align', () => {
+    expect(rulesOf('.criterion-actions')).toMatch(/display:\s*grid/);
+    expect(rulesOf('.criterion-actions')).toMatch(/grid-template-columns:\s*repeat\(2,\s*\d+(\.\d+)?rem\)\s+auto\s+auto;/);
+    expect(rulesOf(".criterion-actions > [data-move='up']")).toMatch(/grid-column:\s*1;/);
+    expect(rulesOf(".criterion-actions > [data-move='down']")).toMatch(/grid-column:\s*2;/);
+    expect(rulesOf('.criterion-actions > .criterion-edit')).toMatch(/grid-column:\s*3;/);
+    expect(rulesOf('.criterion-actions > .criterion-remove')).toMatch(/grid-column:\s*4;/);
+    expect(card).toContain('className="button-secondary criterion-edit"');
+    expect(card).toContain('className="button-danger criterion-remove"');
+  });
+
+  it('packs the actions to the start, with no empty slot, once the row is one column on a narrow screen', () => {
+    const narrow = rules.find((rule) => rule.media?.includes('max-width') && rule.selectors === '.criterion-actions');
+    expect(narrow?.declarations).toMatch(/display:\s*flex/);
   });
 });

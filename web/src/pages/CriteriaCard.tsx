@@ -222,7 +222,7 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
                   )}
                   <button
                     type="button"
-                    className="button-secondary"
+                    className="button-secondary criterion-edit"
                     aria-label={t('criteria.editLabel', { text: criterion.text })}
                     aria-disabled={moving ? true : undefined}
                     onClick={() => {
@@ -233,7 +233,7 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
                   </button>
                   <button
                     type="button"
-                    className="button-danger"
+                    className="button-danger criterion-remove"
                     aria-label={t('criteria.removeLabel', { text: criterion.text })}
                     aria-disabled={moving ? true : undefined}
                     onClick={() => {
