@@ -188,6 +188,24 @@ describe('Move, archive and restore dialogs (spec 0011, AC-1–AC-4, AC-10)', ()
     expect(organization.rows()[0].archived).toBe(false);
   });
 
+  it('clears the reason error as soon as a reason is chosen, before any new submit (VERIFY round 2, L-4)', async () => {
+    const { organization, user, dialog } = await openDialog('Archive');
+
+    await user.type(rationaleIn(dialog), RATIONALE);
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    const reasons = within(dialog).getByRole('group', { name: 'Reason' });
+    expect(await within(reasons).findByText('Choose a reason.')).toHaveClass('field-error');
+    const requestsBefore = organization.requests.length;
+
+    await user.click(within(reasons).getByRole('radio', { name: 'Candidate withdrew' }));
+
+    expect(within(reasons).queryByText('Choose a reason.')).not.toBeInTheDocument();
+    expect(reasons).not.toHaveAttribute('aria-invalid');
+    expect(reasons).not.toHaveAccessibleDescription('Choose a reason.');
+    expect(organization.requests).toHaveLength(requestsBefore);
+    expect(organization.rows()[0].archived).toBe(false);
+  });
+
   it('restores an archived application to the stage it was archived from', async () => {
     const archived = anApplication({ stage: 'Offer', archived: true, archivedAt: '2026-12-04T10:00:00Z', archiveReason: 'NoResponse' });
     const { organization, user, dialog } = await openDialog('Restore', { application: archived });
