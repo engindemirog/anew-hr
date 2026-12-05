@@ -64,6 +64,15 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
 - Engine evaluation runs asynchronously (recommended: Postgres outbox + background worker;
   backlog B-4).
 - `web/` talks to the backend only through the WebAPI (`/api/v1/...`).
+- **Database identities (ADR-0003, spec 0012):** the serving product connects only as the
+  **application identity** (`ConnectionStrings:AnewHr`): data rights on ordinary tables, read and add
+  only on append-only tables (a trigger named `<table>_append_only`), no ownership, no schema change.
+  Schema changes run only as the **owner identity** (`ConnectionStrings:AnewHrMigrations`) in the
+  migration run (`Persistence/Services/DatabaseMigrator`): pending migrations, then
+  `DatabaseRights` re-applies the application identity's rights and default rights, outside the
+  migration history. The run happens at start-up (`Database:MigrateOnStartup`) or alone as
+  `dotnet AnewHr.WebAPI.dll migrate`. `DatabaseIdentityCheck` refuses the start when the product's
+  identity holds more (`docs/security.md`, Database identities).
 
 ## Forbidden dependencies (make them testable)
 

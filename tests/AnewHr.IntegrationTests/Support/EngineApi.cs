@@ -26,13 +26,17 @@ public sealed class EngineInstall : IAsyncDisposable
     public const string KeyB = "test-key-acme-organization-1111-9zZ1"; // gitleaks:allow fake provider key fixture, not a credential
     public const string GlobexKey = "test-key-globex-organization-2222-4Gg4"; // gitleaks:allow fake provider key fixture, not a credential
 
-    private EngineInstall(AnewHrApiFactory factory, FakeTimeProvider clock, FakeProviderAdapter provider)
+    private EngineInstall(string connectionString, AnewHrApiFactory factory, FakeTimeProvider clock, FakeProviderAdapter provider)
     {
+        ConnectionString = connectionString;
         Factory = factory;
         Clock = clock;
         Provider = provider;
         Auth = new AuthApi(factory.CreateApiClient());
     }
+
+    /// <summary>The application identity's connection string, the one the product serves with (spec 0012).</summary>
+    public string ConnectionString { get; }
 
     public AnewHrApiFactory Factory { get; }
 
@@ -62,7 +66,7 @@ public sealed class EngineInstall : IAsyncDisposable
                 services.AddSingleton<IEngineProviderAdapter>(provider);
             }
         });
-        var install = new EngineInstall(factory, clock, provider);
+        var install = new EngineInstall(connectionString, factory, clock, provider);
         ApiResult setup = await install.Auth.SetupAsync();
         ((int)setup.Status).ShouldBeLessThan(300, setup.Body);
         install.AcmeId = await TestTenants.SetupTenantIdAsync(factory);
@@ -76,6 +80,12 @@ public sealed class EngineInstall : IAsyncDisposable
     }
 
     public RefusingProviderHandler Network => Factory.ProviderNetwork;
+
+    /// <summary>
+    /// Runs a statement as the owner identity, which holds every right on its tables (spec 0012): what refuses it
+    /// there is the database's own rule (an append-only trigger), not a missing right.
+    /// </summary>
+    public Task<int> AsOwnerAsync(string sql) => TestIdentities.ExecuteAsync(TestIdentities.OwnerOf(ConnectionString), sql);
 
     public async Task<string> TokenAsync(string email = "ada@acme.test")
     {

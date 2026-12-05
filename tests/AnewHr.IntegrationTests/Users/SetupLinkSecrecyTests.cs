@@ -61,7 +61,9 @@ public sealed class SetupLinkSecrecyTests(PostgresFixture postgres) : IClassFixt
             logs.Lines.ShouldAllBe(line => !line.Contains(secret));
         }
 
-        string everything = await DumpAsync(connectionString);
+        // Read as the owner identity, which reads every table (the application identity has no right on the
+        // migration history, spec 0012): the dump sees strictly more than before.
+        string everything = await DumpAsync(TestIdentities.OwnerOf(connectionString));
         everything.ShouldContain("rita@acme.test"); // the dump does see the stored rows
         foreach (string secret in secrets)
         {

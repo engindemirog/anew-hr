@@ -50,7 +50,7 @@ public sealed class EngineAuditTests(PostgresFixture postgres) : IClassFixture<P
     {
         await using EngineInstall install = await WithEntriesAsync(postgres.NewInstallation());
 
-        PostgresException refused = await Should.ThrowAsync<PostgresException>(() => TestTenants.QueryAsync(install.Factory, c => c.Database.ExecuteSqlRawAsync(statement, Ct)));
+        PostgresException refused = await Should.ThrowAsync<PostgresException>(() => install.AsOwnerAsync(statement));
 
         refused.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege);
         refused.MessageText.ShouldBe("audit_engine_details is append-only");

@@ -115,7 +115,7 @@ public sealed class UserManagementRepositoryTests(PostgresFixture postgres) : IC
             "TRUNCATE user_change_records",
         })
         {
-            PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.ReadAsync(c => c.Database.ExecuteSqlRawAsync(sql, Ct)));
+            PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.AsOwnerAsync(sql));
             refused.MessageText.ShouldContain("append-only");
         }
 

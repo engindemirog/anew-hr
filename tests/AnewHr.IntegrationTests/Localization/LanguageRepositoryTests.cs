@@ -214,7 +214,8 @@ public sealed class LanguageRepositoryTests(PostgresFixture postgres) : IClassFi
     [Fact]
     public async Task The_migration_gives_organizations_made_before_it_english_as_default_and_turkish()
     {
-        string connectionString = postgres.NewInstallation();
+        // A migration runs as the owner identity, never the application's (spec 0012, ADR-0003).
+        string connectionString = TestIdentities.OwnerOf(postgres.NewInstallation());
         var options = new DbContextOptionsBuilder<AnewHrDbContext>().UseNpgsql(connectionString).UseSnakeCaseNamingConvention().Options;
         await using (var context = new AnewHrDbContext(options, new NobodySignedIn()))
         {
