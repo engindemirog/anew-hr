@@ -1,6 +1,6 @@
 # Spec 0009 — Criteria
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-04
 - Mode: lite
 - Plan: `specs/plans/0009-plan.md`
