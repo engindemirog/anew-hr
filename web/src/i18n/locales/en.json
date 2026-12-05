@@ -434,7 +434,7 @@
   },
   "criteria": {
     "heading": "Criteria",
-    "counts": "{{total}} · {{required}} required, {{preferred}} preferred",
+    "counts": "{{total}} · {{required}} must-⁠have, {{preferred}} nice-⁠to-⁠have",
     "add": "Add criterion",
     "emptyTitle": "No criteria yet",
     "emptyBody": "A criterion is something a candidate must or may bring, with a note on how it can be checked. Each one becomes a row of the match matrix.",
@@ -460,8 +460,8 @@
     "reload": "Reload"
   },
   "criterionType": {
-    "Required": "Required",
-    "Preferred": "Preferred"
+    "Required": "Must-have",
+    "Preferred": "Nice-to-have"
   },
   "criterionDialog": {
     "addTitle": "Add criterion",
@@ -478,7 +478,7 @@
     "textTooLong": "This is too long: at most 200 characters.",
     "textSingleLine": "Keep the criterion on one line.",
     "duplicate": "This position already has this criterion.",
-    "typeInvalid": "Choose Required or Preferred.",
+    "typeInvalid": "Choose Must-have or Nice-to-have.",
     "noteRequired": "Say how this criterion can be verified.",
     "noteTooLong": "This is too long: at most 500 characters.",
     "invalid": "This value is not valid.",

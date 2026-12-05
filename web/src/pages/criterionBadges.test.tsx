@@ -6,8 +6,8 @@ import { CriterionTypeBadge, CRITERION_TYPES, criteriaUrl, criterionUrl } from '
 
 describe('Criterion type badges (spec 0009, AC-9)', () => {
   it.each([
-    ['en', 'Required', 'Preferred'],
-    ['tr', 'Zorunlu', 'Tercih edilen'],
+    ['en', 'Must-have', 'Nice-to-have'],
+    ['tr', 'Olmazsa olmaz', 'Olsa iyi olur'],
   ])('says the type in words in %s, in a neutral pill of its own', async (language, required, preferred) => {
     const i18n = createI18n({});
     await i18n.changeLanguage(language);

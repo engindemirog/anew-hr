@@ -36,13 +36,13 @@ describe('Criterion dialog (spec 0009, AC-1, AC-2, AC-3, AC-9)', () => {
     await waitFor(() => expect(text).toHaveFocus());
     expect(text).toHaveAccessibleDescription('One line, at most 200 characters. For example: 5+ years of backend experience.');
     const type = within(dialog).getByRole('group', { name: 'Type' });
-    expect(within(type).getByRole('radio', { name: 'Required' })).toBeChecked();
-    expect(within(type).getByRole('radio', { name: 'Preferred' })).not.toBeChecked();
+    expect(within(type).getByRole('radio', { name: 'Must-have' })).toBeChecked();
+    expect(within(type).getByRole('radio', { name: 'Nice-to-have' })).not.toBeChecked();
     const note = within(dialog).getByRole('textbox', { name: 'How it is verified' });
     expect(note.tagName).toBe('TEXTAREA');
 
     await user.type(text, '  Kubernetes in production ');
-    await user.click(within(type).getByRole('radio', { name: 'Preferred' }));
+    await user.click(within(type).getByRole('radio', { name: 'Nice-to-have' }));
     await user.type(note, 'CV;{Enter}interview');
     await user.click(within(dialog).getByRole('button', { name: 'Add criterion' }));
 
@@ -62,18 +62,18 @@ describe('Criterion dialog (spec 0009, AC-1, AC-2, AC-3, AC-9)', () => {
     expect(dialog).toHaveAccessibleName('Edit criterion');
     const text = within(dialog).getByRole('textbox', { name: 'Criterion' });
     expect(text).toHaveValue('English B2+');
-    expect(within(dialog).getByRole('radio', { name: 'Preferred' })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: 'Nice-to-have' })).toBeChecked();
     expect(within(dialog).getByRole('textbox', { name: 'How it is verified' })).toHaveValue('Reference call');
 
     await user.clear(text);
     await user.type(text, 'English C1');
-    await user.click(within(dialog).getByRole('radio', { name: 'Required' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Must-have' }));
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(organization.requests[0]).toEqual({ method: 'PUT', path: `${POSITIONS_URL}/p-1/criteria/c-2`, body: { text: 'English C1', type: 'Required', note: 'Reference call', version: 100 } });
     expect(texts()).toEqual(['5+ years of backend experience', 'English C1']);
-    expect(document.querySelectorAll('.criterion-type-badge')[1]).toHaveTextContent('Required');
+    expect(document.querySelectorAll('.criterion-type-badge')[1]).toHaveTextContent('Must-have');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Edit “English C1”' })).toHaveFocus());
     expect(opener).toHaveFocus(); // the same button, now named after the new text
   });
@@ -105,8 +105,8 @@ describe('Criterion dialog (spec 0009, AC-1, AC-2, AC-3, AC-9)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add criterion' }));
 
     const group = within(dialog).getByRole('group', { name: 'Type' });
-    await waitFor(() => expect(group).toHaveAccessibleDescription('Choose Required or Preferred.'));
-    await waitFor(() => expect(within(group).getByRole('radio', { name: 'Required' })).toHaveFocus());
+    await waitFor(() => expect(group).toHaveAccessibleDescription('Choose Must-have or Nice-to-have.'));
+    await waitFor(() => expect(within(group).getByRole('radio', { name: 'Must-have' })).toHaveFocus());
   });
 
   it('shows a duplicate text at the text field', async () => {
@@ -238,8 +238,8 @@ describe('Criterion dialog (spec 0009, AC-1, AC-2, AC-3, AC-9)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Kriter ekle' });
     expect(within(dialog).getByRole('textbox', { name: 'Kriter' })).toBeInTheDocument();
     expect(within(dialog).getByRole('group', { name: 'Tür' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('radio', { name: 'Zorunlu' })).toBeChecked();
-    expect(within(dialog).getByRole('radio', { name: 'Tercih edilen' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('radio', { name: 'Olmazsa olmaz' })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: 'Olsa iyi olur' })).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Nasıl doğrulanır' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Vazgeç' })).toBeInTheDocument();
     expect(missingKeys).toEqual([]);
