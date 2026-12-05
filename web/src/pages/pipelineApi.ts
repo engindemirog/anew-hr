@@ -80,6 +80,14 @@ export function previousStage(stage: ApplicationStage): ApplicationStage | undef
 export const RATIONALE_MIN = 10;
 export const RATIONALE_MAX = 1000;
 
+/**
+ * A rationale's length after trimming in characters as the server and the database count them: code points, so an
+ * emoji is one character, not the two UTF-16 units of `.length` (review round 1, M-1).
+ */
+export function rationaleLength(text: string): number {
+  return [...text.trim()].length;
+}
+
 export const pipelineApi = {
   move: (api: ApiClient, application: ApplicationDetails, toStage: ApplicationStage, rationale: string) =>
     api.request<ApplicationDetails>(`${applicationUrl(application.id)}/moves`, { method: 'POST', body: { toStage, rationale, version: application.version } }),

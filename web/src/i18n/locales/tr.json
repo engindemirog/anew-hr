@@ -662,10 +662,12 @@
     "retry": "Tekrar dene",
     "notFound": "Bu pozisyon bulunamadı.",
     "noPermission": "İşe alım hattını görme yetkiniz yok.",
-    "subline": "{{count}} başvuru · maskeli ilk değerlendirme · {{status}}",
+    "subline_one": "{{count}} başvuru · maskeli ilk değerlendirme · {{status}}",
+    "subline_other": "{{count}} başvuru · maskeli ilk değerlendirme · {{status}}",
     "picker": "Pozisyon",
     "pickerOption": "{{businessId}} — {{title}}",
-    "column": "{{stage}}, {{count}} başvuru",
+    "column_one": "{{stage}}, {{count}} başvuru",
+    "column_other": "{{stage}}, {{count}} başvuru",
     "none": "Yok",
     "empty": "Henüz başvuru yok.",
     "draft": "İşe alım hattı, pozisyon açıldığında başlar.",
@@ -744,7 +746,7 @@
   "archiveReason": {
     "DoesNotMeetCriteria": "Kriterleri karşılamıyor",
     "CandidateWithdrew": "Aday çekildi",
-    "NoResponse": "Yanıt yok",
+    "NoResponse": "Adaydan yanıt yok",
     "OfferDeclined": "Teklif reddedildi",
     "PositionClosedOrFilled": "Pozisyon kapandı veya doldu",
     "Other": "Diğer"

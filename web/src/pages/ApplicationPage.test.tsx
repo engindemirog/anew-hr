@@ -66,6 +66,8 @@ describe('Application (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     const heading = await screen.findByRole('heading', { name: 'Application #A-0001 · [Masked profile]' });
     expect(within(heading.nextElementSibling as HTMLElement).getByText('Archived')).toHaveClass('status-badge', 'archived-badge');
     expect(within(heading.nextElementSibling as HTMLElement).queryByText('Offer')).not.toBeInTheDocument();
+    // Every value of the card is plain text, label left and value right, as brief Screen 1; the pill stays in the heading (VERIFY round 1, Info-4).
+    expect(info().querySelector('dd .status-badge')).toBeNull();
     expect(within(info()).getByText('Archive reason').nextElementSibling).toHaveTextContent('Offer declined');
     expect(within(decisions()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Restore']);
   });
@@ -113,7 +115,7 @@ describe('Application (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(lines.map((line) => line.querySelector('.history-action')!.textContent)).toEqual([
       'Added in Screening',
       'Moved Screening → Interview',
-      'Archived — No response',
+      'Archived — No response from the candidate',
       'Restored to Interview',
     ]);
     expect(lines[1].querySelector('.history-meta')).toHaveTextContent('Dec 2, 2026');

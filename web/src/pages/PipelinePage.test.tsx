@@ -43,8 +43,8 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(await screen.findByRole('heading', { name: 'Backend Developer — POZ-2026-001', level: 2 })).toBeInTheDocument();
     expect(screen.getByText('5 applications · masked first screening · Open')).toBeInTheDocument();
     expect(column('Screening, 2 applications')).toBeInTheDocument();
-    expect(column('Interview, 1 applications')).toBeInTheDocument();
-    expect(column('Offer, 1 applications')).toBeInTheDocument();
+    expect(column('Interview, 1 application')).toBeInTheDocument();
+    expect(column('Offer, 1 application')).toBeInTheDocument();
     expect(column('Outcome, 0 applications')).toBeInTheDocument();
     expect(document.querySelector('.topbar-title')).toHaveTextContent('Hiring pipeline');
     expect(screen.queryByText(/Ayşe|@/)).not.toBeInTheDocument();
@@ -62,7 +62,7 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(links[0].textContent).toBe('#A-0001[Masked profile]Applied Nov 20, 2026In stage since Nov 20, 2026');
     expect(within(links[0]).getByText('#A-0001')).toHaveClass('masked-id');
     expect(within(links[0]).getByText('[Masked profile]').tagName).toBe('STRONG');
-    expect(within(column('Interview, 1 applications')).getByRole('link').textContent).toBe('#A-0002[Masked profile]Applied Nov 21, 2026In stage since Dec 2, 2026');
+    expect(within(column('Interview, 1 application')).getByRole('link').textContent).toBe('#A-0002[Masked profile]Applied Nov 21, 2026In stage since Dec 2, 2026');
   });
 
   it('says None in a column with no card, and does not drag: a card is only a link', async () => {
@@ -86,7 +86,7 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(link).toHaveAttribute('href', '/applications/app-5');
     expect(link.textContent).toBe('#A-0005[Masked profile]InterviewCandidate withdrewArchived Dec 4, 2026');
     expect(within(link).getByText('Candidate withdrew')).toHaveClass('status-badge', 'archive-reason-badge');
-    expect(within(column('Interview, 1 applications')).queryByText('#A-0005')).not.toBeInTheDocument();
+    expect(within(column('Interview, 1 application')).queryByText('#A-0005')).not.toBeInTheDocument();
   });
 
   it('shows no archived list when none is archived', async () => {
@@ -140,7 +140,7 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     await user.selectOptions(picker, 'p-2');
 
     expect(await screen.findByRole('heading', { name: 'Data Analyst — POZ-2026-002', level: 2 })).toBeInTheDocument();
-    expect(column('Outcome, 1 applications')).toBeInTheDocument();
+    expect(column('Outcome, 1 application')).toBeInTheDocument();
     expect(screen.getByLabelText('Position:')).toHaveValue('p-2');
   });
 
@@ -199,6 +199,20 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(screen.getAllByText('[Maskeli profil]')).toHaveLength(5);
     expect(document.querySelector('.topbar-title')).toHaveTextContent('İşe Alım Hattı');
     expect(rawKeysIn(container)).toEqual([]);
+    expect(missingKeys).toEqual([]);
+  });
+
+  it('says "1 application" for one, in the sub-line and a column, and Turkish keeps its one form (review round 1, L-2)', async () => {
+    const { i18n, missingKeys } = show({ applications: [anApplication({ id: 'app-1', candidateBusinessId: 'A-0001', stage: 'Interview' })] });
+
+    expect(await screen.findByText('1 application · masked first screening · Open')).toBeInTheDocument();
+    expect(column('Interview, 1 application')).toBeInTheDocument();
+    expect(column('Screening, 0 applications')).toBeInTheDocument();
+
+    await i18n.changeLanguage('tr');
+    expect(await screen.findByText('1 başvuru · maskeli ilk değerlendirme · Açık')).toBeInTheDocument();
+    expect(column('Mülakat, 1 başvuru')).toBeInTheDocument();
+    expect(column('Ön değerlendirme, 0 başvuru')).toBeInTheDocument();
     expect(missingKeys).toEqual([]);
   });
 });

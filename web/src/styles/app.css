@@ -2421,3 +2421,41 @@ a.button-secondary:hover {
 .position-pipeline-link {
   flex: none;
 }
+
+/* The busy decision button stays focusable, so focus never falls to the page (spec 0011, VERIFY round 1, L-2). */
+.decision-form button[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* A value kept on one line inside wrapping text: "#A-0001" in a dialog title (spec 0011, VERIFY round 1, L-1). */
+.unbroken {
+  white-space: nowrap;
+}
+
+/* The heading's stage pill upper case beside MASKED SCREENING, as brief Screen 1's "MÜLAKAT ADAYI" (VERIFY round 1,
+   Info-3); text-transform, so Turkish "i" becomes "İ". */
+.application-badges .stage-badge {
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Every Assessment information row label left, value right at every width, as brief Screen 1 (VERIFY round 1,
+   Info-4): a long value wraps inside its own column instead of moving under the label. */
+.application-info .profile-item {
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
+
+.application-info dt {
+  flex: 0 1 auto;
+  /* Words never break: a long label wraps between its words. */
+  min-width: min-content;
+}
+
+.application-info dd {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: end;
+}

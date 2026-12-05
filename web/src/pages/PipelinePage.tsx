@@ -89,7 +89,7 @@ export function PipelinePage() {
         </h2>
         {pipeline && !draft && (
           <p className="pipeline-subline">
-            {t('pipeline.subline', { count: String(pipeline.applications.length), status: t(`positionStatus.${pipeline.positionStatus}`) })}
+            {t('pipeline.subline', { count: pipeline.applications.length, status: t(`positionStatus.${pipeline.positionStatus}`) })}
           </p>
         )}
       </div>
@@ -130,7 +130,7 @@ export function PipelinePage() {
               {STAGES.map((stage) => {
                 const cards = active.filter((a) => a.stage === stage);
                 return (
-                  <section key={stage} className="pipeline-column" aria-label={t('pipeline.column', { stage: t(`applicationStage.${stage}`), count: String(cards.length) })}>
+                  <section key={stage} className="pipeline-column" aria-label={t('pipeline.column', { stage: t(`applicationStage.${stage}`), count: cards.length })}>
                     <h3 className="pipeline-column-title">
                       <span>{t(`applicationStage.${stage}`)}</span>
                       <span className="pipeline-column-count">{cards.length}</span>

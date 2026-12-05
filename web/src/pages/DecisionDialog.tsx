@@ -1,10 +1,30 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../auth/apiClient';
 import { useAuth } from '../auth/useAuth';
 import { Dialog } from '../shell/Dialog';
 import type { ApplicationStage } from './candidateApi';
-import { ARCHIVE_REASONS, pipelineApi, RATIONALE_MAX, RATIONALE_MIN, type ApplicationDetails, type ArchiveReason } from './pipelineApi';
+import { ARCHIVE_REASONS, pipelineApi, RATIONALE_MAX, RATIONALE_MIN, rationaleLength, type ApplicationDetails, type ArchiveReason } from './pipelineApi';
+
+/** Stands in for a value while its text is translated, so the value can be set apart; no text can hold it. */
+const MARK = '\u0001';
+
+/**
+ * A translated text with one value kept on a single line (VERIFY round 1, L-1): "#A-0001" never breaks at its
+ * hyphen. A "#" written right before the value goes with it. The text stays plain text.
+ */
+function withUnbroken(text: string, value: string): ReactNode {
+  const at = text.indexOf(MARK);
+  if (at < 0) return text;
+  const hash = text[at - 1] === '#';
+  return (
+    <>
+      {text.slice(0, hash ? at - 1 : at)}
+      <span className="unbroken">{(hash ? '#' : '') + value}</span>
+      {text.slice(at + MARK.length).split(MARK).join(value)}
+    </>
+  );
+}
 
 /** What the dialog decides: a move to a stage one step away, an archive, or a restore. */
 export type Decision = { kind: 'move'; to: ApplicationStage } | { kind: 'archive' } | { kind: 'restore' };
@@ -54,6 +74,7 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
   const [rationaleError, setRationaleError] = useState<{ code: string; at: number }>();
   const [reasonError, setReasonError] = useState<{ at: number }>();
   const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
   const [refusal, setRefusal] = useState<{ kind: Refusal; at: number }>();
   const alertRef = useRef<HTMLParagraphElement>(null);
   const rationaleRef = useRef<HTMLTextAreaElement>(null);
@@ -71,6 +92,12 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    // The busy button stays focusable (a disabled one drops focus to the page body), so it is ignored here instead.
+    if (inFlight.current) return;
+    inFlight.current = true;
+    // An earlier field error never stays beside "Saving…" (VERIFY round 1, L-3).
+    setRationaleError(undefined);
+    setReasonError(undefined);
     setSaving(true);
     try {
       const saved =
@@ -92,6 +119,7 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
       } else {
         setRefusal({ kind: (code && REFUSALS[code]) || 'serverError', at });
       }
+      inFlight.current = false;
       setSaving(false);
     }
   }
@@ -101,7 +129,7 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
     decision.kind === 'move'
       ? t('decisionDialog.moveTitle', { stage: stage(decision.to) })
       : decision.kind === 'archive'
-        ? t('decisionDialog.archiveTitle', { businessId: application.candidateBusinessId })
+        ? withUnbroken(t('decisionDialog.archiveTitle', { businessId: MARK }), application.candidateBusinessId)
         : t('decisionDialog.restoreTitle', { stage: stage(application.stage) });
   const line =
     decision.kind === 'move'
@@ -110,7 +138,7 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
         ? t('decisionDialog.archiveLine', { stage: stage(application.stage) })
         : t('decisionDialog.restoreLine', { stage: stage(application.stage) });
   const settled = refusal !== undefined && refusal.kind !== 'serverError';
-  const length = rationale.trim().length;
+  const length = rationaleLength(rationale);
   const describedBy = [`${rationaleId}-hint`, `${rationaleId}-counter`, rationaleError ? `${rationaleId}-error` : null].filter(Boolean).join(' ');
   const [submit, submitting] =
     decision.kind === 'move' ? ['move', 'moving'] : decision.kind === 'archive' ? ['archive', 'archiving'] : ['restore', 'restoring'];
@@ -132,7 +160,10 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
                     value={value}
                     checked={reason === value}
                     data-autofocus={index === 0 ? true : undefined}
-                    onChange={() => setReason(value)}
+                    onChange={() => {
+                      setReason(value);
+                      setReasonError(undefined);
+                    }}
                   />
                   {t(`archiveReason.${value}`)}
                 </label>
@@ -157,7 +188,10 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
               data-autofocus={decision.kind === 'archive' ? undefined : true}
               aria-invalid={rationaleError ? true : undefined}
               aria-describedby={describedBy}
-              onChange={(event) => setRationale(event.target.value)}
+              onChange={(event) => {
+                setRationale(event.target.value);
+                setRationaleError(undefined);
+              }}
             />
             <p id={`${rationaleId}-hint`} className="field-hint">
               {t('decisionDialog.rationaleHint')}
@@ -186,7 +220,7 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
               {t('decisionDialog.reload')}
             </button>
           ) : (
-            <button type="submit" className={decision.kind === 'archive' ? 'button-danger' : 'button-primary'} disabled={saving} aria-busy={saving || undefined}>
+            <button type="submit" className={decision.kind === 'archive' ? 'button-danger' : 'button-primary'} aria-disabled={saving || undefined} aria-busy={saving || undefined}>
               {saving ? t(`decisionDialog.${submitting}`) : t(`decisionDialog.${submit}`)}
             </button>
           )}

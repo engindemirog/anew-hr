@@ -662,10 +662,12 @@
     "retry": "Try again",
     "notFound": "This position was not found.",
     "noPermission": "You do not have permission to see the pipeline.",
-    "subline": "{{count}} applications · masked first screening · {{status}}",
+    "subline_one": "{{count}} application · masked first screening · {{status}}",
+    "subline_other": "{{count}} applications · masked first screening · {{status}}",
     "picker": "Position",
     "pickerOption": "{{businessId}} — {{title}}",
-    "column": "{{stage}}, {{count}} applications",
+    "column_one": "{{stage}}, {{count}} application",
+    "column_other": "{{stage}}, {{count}} applications",
     "none": "None",
     "empty": "No applications yet.",
     "draft": "The pipeline opens once the position is open.",
@@ -744,7 +746,7 @@
   "archiveReason": {
     "DoesNotMeetCriteria": "Does not meet the criteria",
     "CandidateWithdrew": "Candidate withdrew",
-    "NoResponse": "No response",
+    "NoResponse": "No response from the candidate",
     "OfferDeclined": "Offer declined",
     "PositionClosedOrFilled": "Position closed or filled",
     "Other": "Other"

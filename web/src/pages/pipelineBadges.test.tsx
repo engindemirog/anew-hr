@@ -15,7 +15,7 @@ describe('Pipeline badges (spec 0011, Design reference: the word always shown, n
   it.each([
     ['DoesNotMeetCriteria', 'Does not meet the criteria', 'Kriterleri karşılamıyor'],
     ['CandidateWithdrew', 'Candidate withdrew', 'Aday çekildi'],
-    ['NoResponse', 'No response', 'Yanıt yok'],
+    ['NoResponse', 'No response from the candidate', 'Adaydan yanıt yok'],
     ['OfferDeclined', 'Offer declined', 'Teklif reddedildi'],
     ['PositionClosedOrFilled', 'Position closed or filled', 'Pozisyon kapandı veya doldu'],
     ['Other', 'Other', 'Diğer'],

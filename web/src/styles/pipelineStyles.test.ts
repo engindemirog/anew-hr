@@ -42,4 +42,26 @@ describe('Pipeline and Application styles (spec 0011, Design reference, AC-10)',
     expect(pipeline).toMatch(/@container application-page \(width < 48rem\)\s*\{\s*\.application-layout\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/);
     expect(pipeline).not.toMatch(/@container (?!pipeline-page|application-page|applications-card)/);
   });
+
+  it('keeps a business id in a dialog title on one line (VERIFY round 1, L-1)', () => {
+    expect(rulesOf('.unbroken')).toMatch(/white-space:\s*nowrap/);
+  });
+
+  it('draws the stage pill on the Application heading upper case, as brief Screen 1, never wrapped (VERIFY round 1, Info-3)', () => {
+    const pill = rulesOf('.application-badges .stage-badge');
+    expect(pill).toMatch(/text-transform:\s*uppercase/);
+    expect(pill).toMatch(/white-space:\s*nowrap/);
+    expect(pill).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+  });
+
+  it('lays every Assessment information row out label left, value right, at every width (VERIFY round 1, Info-4)', () => {
+    const row = rulesOf('.application-info .profile-item');
+    expect(row).toMatch(/flex-wrap:\s*nowrap/);
+    expect(rulesOf('.application-info dt')).toMatch(/flex:\s*0 1 auto/);
+    expect(rulesOf('.application-info dt')).toMatch(/min-width:\s*min-content/);
+    expect(rulesOf('.application-info dd')).toMatch(/flex:\s*1 1 0/);
+    expect(rulesOf('.application-info dd')).toMatch(/text-align:\s*end/);
+    // No container or media rule puts the rows back to wrapping.
+    expect(pipeline).not.toMatch(/\.application-info \.profile-item\s*\{[^}]*flex-wrap:\s*wrap/);
+  });
 });

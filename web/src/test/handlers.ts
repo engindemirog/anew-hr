@@ -8,7 +8,7 @@ import { USERS_URL } from '../pages/UsersPage';
 import type { Criterion, CriterionType } from '../pages/criterionBadges';
 import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
 import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus, type MaskedApplication } from '../pages/candidateApi';
-import { APPLICATIONS_URL, nextStage, previousStage, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
+import { APPLICATIONS_URL, nextStage, previousStage, rationaleLength, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
@@ -415,8 +415,8 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
   const rationaleError = (rationale: unknown) => {
     const text = typeof rationale === 'string' ? rationale.trim() : '';
     if (text === '') return problem(400, 'validation', { rationale: ['validation.required'] });
-    if (text.length < 10) return problem(400, 'validation', { rationale: ['applications.rationale-too-short'] });
-    if (text.length > 1000) return problem(400, 'validation', { rationale: ['applications.rationale-too-long'] });
+    if (rationaleLength(text) < 10) return problem(400, 'validation', { rationale: ['applications.rationale-too-short'] });
+    if (rationaleLength(text) > 1000) return problem(400, 'validation', { rationale: ['applications.rationale-too-long'] });
     return undefined;
   };
   const line = (action: ApplicationDetails['history'][number]['action'], from: ApplicationDetails['stage'] | null, to: ApplicationDetails['stage'], reason: ArchiveReason | null, rationale: string) => ({

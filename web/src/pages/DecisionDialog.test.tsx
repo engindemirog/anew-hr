@@ -70,6 +70,63 @@ describe('Move, archive and restore dialogs (spec 0011, AC-1–AC-4, AC-10)', ()
     expect(screen.getByText('Moved to Interview.')).toBeInTheDocument();
   });
 
+  it('counts characters as the server does: nine with emoji are refused at the field, ten are saved (review round 1, M-1)', async () => {
+    const { organization, user, dialog } = await openDialog('Move to Interview');
+
+    fireEvent.change(rationaleIn(dialog), { target: { value: 'Uygun 👍👍👍' } });
+    expect(within(dialog).getByText('9 / 1000 characters')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+    expect(await within(dialog).findByText('Write at least 10 characters.')).toHaveClass('field-error');
+
+    fireEvent.change(rationaleIn(dialog), { target: { value: ' Uygun! 👍👍👍 ' } });
+    expect(within(dialog).getByText('10 / 1000 characters')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(organization.rows()[0].stage).toBe('Interview');
+  });
+
+  it('clears a rationale error once the text is edited, and never shows it beside Saving… (VERIFY round 1, L-3)', async () => {
+    const { user, dialog } = await openDialog('Move to Interview');
+
+    fireEvent.change(rationaleIn(dialog), { target: { value: 'x'.repeat(1001) } });
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+    expect(await within(dialog).findByText('Write at most 1000 characters.')).toBeInTheDocument();
+
+    server.use(
+      http.post(`${APPLICATIONS_URL}/:id/moves`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    fireEvent.change(rationaleIn(dialog), { target: { value: 'x'.repeat(130) } });
+    expect(within(dialog).queryByText('Write at most 1000 characters.')).not.toBeInTheDocument();
+    expect(rationaleIn(dialog)).not.toHaveAttribute('aria-invalid');
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+    expect(await within(dialog).findByRole('button', { name: 'Moving…' })).toBeInTheDocument();
+    expect(dialog.querySelector('.field-error')).toBeNull();
+  });
+
+  it('clears a field error when the same text is sent again (VERIFY round 1, L-3)', async () => {
+    const { user, dialog } = await openDialog('Archive');
+
+    await user.type(rationaleIn(dialog), RATIONALE);
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+    expect(await within(dialog).findByText('Choose a reason.')).toBeInTheDocument();
+
+    server.use(
+      http.post(`${APPLICATIONS_URL}/:id/archive`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    expect(await within(dialog).findByRole('button', { name: 'Archiving…' })).toBeInTheDocument();
+    expect(dialog.querySelector('.field-error')).toBeNull();
+  });
+
   it.each([
     ['123456789', 'Write at least 10 characters.'],
     ['          ', 'Write a rationale.'],
@@ -92,12 +149,14 @@ describe('Move, archive and restore dialogs (spec 0011, AC-1–AC-4, AC-10)', ()
     const { organization, user, dialog } = await openDialog('Archive', { application: anApplication({ stage: 'Interview' }) });
 
     expect(dialog).toHaveAccessibleName('Archive application #A-0001');
+    // The id never breaks across lines, whatever the width (VERIFY round 1, L-1).
+    expect(within(dialog).getByRole('heading', { level: 2 }).querySelector('.unbroken')).toHaveTextContent(/^#A-0001$/);
     expect(dialog).toHaveTextContent('The application keeps its stage (Interview) and leaves the columns. Nothing is sent to the candidate.');
     const reasons = within(dialog).getByRole('group', { name: 'Reason' });
     expect(within(reasons).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual([
       'Does not meet the criteria',
       'Candidate withdrew',
-      'No response',
+      'No response from the candidate',
       'Offer declined',
       'Position closed or filled',
       'Other',
@@ -145,10 +204,12 @@ describe('Move, archive and restore dialogs (spec 0011, AC-1–AC-4, AC-10)', ()
     expect(within(screen.getByRole('group', { name: 'Decisions' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Move to Outcome', 'Move back to Interview', 'Archive']);
   });
 
-  it('shows the saving state', async () => {
+  it('shows the saving state with focus kept on the busy button, which sends nothing more (VERIFY round 1, L-2)', async () => {
+    let posts = 0;
     const { user, dialog } = await openDialog('Move to Interview', {
       extra: [
         http.post(`${APPLICATIONS_URL}/:id/moves`, async () => {
+          posts += 1;
           await delay('infinite');
           return HttpResponse.json({});
         }),
@@ -159,9 +220,16 @@ describe('Move, archive and restore dialogs (spec 0011, AC-1–AC-4, AC-10)', ()
     await user.click(within(dialog).getByRole('button', { name: 'Move' }));
 
     const saving = await within(dialog).findByRole('button', { name: 'Moving…' });
-    expect(saving).toBeDisabled();
+    // A disabled button loses focus to the page body in a browser: the busy button stays focusable instead.
+    expect(saving).not.toBeDisabled();
+    expect(saving).toHaveAttribute('aria-disabled', 'true');
     expect(saving).toHaveAttribute('aria-busy', 'true');
+    await waitFor(() => expect(saving).toHaveFocus());
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    await user.click(saving);
+    await user.keyboard('{Enter}');
+    expect(posts).toBe(1);
+    expect(saving).toHaveFocus();
   });
 
   it('refuses a decision from an outdated view as changed meanwhile; Reload shows the current state', async () => {
@@ -182,6 +250,23 @@ describe('Move, archive and restore dialogs (spec 0011, AC-1–AC-4, AC-10)', ()
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await within(screen.getByRole('group', { name: 'Decisions' })).findByRole('button', { name: 'Move to Offer' })).toBeInTheDocument();
+    // The opener ("Move to Interview") is gone in the current state: focus goes to the heading, not the body (VERIFY round 1, L-2).
+    expect(screen.queryByRole('button', { name: 'Move to Interview' })).not.toBeInTheDocument();
+    await waitFor(() => expect(heading()).toHaveFocus());
+  });
+
+  it('returns focus to the opener after Reload when the current state still has it (VERIFY round 1, L-2)', async () => {
+    const { user, dialog, opener } = await openDialog('Move to Interview', {
+      extra: [http.post(`${APPLICATIONS_URL}/:id/moves`, () => problem(409, 'applications.changed'))],
+    });
+
+    await user.type(rationaleIn(dialog), RATIONALE);
+    await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Reload' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(opener).toBeInTheDocument();
   });
 
   it.each([
@@ -227,6 +312,7 @@ describe('Move, archive and restore dialogs (spec 0011, AC-1–AC-4, AC-10)', ()
     await i18n.changeLanguage('tr');
 
     expect(dialog).toHaveAccessibleName('#A-0001 başvurusunu arşivle');
+    expect(within(dialog).getByRole('heading', { level: 2 }).querySelector('.unbroken')).toHaveTextContent(/^#A-0001$/);
     expect(within(dialog).getByRole('group', { name: 'Neden' })).toBeInTheDocument();
     expect(within(dialog).getByRole('radio', { name: 'Pozisyon kapandı veya doldu' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Gerekçe')).toHaveAccessibleDescription('Kişinin kimliği hakkında değil, karar hakkında yazın. 0 / 1000 karakter');

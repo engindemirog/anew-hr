@@ -6,7 +6,7 @@ import { useAuth, type Role } from '../auth/useAuth';
 import { RetentionEndedBadge, StageBadge } from './candidateBadges';
 import { DecisionDialog, type Decision } from './DecisionDialog';
 import { HistoryCard } from './HistoryCard';
-import { ArchivedBadge, ArchiveReasonBadge, MaskedScreeningBadge } from './pipelineBadges';
+import { ArchivedBadge, MaskedScreeningBadge } from './pipelineBadges';
 import { applicationUrl, nextStage, previousStage, type ApplicationDetails } from './pipelineApi';
 import { managesPositions } from './positionBadges';
 
@@ -32,6 +32,9 @@ export function ApplicationPage({ role }: { role: Role }) {
   // After a decision the button that opened the dialog may be gone: focus goes to the heading once the new state
   // is shown, after the dialog has given focus back to its opener (Known traps: focus after unmount).
   const focusHeading = useRef(false);
+  // After Reload the dialog gives focus back to its opener, which the reloaded state may no longer have: focus
+  // then falls to the page body, so the heading takes it (VERIFY round 1, L-2).
+  const reloadedFrom = useRef<ApplicationState | undefined>(undefined);
 
   useEffect(() => {
     let current = true;
@@ -55,6 +58,10 @@ export function ApplicationPage({ role }: { role: Role }) {
     if (state.kind === 'loaded' && !deciding && focusHeading.current) {
       focusHeading.current = false;
       headingRef.current?.focus();
+    }
+    if (reloadedFrom.current && state !== reloadedFrom.current && state.kind !== 'loading' && !deciding) {
+      reloadedFrom.current = undefined;
+      if (!document.activeElement || document.activeElement === document.body) headingRef.current?.focus();
     }
   }, [state, deciding]);
 
@@ -142,9 +149,7 @@ export function ApplicationPage({ role }: { role: Role }) {
                 {application.archived && application.archiveReason && (
                   <div className="profile-item">
                     <dt>{t('application.archiveReason')}</dt>
-                    <dd>
-                      <ArchiveReasonBadge reason={application.archiveReason} />
-                    </dd>
+                    <dd>{t(`archiveReason.${application.archiveReason}`)}</dd>
                   </div>
                 )}
               </dl>
@@ -160,6 +165,7 @@ export function ApplicationPage({ role }: { role: Role }) {
           onClose={() => setDeciding(undefined)}
           onDone={(saved) => decided(saved, deciding)}
           onReload={() => {
+            reloadedFrom.current = state;
             setDone(undefined);
             setDeciding(undefined);
             reload();
@@ -183,13 +189,14 @@ function DecisionPanel({ application, headingId, onDecide }: { application: Appl
   return (
     <section className="decision-panel" aria-labelledby={headingId}>
       <div role="group" aria-label={t('application.actions')} className="decision-actions">
+        {/* Keyed by stage: a move to another stage is another button, so focus never stays on one that changed meaning (VERIFY round 1, L-2). */}
         {moves && forward && (
-          <button type="button" className="button-primary" onClick={() => onDecide({ kind: 'move', to: forward })}>
+          <button key={`forward-${forward}`} type="button" className="button-primary" onClick={() => onDecide({ kind: 'move', to: forward })}>
             {t('application.moveTo', { stage: t(`applicationStage.${forward}`) })}
           </button>
         )}
         {moves && back && (
-          <button type="button" className="button-secondary" onClick={() => onDecide({ kind: 'move', to: back })}>
+          <button key={`back-${back}`} type="button" className="button-secondary" onClick={() => onDecide({ kind: 'move', to: back })}>
             {t('application.moveBack', { stage: t(`applicationStage.${back}`) })}
           </button>
         )}
