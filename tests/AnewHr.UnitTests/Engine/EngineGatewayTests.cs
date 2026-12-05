@@ -260,6 +260,65 @@ public sealed class EngineGatewayTests
         _bed.Store.Saves.ShouldBe(1, "one save: the audit entry");
     }
 
+    [Fact]
+    public async Task S0014_AC9_B85_a_call_inside_an_open_transaction_is_refused_before_anything_happens()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(Valid);
+
+        await _bed.Store.InTransactionAsync(
+            async _ =>
+            {
+                await Should.ThrowAsync<InvalidOperationException>(() => RunAsync());
+                return 0;
+            },
+            EngineTestBed.Ct);
+
+        _bed.Provider.Requests.ShouldBeEmpty("no provider call while a transaction is open");
+        _bed.Provider.KeysSeen.ShouldBeEmpty();
+        _bed.Store.Entries.ShouldBeEmpty("a refused call is a programming error, not an engine call");
+        _bed.Store.Saves.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task S0014_AC9_B85_a_call_with_unsaved_changes_pending_is_refused_before_anything_happens()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(Valid);
+        var other = ProviderApiKey.FromEntered(EngineTestBed.KeyB);
+        Guid tenantB = _bed.AdminB.TenantId!.Value;
+        _bed.Store.Add(EngineProviderSetup.Create(tenantB, EngineProvider.Anthropic, EngineModelCatalogue.ClaudeOpus55, _bed.Protector.Protect(other, tenantB), other.LastFour, _bed.Time.GetUtcNow(), _bed.AdminB.UserId!.Value));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => RunAsync());
+
+        _bed.Provider.Requests.ShouldBeEmpty("no provider call while a change is pending");
+        _bed.Store.Entries.ShouldBeEmpty();
+        _bed.Store.Saves.ShouldBe(0, "the gateway never saves a caller's unsaved change with its audit entry");
+    }
+
+    [Fact]
+    public async Task S0014_an_answer_carries_the_model_and_engine_version_of_the_call_that_gave_it()
+    {
+        _bed.Seed(_bed.AdminA, model: EngineModelCatalogue.ClaudeSonnet55);
+        _bed.Provider.Answer(Valid);
+
+        EngineResult<ProbeAnswer> result = await RunAsync();
+
+        (result.Model, result.EngineVersion).ShouldBe(("claude-sonnet-5-5", "1.4.0+0123abc/probe-1"));
+        _bed.Store.Entries.ShouldHaveSingleItem().Detail.EngineVersion.ShouldBe(result.EngineVersion, "the stamp is the audited call's");
+    }
+
+    [Fact]
+    public async Task S0014_an_unavailable_engine_carries_no_model_and_no_engine_version()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Fail(EngineUnavailableReason.RateLimited);
+
+        EngineResult<ProbeAnswer> result = await RunAsync();
+
+        (result.Model, result.EngineVersion, result.Value).ShouldBe((null, null, null));
+    }
+
     public enum ProbeVerdict
     {
         Met,

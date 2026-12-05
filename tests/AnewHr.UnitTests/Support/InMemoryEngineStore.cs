@@ -85,8 +85,17 @@ public sealed class InMemoryEngineStore(ICurrentUser currentUser) : IEngineProvi
         _pending.Add((entry, detail));
     }
 
+    private int _transactions;
+
+    /// <summary>True while a <see cref="InTransactionAsync"/> runs (spec 0014, B-85 guard).</summary>
+    public bool HasOpenTransaction => _transactions > 0;
+
+    /// <summary>An appended entry, an added or a removed set-up not saved yet (spec 0014, B-85 guard).</summary>
+    public bool HasPendingChanges => _pending.Count > 0 || _added.Count > 0 || _removed.Count > 0;
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
+        _transactions++;
         try
         {
             return await work(cancellationToken);
@@ -97,6 +106,10 @@ public sealed class InMemoryEngineStore(ICurrentUser currentUser) : IEngineProvi
             _added.Clear();
             _removed.Clear();
             throw;
+        }
+        finally
+        {
+            _transactions--;
         }
     }
 

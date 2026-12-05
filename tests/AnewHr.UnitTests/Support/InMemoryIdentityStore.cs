@@ -200,6 +200,11 @@ public sealed class InMemoryIdentityStore :
         return Task.FromResult(session is not null);
     }
 
+    // Never handed to the engine gateway: only its own store reads these (spec 0014, B-85 guard).
+    public bool HasOpenTransaction => false;
+
+    public bool HasPendingChanges => false;
+
     public Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken) => work(cancellationToken);
 
     /// <summary>Set to make the next save collide, as a concurrent setup would.</summary>

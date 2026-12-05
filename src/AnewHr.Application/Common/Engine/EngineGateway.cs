@@ -25,7 +25,9 @@ namespace AnewHr.Application.Common.Engine;
 /// no key and no personal data.</item>
 /// </list>
 /// It runs outside any database transaction and must be called with no unsaved change pending: the audit entry is
-/// saved on its own.
+/// saved on its own, a slow provider call must never hold a lock, and a caller's rollback must never take the entry with it.
+/// Spec 0014 (B-85) makes that a run-time guard: a call inside an open transaction or with pending changes is refused
+/// with <see cref="InvalidOperationException"/> before anything else happens — no set-up read, no provider call, no entry.
 /// </summary>
 public sealed partial class EngineGateway(
     ICurrentUser currentUser,
@@ -56,6 +58,12 @@ public sealed partial class EngineGateway(
     {
         ArgumentNullException.ThrowIfNull(task);
         ArgumentNullException.ThrowIfNull(input);
+        if (unitOfWork.HasOpenTransaction || unitOfWork.HasPendingChanges)
+        {
+            throw new InvalidOperationException(
+                "The engine gateway is called outside any database transaction and with no unsaved change pending (spec 0014, B-85).");
+        }
+
         Guid tenantId = currentUser.TenantId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
         Guid actorId = currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
         long started = timeProvider.GetTimestamp();
@@ -148,7 +156,7 @@ public sealed partial class EngineGateway(
 
             if (StrictAnswerReader.TryRead(response.Text, out TOutput? answer) && answer is not null)
             {
-                return EngineResult<TOutput>.Answered(answer);
+                return EngineResult<TOutput>.Answered(answer, setup.Model, call.EngineVersion);
             }
         }
 

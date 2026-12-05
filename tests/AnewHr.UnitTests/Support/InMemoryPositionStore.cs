@@ -93,6 +93,11 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
     public Task<IReadOnlyDictionary<Guid, string>> FullNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(Staff.Where(u => userIds.Contains(u.Id)).ToDictionary(u => u.Id, u => u.FullName));
 
+    // Never handed to the engine gateway: only its own store reads these (spec 0014, B-85 guard).
+    public bool HasOpenTransaction => false;
+
+    public bool HasPendingChanges => false;
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         Transactions++;
