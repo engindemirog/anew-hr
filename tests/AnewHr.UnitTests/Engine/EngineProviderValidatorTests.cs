@@ -26,7 +26,24 @@ public sealed class EngineProviderValidatorTests
         { "space", "test-key-aaaa bbbbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
         { "tab", "test-key-aaaa\tbbbbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
         { "control", "test-key-aaaa\u0001bbbbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
+
+        // VERIFY Info-2 (amendment A-10): a key travels in an HTTP header, so only printable ASCII (0x21-0x7E) is accepted.
+        { "Turkish letters", "test-key-şifreğüçbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
+        { "emoji", "test-key-aaaabbbbbbbb~\U0001F600\U0001F600", EngineProviderRules.KeyInvalidCharacters },
+        { "no-break space", "test-key-aaaa bbbbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
+        { "Latin-1 letter", "test-key-aaaaébbbbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
+        { "DEL", "test-key-aaaa\u007Fbbbbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
+        { "full-width letter", "test-key-aaaaａbbbbbbbbbbb", EngineProviderRules.KeyInvalidCharacters },
     };
+
+    [Fact]
+    public void AC2_every_printable_ASCII_character_is_accepted_in_a_key()
+    {
+        string all = new([.. Enumerable.Range(0x21, 0x7E - 0x21 + 1).Select(c => (char)c)]);
+
+        Save(key: all).IsValid.ShouldBeTrue();
+        Replace(all).IsValid.ShouldBeTrue();
+    }
 
     [Theory]
     [MemberData(nameof(RefusedKeys))]

@@ -112,5 +112,5 @@ public static class EngineProviderRules
             .Must(k => !string.IsNullOrWhiteSpace(k)).WithMessage("validation.required")
             .Must(k => ProviderKeyRules.LengthOf(k) >= ProviderKeyRules.MinLength).WithMessage(KeyTooShort)
             .Must(k => ProviderKeyRules.LengthOf(k) <= ProviderKeyRules.MaxLength).WithMessage(KeyTooLong)
-            .Must(k => !ProviderKeyRules.HoldsSpaceOrControl(k)).WithMessage(KeyInvalidCharacters);
+            .Must(k => !ProviderKeyRules.HoldsInvalidCharacter(k)).WithMessage(KeyInvalidCharacters);
 }

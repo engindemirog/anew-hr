@@ -502,7 +502,7 @@ export function engineOrganization(initial?: Partial<EngineProviderSetup>) {
     if (trimmed.length === 0) return 'validation.required';
     if ([...trimmed].length < 20) return 'engine-provider.key-too-short';
     if ([...trimmed].length > 300) return 'engine-provider.key-too-long';
-    return /[\s\p{C}]/u.test(trimmed) ? 'engine-provider.key-invalid-characters' : undefined;
+    return /[^\x21-\x7E]/u.test(trimmed) ?'engine-provider.key-invalid-characters' : undefined;
   };
   const changed = (version: unknown) => !setup || version !== setup.version;
   const bump = (next: Partial<EngineProviderSetup>) => {

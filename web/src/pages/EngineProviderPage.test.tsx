@@ -8,6 +8,7 @@ import { server } from '../test/server';
 import { ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type EngineProviderSetup } from './engineProviderApi';
 
 const KEY = 'test-key-acme-organization-0000-7Qx2'; // gitleaks:allow fake provider key fixture, not a credential
+const INVALID_CHARACTERS = 'The key can hold only the letters, digits and symbols of an English keyboard: no spaces, tabs, accented letters or other characters.';
 
 async function open(language = 'en', organization = engineOrganization(), user = ada) {
   server.use(sessionContinues(), meReturns(user), ...organization.handlers);
@@ -69,7 +70,8 @@ describe('Engine provider screen (spec 0013, AC-1, AC-4, AC-5, AC-10)', () => {
 
   it.each([
     ['test-key-0123456789', 'The key is too short: at least 20 characters.'],
-    ['test-key-0123 456789-abcd', 'The key cannot hold spaces, tabs or other invisible characters.'],
+    ['test-key-0123 456789-abcd', INVALID_CHARACTERS],
+    ['test-key-şifreğüç-456789-abcd', INVALID_CHARACTERS],
     ['', 'Enter the API key.'],
   ])('refuses a key at its field and focuses it: %j', async (key, text) => {
     const user = userEvent.setup();

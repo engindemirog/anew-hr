@@ -109,7 +109,7 @@ public sealed class EngineProviderSetupTests
     [InlineData("test-key-aaaaaaa​bbbbbbbbbb")]
     public void AC2_a_key_holding_a_space_tab_or_control_character_is_refused(string key)
     {
-        ProviderKeyRules.HoldsSpaceOrControl(key).ShouldBeTrue();
+        ProviderKeyRules.HoldsInvalidCharacter(key).ShouldBeTrue();
         ProviderKeyRules.IsAcceptable(key).ShouldBeFalse();
     }
 

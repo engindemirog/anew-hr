@@ -800,7 +800,7 @@
     "keyRequired": "API anahtarını girin.",
     "keyTooShort": "Anahtar çok kısa: en az 20 karakter.",
     "keyTooLong": "Anahtar çok uzun: en çok 300 karakter.",
-    "keyInvalidCharacters": "Anahtar boşluk, sekme ya da başka görünmez karakter içeremez.",
+    "keyInvalidCharacters": "Anahtar yalnızca İngilizce klavyedeki harf, rakam ve simgeleri içerebilir: boşluk, sekme, Türkçe harf ya da başka karakter içeremez.",
     "choiceUnknown": "Listelenen seçeneklerden birini seçin."
   },
   "engineOutcome": {

@@ -800,7 +800,7 @@
     "keyRequired": "Enter the API key.",
     "keyTooShort": "The key is too short: at least 20 characters.",
     "keyTooLong": "The key is too long: at most 300 characters.",
-    "keyInvalidCharacters": "The key cannot hold spaces, tabs or other invisible characters.",
+    "keyInvalidCharacters": "The key can hold only the letters, digits and symbols of an English keyboard: no spaces, tabs, accented letters or other characters.",
     "choiceUnknown": "Choose one of the listed options."
   },
   "engineOutcome": {
