@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
@@ -14,8 +14,8 @@ type Direction = 'up' | 'down';
 /** Why a move was refused; the card says so with Reload (spec 0009, User experience: move refused). */
 type MoveRefusal = { kind: 'changed' | 'notDraft' | 'moveFailed'; version: number; at: number };
 
-/** Where focus goes once the new list is shown (spec 0009, Accessibility). */
-type FocusTarget = { kind: 'move'; id: string; direction: Direction } | { kind: 'row'; index: number } | { kind: 'add' };
+/** Where focus goes once the new list is shown (spec 0009, Accessibility), or the card's heading when the control that had it goes away. */
+type FocusTarget = { kind: 'move'; id: string; direction: Direction } | { kind: 'row'; index: number } | { kind: 'add' } | { kind: 'heading' };
 
 interface CriteriaCardProps {
   position: PositionDetails;
@@ -50,6 +50,7 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
   const listRef = useRef<HTMLOListElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const alertRef = useRef<HTMLParagraphElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const focusTarget = useRef<FocusTarget>(undefined);
 
   const criteria = position.criteria;
@@ -58,8 +59,11 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
   const required = criteria.filter((c) => c.type === 'Required').length;
 
   // After the new list is drawn, focus lands where the spec says: on the moved row's button, the next row
-  // after a removal, or Add criterion when none is left.
-  useLayoutEffect(() => {
+  // after a removal, or Add criterion when none is left; after Reload, whose button goes away, on the heading.
+  // A passive effect, run after every commit: it comes after the closing dialog's own cleanup, so the page is
+  // no longer inert and the focus is not dropped (as User details and Position details do after a dialog;
+  // spec 0009, VERIFY round 1, M-1, and review round 2, Low-A).
+  useEffect(() => {
     const target = focusTarget.current;
     if (!target) return;
     focusTarget.current = undefined;
@@ -71,10 +75,12 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
       const rows = listRef.current?.querySelectorAll<HTMLElement>('.criterion-row');
       if (rows && rows.length > 0) rows[Math.min(target.index, rows.length - 1)].focus();
       else addRef.current?.focus();
-    } else {
+    } else if (target.kind === 'add') {
       addRef.current?.focus();
+    } else {
+      headingRef.current?.focus();
     }
-  }, [position]);
+  });
 
   // A refusal speaks about the version it was refused on: once a newer position is shown it no longer
   // applies, so it is not shown (spec 0009, review round 1, Low-1).
@@ -110,7 +116,7 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
   return (
     <section className="card criteria-card" aria-labelledby={headingId}>
       <div className="criteria-card-header">
-        <h3 id={headingId} className="card-title criteria-card-title">
+        <h3 id={headingId} tabIndex={-1} ref={headingRef} className="card-title criteria-card-title">
           {t('criteria.heading')}
           {counts && (
             <>
@@ -158,6 +164,7 @@ export function CriteriaCard({ position, role, onChanged, onReload }: CriteriaCa
               type="button"
               className="button-secondary"
               onClick={() => {
+                focusTarget.current = { kind: 'heading' };
                 setRefusal(undefined);
                 onReload();
               }}

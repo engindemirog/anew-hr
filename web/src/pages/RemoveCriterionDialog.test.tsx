@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { aCriterion, aPosition, meReturns, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
+import { isInsideInert, refuseFocusInsideInert } from '../test/inert';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import type { Criterion } from './criterionBadges';
@@ -28,7 +29,21 @@ async function openDialog(text: string, { criteria = THREE, before = [] as Param
 const rows = () => Array.from(document.querySelectorAll<HTMLElement>('.criteria-list > li'));
 const texts = () => rows().map((row) => row.querySelector('.criterion-text')?.textContent);
 
+/** Focus rests on this element in a browser too: it is focused, and nothing around it is inert any more. */
+async function focusRestsOn(element: () => HTMLElement) {
+  await waitFor(() => expect(element()).toHaveFocus());
+  expect(isInsideInert(element())).toBe(false);
+  expect(document.querySelector('[inert]')).toBeNull();
+}
+
 describe('Remove criterion dialog (spec 0009, AC-3, AC-9)', () => {
+  // A browser drops focus moved inside the page while the dialog keeps it inert; jsdom would not (VERIFY round 1, M-1).
+  let restoreFocus: () => void;
+  beforeEach(() => {
+    restoreFocus = refuseFocusInsideInert();
+  });
+  afterEach(() => restoreFocus());
+
   it('names the criterion, removes it on confirm, closes the gap, announces it and puts focus on the next row', async () => {
     const { organization, user, dialog, container } = await openDialog('A second criterion');
 
@@ -41,7 +56,7 @@ describe('Remove criterion dialog (spec 0009, AC-3, AC-9)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(organization.requests).toEqual([{ method: 'POST', path: `${POSITIONS_URL}/p-1/criteria/c-2/remove`, body: { version: 9 } }]);
     expect(texts()).toEqual(['A first criterion', 'A third criterion']);
-    await waitFor(() => expect(rows()[1]).toHaveFocus());
+    await focusRestsOn(() => rows()[1]);
     expect(document.querySelector('.criteria-status')).toHaveTextContent('“A second criterion” removed.');
     expect(rawKeysIn(container)).toEqual([]);
   });
@@ -52,7 +67,7 @@ describe('Remove criterion dialog (spec 0009, AC-3, AC-9)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
     await waitFor(() => expect(texts()).toEqual(['A first criterion', 'A second criterion']));
-    await waitFor(() => expect(rows()[1]).toHaveFocus());
+    await focusRestsOn(() => rows()[1]);
   });
 
   it('puts focus on Add criterion when none is left', async () => {
@@ -61,7 +76,7 @@ describe('Remove criterion dialog (spec 0009, AC-3, AC-9)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
     expect(await screen.findByText('No criteria yet')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Add criterion' })).toHaveFocus());
+    await focusRestsOn(() => screen.getByRole('button', { name: 'Add criterion' }));
   });
 
   it('shows the criterion’s markup as written in the question', async () => {

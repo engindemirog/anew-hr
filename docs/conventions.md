@@ -142,6 +142,7 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - A parallel race test can pass without hitting the race — assert the race was hit (the other side observed waiting) and pair it with a deterministic PostgreSQL test — from spec 0004 (L-a/F-1).
 - A generated EF migration can silently miss a column (spec 0009: the record's get-only `int?` `PlaceBefore`/`PlaceAfter` were left out) — read every generated `CreateTable` against the outline and map such properties with an explicit `builder.Property(...)` — from spec 0009, BUILD step 3.
 - `dotnet ef migrations remove` needs a reachable database — to redo a migration not yet pushed, delete its two files, `git checkout` the snapshot and generate again; never edit the snapshot by hand — from spec 0009, BUILD step 3.
+- Focus moved while a modal keeps the page `inert` is silently dropped, and jsdom doesn't implement `inert` — move focus after the dialog unmounts, and test for it (spec 0009, VERIFY round 1).
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->

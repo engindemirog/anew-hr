@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CurrentUser } from '../auth/useAuth';
 import { aCriterion, aPosition, criteriaNamed, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
+import { isInsideInert, refuseFocusInsideInert } from '../test/inert';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 import type { Criterion } from './criterionBadges';
@@ -35,7 +36,17 @@ async function cardNamed(name: string | RegExp) {
 const rows = () => Array.from(card().querySelectorAll<HTMLElement>('.criteria-list > li'));
 const texts = () => rows().map((row) => row.querySelector('.criterion-text')?.textContent);
 
+/** The card's heading: focus goes there when the control that had it goes away (review round 2, Low-A). */
+const cardHeading = () => card().querySelector<HTMLElement>('h3')!;
+
 describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
+  // A browser drops focus moved inside an inert page; jsdom would not (VERIFY round 1, M-1).
+  let restoreFocus: () => void;
+  beforeEach(() => {
+    restoreFocus = refuseFocusInsideInert();
+  });
+  afterEach(() => restoreFocus());
+
   it('lists the criteria in order below the posting text, each with its type badge and note, and the counts in the heading', async () => {
     const { container } = show(sena);
 
@@ -241,6 +252,9 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
     // The refusal was about the view Reload replaced: it does not stay on screen (spec 0009, review round 1, Low-1).
     await waitFor(() => expect(within(card()).queryByRole('alert')).not.toBeInTheDocument());
     expect(within(card()).queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
+    // Reload went away with the refusal: focus is on the card's heading, not dropped to the page (review round 2, Low-A).
+    expect(cardHeading()).toHaveFocus();
+    expect(isInsideInert(cardHeading())).toBe(false);
   });
 
   it('says a move failed on a server error, without Reload', async () => {
