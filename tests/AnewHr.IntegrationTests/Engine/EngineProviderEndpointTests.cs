@@ -107,8 +107,14 @@ public sealed class EngineProviderEndpointTests(PostgresFixture postgres) : ICla
         refused.Json.GetProperty("errors").GetProperty("apiKey").EnumerateArray().Select(e => e.GetString()).ShouldBe([code]);
         if (key.Length > 0)
         {
-            JsonSerializer.Deserialize<JsonElement>(refused.Body).GetRawText().ShouldNotContain("0123");
-            refused.Body.ShouldNotContain(key.Trim()[..12]);
+            // Decoded (Known traps: escaping): neither the key nor its prefix; not a random digit run, which a
+            // trace id can hold by chance (the first build of this test was flaky on "0123").
+            string decoded = JsonSerializer.Serialize(JsonSerializer.Deserialize<JsonElement>(refused.Body), new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            foreach (string text in new[] { refused.Body, decoded })
+            {
+                text.ShouldNotContain(key.Trim(), Case.Sensitive);
+                text.ShouldNotContain("test-key", Case.Sensitive);
+            }
         }
 
         (await install.SetupsAsync()).ShouldBeEmpty();
