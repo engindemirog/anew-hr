@@ -85,6 +85,77 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("application_change_records", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.AuditEngineDetail", b =>
+                {
+                    b.Property<Guid>("AuditEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audit_entry_id");
+
+                    b.Property<short?>("Attempts")
+                        .HasColumnType("smallint")
+                        .HasColumnName("attempts");
+
+                    b.Property<int?>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<string>("EngineVersion")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("engine_version");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("purpose");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("AuditEntryId")
+                        .HasName("pk_audit_engine_details");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_audit_engine_details_tenant_id");
+
+                    b.ToTable("audit_engine_details", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_engine_details_attempts", "attempts BETWEEN 0 AND 3");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_call", "(purpose IS NULL AND engine_version IS NULL AND outcome IS NULL AND attempts IS NULL AND duration_ms IS NULL AND provider IS NOT NULL) OR (purpose IS NOT NULL AND engine_version IS NOT NULL AND outcome IS NOT NULL AND attempts IS NOT NULL AND duration_ms IS NOT NULL AND (provider IS NULL) = (outcome = 'NotConfigured'))");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_duration_ms", "duration_ms >= 0");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_engine_version", "engine_version ~ '^[0-9A-Za-z.+_-]{1,96}/[0-9A-Za-z.-]{1,31}$'");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_model", "model ~ '^[a-z0-9][a-z0-9.-]{0,63}$'");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_outcome", "outcome IN ('Succeeded','NotConfigured','KeyRejected','ModelNotAvailable','Unreachable','RateLimited','TimeLimit','InvalidAnswer','Cancelled')");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_provider", "provider IN ('Anthropic')");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_provider_model", "(provider IS NULL) = (model IS NULL)");
+
+                            t.HasCheckConstraint("ck_audit_engine_details_purpose", "purpose IN ('ConnectionTest')");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.AuditLogEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -101,7 +172,7 @@ namespace AnewHr.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("actor_user_id");
 
-                    b.Property<Guid>("ApplicationId")
+                    b.Property<Guid?>("ApplicationId")
                         .HasColumnType("uuid")
                         .HasColumnName("application_id");
 
@@ -115,22 +186,20 @@ namespace AnewHr.Persistence.Migrations
                         .HasColumnName("at");
 
                     b.Property<string>("CandidateBusinessId")
-                        .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("candidate_business_id");
 
-                    b.Property<Guid>("CandidateId")
+                    b.Property<Guid?>("CandidateId")
                         .HasColumnType("uuid")
                         .HasColumnName("candidate_id");
 
                     b.Property<string>("FromStage")
-                        .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("from_stage");
 
-                    b.Property<Guid>("PositionId")
+                    b.Property<Guid?>("PositionId")
                         .HasColumnType("uuid")
                         .HasColumnName("position_id");
 
@@ -146,7 +215,6 @@ namespace AnewHr.Persistence.Migrations
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("ToStage")
-                        .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("to_stage");
@@ -169,7 +237,7 @@ namespace AnewHr.Persistence.Migrations
 
                     b.ToTable("audit_log_entries", null, t =>
                         {
-                            t.HasCheckConstraint("ck_audit_log_entries_action", "action IN ('ApplicationMoved','ApplicationArchived','ApplicationRestored')");
+                            t.HasCheckConstraint("ck_audit_log_entries_action", "action IN ('ApplicationMoved','ApplicationArchived','ApplicationRestored','EngineCalled','EngineProviderSaved','EngineModelChanged','EngineKeyReplaced','EngineProviderRemoved')");
 
                             t.HasCheckConstraint("ck_audit_log_entries_archive_reason", "archive_reason IN ('DoesNotMeetCriteria','CandidateWithdrew','NoResponse','OfferDeclined','PositionClosedOrFilled','Other')");
 
@@ -178,6 +246,8 @@ namespace AnewHr.Persistence.Migrations
                             t.HasCheckConstraint("ck_audit_log_entries_candidate_business_id", "candidate_business_id ~ '^A-[0-9]{4,10}$'");
 
                             t.HasCheckConstraint("ck_audit_log_entries_from_stage", "from_stage IN ('Screening','Interview','Offer','Outcome')");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_subject", "CASE WHEN action IN ('ApplicationMoved','ApplicationArchived','ApplicationRestored') THEN application_id IS NOT NULL AND candidate_id IS NOT NULL AND candidate_business_id IS NOT NULL AND position_id IS NOT NULL AND from_stage IS NOT NULL AND to_stage IS NOT NULL ELSE application_id IS NULL AND candidate_id IS NULL AND candidate_business_id IS NULL AND position_id IS NULL AND from_stage IS NULL AND to_stage IS NULL AND archive_reason IS NULL END");
 
                             t.HasCheckConstraint("ck_audit_log_entries_to_stage", "to_stage IN ('Screening','Interview','Offer','Outcome')");
                         });
@@ -438,6 +508,80 @@ namespace AnewHr.Persistence.Migrations
                         .HasDatabaseName("ix_user_change_records_tenant_id_at");
 
                     b.ToTable("user_change_records", (string)null);
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Engine.EngineProviderSetup", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("KeyLastFour")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("key_last_four");
+
+                    b.Property<string>("LastTestOutcome")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("last_test_outcome");
+
+                    b.Property<DateTimeOffset?>("LastTestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_tested_at");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("model");
+
+                    b.Property<string>("ProtectedKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protected_key");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("provider");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("TenantId")
+                        .HasName("pk_engine_provider_setups");
+
+                    b.HasIndex("UpdatedByUserId")
+                        .HasDatabaseName("ix_engine_provider_setups_updated_by_user_id");
+
+                    b.ToTable("engine_provider_setups", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_engine_provider_setups_key_last_four", "char_length(key_last_four) BETWEEN 1 AND 4");
+
+                            t.HasCheckConstraint("ck_engine_provider_setups_last_test", "(last_test_outcome IS NULL) = (last_tested_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_engine_provider_setups_last_test_outcome", "last_test_outcome IN ('Connected','KeyRejected','ModelNotAvailable','Unreachable','RateLimited')");
+
+                            t.HasCheckConstraint("ck_engine_provider_setups_model", "model ~ '^[a-z0-9][a-z0-9.-]{0,63}$'");
+
+                            t.HasCheckConstraint("ck_engine_provider_setups_protected_key", "protected_key ~ '^k1\\.[A-Za-z0-9+/]+=*$'");
+
+                            t.HasCheckConstraint("ck_engine_provider_setups_provider", "provider IN ('Anthropic')");
+                        });
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Identity.RecoveryCode", b =>
@@ -1275,6 +1419,23 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_application_change_records_positions_position_id");
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.AuditEngineDetail", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Audit.AuditLogEntry", null)
+                        .WithOne()
+                        .HasForeignKey("AnewHr.Domain.Audit.AuditEngineDetail", "AuditEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_engine_details_audit_log_entries_audit_entry_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_engine_details_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.AuditLogEntry", b =>
                 {
                     b.HasOne("AnewHr.Domain.Identity.User", null)
@@ -1288,7 +1449,6 @@ namespace AnewHr.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ApplicationId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_audit_log_entries_applications_application_id");
 
                     b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
@@ -1389,6 +1549,23 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_change_records_users_user_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Engine.EngineProviderSetup", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithOne()
+                        .HasForeignKey("AnewHr.Domain.Engine.EngineProviderSetup", "TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_engine_provider_setups_tenants_tenant_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_engine_provider_setups_users_updated_by_user_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Identity.RecoveryCode", b =>

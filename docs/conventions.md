@@ -77,6 +77,10 @@ Majors are pinned here; exact versions live in lockfiles created by the walking 
    resource keys.
 8. **No money fields** in v1 (payroll is out of scope). Introducing one requires an ADR
    (`decimal` + currency).
+9. **Append-only tables** (records of changes, the audit log) carry a row trigger named
+   `<table>_append_only` (`BEFORE UPDATE OR DELETE`) and a statement trigger `<table>_no_truncate`.
+   The migration run limits the application identity to read and add on every table carrying a
+   trigger of that exact name (spec 0012); another name leaves the table writable by the product.
 
 ## Visual design
 The reference is the domain brief's mockups: `docs/brief/anew-hr-domain-brief.pdf` v1.0, §6
@@ -146,7 +150,13 @@ frame, cards and badges. Visuals are never invented apart from the reference.
 - `dotnet ef migrations remove` needs a reachable database — to redo a migration not yet pushed, delete its two files, `git checkout` the snapshot and generate again; never edit the snapshot by hand — from spec 0009, BUILD step 3.
 - Focus moved while a modal keeps the page `inert` is silently dropped, and jsdom doesn't implement `inert` — move focus after the dialog unmounts, and test for it (spec 0009, VERIFY round 1).
 - System.Text.Json escapes non-ASCII and `+` by default, so a raw-body ShouldNotContain on such text proves nothing. Check the decoded values (walk the JSON and collect every string), and a phone also as its digits. MVC's output formatter relaxes the escaping today, which a changed encoder or another serializer undoes. From spec 0010, review round 1.
+- A provider SDK or Microsoft.Extensions.AI can put the key or the prompt where no one looks: the Anthropic SDK has its own OpenTelemetry switch (on unless `OpenTelemetry = false`), IHttpClientFactory adds logging handlers to every named client (`RemoveAllLoggers()`), MEAI's `UseLogging`/`UseOpenTelemetry` log messages, and an SDK exception's message can echo the request — switch each off, rewrap failures by reason only, and prove it with a Trace-level log capture and an ActivityListener — from spec 0013, BUILD.
+- The Anthropic .NET SDK (13.17) sends `ApiKey` as `Authorization: Bearer`, not `x-api-key`, and `AsIChatClient` maps `ChatResponseFormat.ForJsonSchema` to `output_config.format` — check such wire details offline with a capturing handler before trusting them — from spec 0013, BUILD step 4.
+- `SELECT … FOR UPDATE`/`FOR SHARE` needs the `UPDATE` right — the application identity has it on ordinary tables only; never lock rows of an append-only table — from spec 0012, PLAN.
+- An append-only trigger raises SQLSTATE 42501, the same code as a missing right — a test that means one of them asserts the message too (`permission denied for table …` vs `<table> is append-only`) and runs as the identity it means (the owner for the trigger) — from spec 0012, BUILD.
 - C# `string.Length` and JS `.length` count UTF-16 units; PostgreSQL `char_length` and `varchar(n)` count code points, so "Uygun 👍👍" passes a length validator and then fails the database check with a 500 — count runes (`EnumerateRunes().Count()`, JS `[...s].length`) where a database check enforces a length — from spec 0011, review round 1 (M-1).
+- System.Text.Json's `JsonStringEnumConverter` reads enum names without case and reads `"a, b"` as a combination, even with a naming policy and `allowIntegerValues: false`, so `"STRONG"` passes a schema listing `"strong"` — read a value that must be exactly one listed name (an engine answer) with an own converter matching the names ordinally — from spec 0013, review round 1 (L-1).
+- A focused button made `disabled` while it works drops focus to the page body — keep it focusable with `aria-disabled` and ignore a second press with a synchronous in-flight guard (a ref, not state) — from specs 0011 and 0013, VERIFY round 1.
 
 ## Enforced by tooling
 <!-- Wired into scripts/check (scripts/check.conf); review does not re-litigate these. -->

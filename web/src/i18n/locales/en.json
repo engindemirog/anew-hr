@@ -434,7 +434,7 @@
   },
   "criteria": {
     "heading": "Criteria",
-    "counts": "{{total}} · {{required}} required, {{preferred}} preferred",
+    "counts": "{{total}} · {{required}} must-⁠have, {{preferred}} nice-⁠to-⁠have",
     "add": "Add criterion",
     "emptyTitle": "No criteria yet",
     "emptyBody": "A criterion is something a candidate must or may bring, with a note on how it can be checked. Each one becomes a row of the match matrix.",
@@ -460,8 +460,8 @@
     "reload": "Reload"
   },
   "criterionType": {
-    "Required": "Required",
-    "Preferred": "Preferred"
+    "Required": "Must-have",
+    "Preferred": "Nice-to-have"
   },
   "criterionDialog": {
     "addTitle": "Add criterion",
@@ -478,7 +478,7 @@
     "textTooLong": "This is too long: at most 200 characters.",
     "textSingleLine": "Keep the criterion on one line.",
     "duplicate": "This position already has this criterion.",
-    "typeInvalid": "Choose Required or Preferred.",
+    "typeInvalid": "Choose Must-have or Nice-to-have.",
     "noteRequired": "Say how this criterion can be verified.",
     "noteTooLong": "This is too long: at most 500 characters.",
     "invalid": "This value is not valid.",
@@ -750,5 +750,72 @@
     "OfferDeclined": "Offer declined",
     "PositionClosedOrFilled": "Position closed or filled",
     "Other": "Other"
+  },
+  "engineProvider": {
+    "nav": "Engine provider",
+    "heading": "Engine provider",
+    "loading": "Loading the engine provider…",
+    "error": "The engine provider could not be loaded.",
+    "retry": "Try again",
+    "noPermission": "Only an Administrator can set up the engine provider.",
+    "notSetUp": "Not set up",
+    "intro": "The candidate engine needs a language model provider account of your organization’s own. Its API key is stored encrypted and never shown again.",
+    "notice": "Candidate identity never reaches the provider.",
+    "formHeading": "Set up a provider",
+    "provider": "Provider",
+    "model": "Model",
+    "apiKey": "API key",
+    "newApiKey": "New API key",
+    "apiKeyHint": "The key is stored encrypted and is not shown again; only its last four characters are.",
+    "save": "Save",
+    "saving": "Saving…",
+    "savedDone": "The engine provider is set up. Test the connection to check the key.",
+    "saveError": "The engine provider could not be saved. Please try again.",
+    "exists": "A provider was set up meanwhile. Reload to see it.",
+    "changed": "The engine provider was changed meanwhile. Reload to see its current state.",
+    "reload": "Reload",
+    "setUp": "Set-up",
+    "keyEnding": "•••• {{lastFour}}",
+    "keyEndingLabel": "Key ending in {{lastFour}}",
+    "lastTest": "Last test",
+    "lastChanged": "Last changed",
+    "test": "Test connection",
+    "testing": "Testing the connection…",
+    "tested": "Connection test: {{outcome}}.",
+    "testedNotKept": "Connection test: {{outcome}}. The set-up changed while it ran, so the result is not kept.",
+    "testError": "The connection could not be tested. Please try again.",
+    "changeModel": "Change model",
+    "changeModelHeading": "Change model",
+    "changeModelNote": "The key stays. The new model is not tested yet.",
+    "modelChanged": "The model is changed. Test the connection to check it.",
+    "replaceKey": "Replace key",
+    "replaceKeyHeading": "Replace key",
+    "keyReplaced": "The key is replaced. Test the connection to check it.",
+    "remove": "Remove",
+    "removeHeading": "Remove the engine provider",
+    "removeBody": "The stored key is deleted for good; engine features stop until a provider is set up again.",
+    "removing": "Removing…",
+    "removed": "The engine provider is removed.",
+    "removeError": "The engine provider could not be removed. Please try again.",
+    "keyRequired": "Enter the API key.",
+    "keyTooShort": "The key is too short: at least 20 characters.",
+    "keyTooLong": "The key is too long: at most 300 characters.",
+    "keyInvalidCharacters": "The key can hold only the letters, digits and symbols of an English keyboard: no spaces, tabs, accented letters or other characters.",
+    "choiceUnknown": "Choose one of the listed options."
+  },
+  "engineOutcome": {
+    "Connected": "Connected",
+    "KeyRejected": "Key rejected",
+    "ModelNotAvailable": "Model not available",
+    "Unreachable": "Provider unreachable",
+    "RateLimited": "Rate limited",
+    "NotTested": "Not tested"
+  },
+  "engineModel": {
+    "claude-opus-5-5": "Claude Opus 5.5",
+    "claude-sonnet-5-5": "Claude Sonnet 5.5"
+  },
+  "engineProviderName": {
+    "Anthropic": "Anthropic"
   }
 }

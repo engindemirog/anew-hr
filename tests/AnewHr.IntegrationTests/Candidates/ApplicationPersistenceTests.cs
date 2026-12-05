@@ -187,7 +187,7 @@ public sealed class ApplicationPersistenceTests(PostgresFixture postgres) : ICla
         var record = new ApplicationChangeRecord(Guid.CreateVersion7(), bed.Administrator.TenantId, bed.Administrator.Id, application.Id, candidate.Id, position.Id, ApplicationChangeKind.Created, CandidatePersistenceTests.Now, ApplicationStage.Screening);
         await bed.StoreAsync(candidate, position, application, record);
 
-        PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.ReadAsync(c => c.Database.ExecuteSqlRawAsync(statement, Ct)));
+        PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.AsOwnerAsync(statement));
 
         refused.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege);
         (await bed.ReadAsync(c => c.ApplicationChangeRecords.CountAsync(Ct))).ShouldBe(1);

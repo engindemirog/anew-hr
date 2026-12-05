@@ -7,6 +7,7 @@ using AnewHr.Persistence.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AnewHr.Persistence;
 
@@ -14,10 +15,14 @@ public static class PersistenceServiceRegistration
 {
     public const string ConnectionStringName = "AnewHr";
 
+    /// <summary>The owner identity, used only by the migration run (spec 0012, ADR-0003); the product serves with <see cref="ConnectionStringName"/>.</summary>
+    public const string MigrationsConnectionStringName = "AnewHrMigrations";
+
     public static IServiceCollection AddPersistenceServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<AnewHrDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString(ConnectionStringName)).UseSnakeCaseNamingConvention());
+        services.TryAddSingleton(DatabaseConnectRetry.Default);
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
@@ -44,6 +49,7 @@ public static class PersistenceServiceRegistration
         services.AddScoped<IApplicationChangeLog, ApplicationChangeLog>();
         services.AddScoped<IPipelineRepository, PipelineRepository>();
         services.AddScoped<IAuditLog, AuditLog>();
+        services.AddScoped<IEngineProviderSetupRepository, EngineProviderSetupRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

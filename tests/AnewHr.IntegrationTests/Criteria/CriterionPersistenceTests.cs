@@ -192,7 +192,7 @@ public sealed class CriterionPersistenceTests(PostgresFixture postgres) : IClass
         await bed.StoreAsync(position, record);
 
         PostgresException refused = await Should.ThrowAsync<PostgresException>(() =>
-            bed.ReadAsync(c => c.Database.ExecuteSqlRawAsync(statement, Ct)));
+            bed.AsOwnerAsync(statement));
 
         refused.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege);
         (await bed.ReadAsync(c => c.CriterionChangeRecords.CountAsync(Ct))).ShouldBe(1);

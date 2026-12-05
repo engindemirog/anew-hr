@@ -1,0 +1,228 @@
+using AnewHr.Domain.Audit;
+using AnewHr.Domain.Engine;
+using AnewHr.Domain.Identity;
+using AnewHr.Domain.Recruiting;
+using AnewHr.IntegrationTests.Candidates;
+using AnewHr.IntegrationTests.Support;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Shouldly;
+
+namespace AnewHr.IntegrationTests.Database;
+
+/// <summary>
+/// Spec 0012, AC-1 to AC-4 (ADR-0003): on an installation migrated by the owner identity and used by the product,
+/// the application identity is who the product connects as, it cannot change the structure of any table, it can
+/// only read and add on the append-only tables, and it owns nothing and holds no role attribute. Every refusal is
+/// asserted against the real database, with the catalog and the rows compared before and after.
+/// </summary>
+[Trait("Category", "Integration")]
+public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+{
+    private static readonly DateTimeOffset Now = CandidatePersistenceTests.Now;
+
+    /// <summary>The five change-record tables (specs 0005–0010), spec 0011's audit log and spec 0013's engine details.</summary>
+    private static readonly string[] AppendOnlyTables =
+    [
+        "user_change_records", "position_change_records", "criterion_change_records", "candidate_change_records",
+        "application_change_records", "audit_log_entries", "audit_rationales", "audit_engine_details",
+    ];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>Every relation of the schema with its owner, columns and rights, every trigger with its state, and every table's row count.</summary>
+    private const string StateSql =
+        """
+        SELECT string_agg(x, E'\n' ORDER BY x) FROM (
+            SELECT 'rel ' || c.relname || ' ' || c.relkind::text || ' ' || c.relowner::regrole::text || ' ' || c.relnatts::text || ' ' || coalesce(c.relacl::text, '-')
+            FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace
+            UNION ALL
+            SELECT 'trg ' || c.relname || ' ' || t.tgname || ' ' || t.tgenabled::text
+            FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal
+            UNION ALL
+            SELECT 'rows ' || c.relname || ' ' || (xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM public.%I', c.relname), false, true, '')))[1]::text
+            FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+        ) s(x)
+        """;
+
+    private static async Task<string> StateAsync(string connectionString) =>
+        (await TestIdentities.ReadAsync(TestIdentities.OwnerOf(connectionString), StateSql)).Single();
+
+    private static async Task<List<string>> TablesAsync(string connectionString) =>
+        await TestIdentities.ReadAsync(
+            TestIdentities.OwnerOf(connectionString),
+            "SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p') ORDER BY relname");
+
+    /// <summary>Runs each statement on one connection of the given identity and returns each one's error.</summary>
+    private static async Task<List<(string Sql, PostgresException? Error)>> TryEachAsync(string connectionString, IEnumerable<string> statements)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync(Ct);
+        List<(string, PostgresException?)> results = [];
+        foreach (string sql in statements)
+        {
+            try
+            {
+                await using var command = new NpgsqlCommand(sql, connection);
+                await command.ExecuteNonQueryAsync(Ct);
+                results.Add((sql, null));
+            }
+            catch (PostgresException error)
+            {
+                results.Add((sql, error));
+            }
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// One row in every append-only table, each added by the application identity through the product's context;
+    /// the audit log holds two (an application decision and the engine set-up change the engine details belong to).
+    /// </summary>
+    private static async Task SeedEveryAppendOnlyTableAsync(PersistenceBed bed)
+    {
+        User admin = bed.Administrator;
+        Candidate candidate = CandidatePersistenceTests.NewCandidate(bed, 1);
+        Position open = Position.Create(Guid.CreateVersion7(), admin.TenantId, 2026, 1, "Open position", "Engineering", null, "We are hiring.", admin.Id, Now);
+        open.Open(Now);
+        Position draft = Position.Create(Guid.CreateVersion7(), admin.TenantId, 2026, 2, "Draft position", "Engineering", null, "Soon.", admin.Id, Now);
+        var criterionChange = draft.AddCriterion(Guid.CreateVersion7(), "A", CriterionType.Required, "CV", Now);
+        var application = JobApplication.Create(Guid.CreateVersion7(), admin.TenantId, candidate.Id, open.Id, admin.Id, Now);
+        await bed.StoreAsync(candidate, open, draft, application);
+
+        AuditLogEntry entry = AuditLogEntry.ForApplication(Guid.CreateVersion7(), admin.Id, application, candidate.BusinessId, application.Move(ApplicationStage.Interview, Now));
+        await bed.StoreAsync(
+            new UserChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, admin.Id, UserChangeKind.RoleChanged, Now, Role.Admin, Role.Admin),
+            new PositionChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, open.Id, PositionChangeKind.Created, Now, null, PositionStatus.Draft),
+            new CriterionChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, draft.Id, criterionChange, Now),
+            new CandidateChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, candidate.Id, CandidateChangeKind.Created, Now, null, ConsentStatus.Given),
+            new ApplicationChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, application.Id, candidate.Id, open.Id, ApplicationChangeKind.Created, Now, ApplicationStage.Screening),
+            entry,
+            new AuditRationale(entry.Id, entry.TenantId, "Rationale written by a person."));
+
+        AuditLogEntry engineEntry = AuditLogEntry.ForEngine(Guid.CreateVersion7(), admin.TenantId, admin.Id, AuditAction.EngineProviderSaved, Now);
+        await bed.StoreAsync(engineEntry, AuditEngineDetail.ForSetupChange(engineEntry, EngineProvider.Anthropic, "claude-opus-5-5"));
+    }
+
+    [Fact]
+    public async Task AC1_the_product_connects_as_the_application_identity()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+
+        // The product's own context, from the running host's services.
+        string user = await TestTenants.QueryAsync(bed.Factory, c => c.Database.SqlQueryRaw<string>("SELECT current_user::text AS \"Value\"").SingleAsync(Ct));
+
+        user.ShouldBe(TestIdentities.App);
+        user.ShouldNotBe(TestIdentities.Owner);
+    }
+
+    [Fact]
+    public async Task AC2_the_application_identity_cannot_change_structure()
+    {
+        string connectionString = postgres.NewInstallation();
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(connectionString);
+        await SeedEveryAppendOnlyTableAsync(bed);
+        List<string> tables = await TablesAsync(connectionString);
+        tables.ShouldContain("__EFMigrationsHistory");
+        tables.ShouldContain("audit_log_entries");
+        tables.Count.ShouldBeGreaterThan(20);
+        string before = await StateAsync(connectionString);
+
+        IEnumerable<string> statements = tables.SelectMany(table => new[]
+        {
+            $"ALTER TABLE public.\"{table}\" DISABLE TRIGGER ALL",
+            $"ALTER TABLE public.\"{table}\" ADD COLUMN smuggled int",
+            $"DROP TABLE public.\"{table}\" CASCADE",
+            $"TRUNCATE public.\"{table}\" CASCADE",
+            $"ALTER TABLE public.\"{table}\" OWNER TO {TestIdentities.App}",
+            $"CREATE TRIGGER smuggled BEFORE INSERT ON public.\"{table}\" FOR EACH ROW EXECUTE FUNCTION refuse_audit_log_entry_rewrite()",
+        }).Append("CREATE TABLE public.smuggled (id int)");
+        List<(string Sql, PostgresException? Error)> results = await TryEachAsync(connectionString, statements);
+
+        results.Count.ShouldBe((tables.Count * 6) + 1);
+        results.Where(r => r.Error?.SqlState != PostgresErrorCodes.InsufficientPrivilege).Select(r => r.Sql).ShouldBeEmpty();
+        results.ShouldAllBe(r => r.Error!.MessageText.StartsWith("permission denied for ") || r.Error!.MessageText.StartsWith("must be owner of "));
+        (await StateAsync(connectionString)).ShouldBe(before);
+    }
+
+    [Fact]
+    public async Task AC3_append_only_tables_take_only_reads_and_inserts()
+    {
+        string connectionString = postgres.NewInstallation();
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(connectionString);
+
+        // Adding: one row in each, written by the application identity.
+        await SeedEveryAppendOnlyTableAsync(bed);
+
+        // Every table carrying the append-only trigger, so a later one cannot be missed here.
+        (await TestIdentities.ReadAsync(
+                TestIdentities.OwnerOf(connectionString),
+                "SELECT c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE c.relnamespace = 'public'::regnamespace AND NOT t.tgisinternal AND t.tgname = c.relname || '_append_only'"))
+            .ShouldBe(AppendOnlyTables, ignoreOrder: true);
+        string before = await StateAsync(connectionString);
+
+        // Reading: each table's row is there for the application identity.
+        foreach (string table in AppendOnlyTables)
+        {
+            (await TestIdentities.ReadAsync(connectionString, $"SELECT count(*) FROM {table}")).ShouldBe([table == "audit_log_entries" ? "2" : "1"], table);
+        }
+
+        string[] Rewrites(string table) => [$"UPDATE {table} SET tenant_id = tenant_id", $"DELETE FROM {table}", $"TRUNCATE {table} CASCADE"];
+
+        // As the application identity: refused for lack of rights, before any trigger runs.
+        foreach ((string sql, PostgresException? error) in await TryEachAsync(connectionString, AppendOnlyTables.SelectMany(Rewrites)))
+        {
+            error.ShouldNotBeNull(sql);
+            error.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege, sql);
+            error.MessageText.ShouldStartWith("permission denied for table ", customMessage: sql);
+        }
+
+        // As the owner identity, which holds every right: the trigger still refuses, with its own message.
+        foreach (string table in AppendOnlyTables)
+        {
+            foreach ((string sql, PostgresException? error) in await TryEachAsync(TestIdentities.OwnerOf(connectionString), Rewrites(table)))
+            {
+                error.ShouldNotBeNull(sql);
+                error.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege, sql);
+                error.MessageText.ShouldBe($"{table} is append-only", sql);
+            }
+        }
+
+        (await StateAsync(connectionString)).ShouldBe(before);
+    }
+
+    [Fact]
+    public async Task AC4_the_application_identity_owns_nothing_and_has_no_role_attributes()
+    {
+        string connectionString = postgres.NewInstallation();
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(connectionString);
+        await SeedEveryAppendOnlyTableAsync(bed);
+        string admin = TestIdentities.AdminOf(connectionString);
+        const string App = TestIdentities.App;
+
+        (await TestIdentities.ReadAsync(admin, $"SELECT concat_ws(' ', rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls) FROM pg_roles WHERE rolname = '{App}'"))
+            .ShouldBe(["f f f f f"]);
+        (await TestIdentities.ReadAsync(admin, $"SELECT count(*) FROM pg_auth_members WHERE member = '{App}'::regrole")).ShouldBe(["0"]);
+        (await TestIdentities.ReadAsync(
+                admin,
+                $"""
+                SELECT (SELECT count(*) FROM pg_class WHERE relowner = '{App}'::regrole)
+                     + (SELECT count(*) FROM pg_namespace WHERE nspowner = '{App}'::regrole)
+                     + (SELECT count(*) FROM pg_proc WHERE proowner = '{App}'::regrole)
+                     + (SELECT count(*) FROM pg_type WHERE typowner = '{App}'::regrole)
+                     + (SELECT count(*) FROM pg_database WHERE datdba = '{App}'::regrole)
+                """))
+            .ShouldBe(["0"]);
+        (await TestIdentities.ReadAsync(
+                admin,
+                $"""
+                SELECT count(*) FROM pg_class c, unnest(ARRAY['TRUNCATE', 'REFERENCES', 'TRIGGER']) AS p(privilege)
+                WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm')
+                  AND has_table_privilege('{App}', c.oid, p.privilege)
+                """))
+            .ShouldBe(["0"]);
+        (await TestIdentities.ReadAsync(admin, $"SELECT has_schema_privilege('{App}', 'public', 'CREATE') OR has_database_privilege('{App}', current_database(), 'CREATE')"))
+            .ShouldBe(["False"]);
+    }
+}

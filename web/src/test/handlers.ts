@@ -9,6 +9,7 @@ import type { Criterion, CriterionType } from '../pages/criterionBadges';
 import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
 import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus, type MaskedApplication } from '../pages/candidateApi';
 import { APPLICATIONS_URL, nextStage, previousStage, rationaleLength, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
+import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
@@ -481,6 +482,82 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
       http.get(POSITIONS_URL, () =>
         HttpResponse.json({ positions: positions.map(({ id, businessId, title, unit, hiringManager, status, createdAt }) => ({ id, businessId, title, unit, hiringManager, status, createdAt })) }),
       ),
+    ],
+  };
+}
+
+// Spec 0013: the organization's engine provider, changeable by the handlers below. Test keys are plainly fake.
+export const ENGINE_CHOICES: EngineProviderChoice[] = [{ provider: 'Anthropic', models: ['claude-opus-5-5', 'claude-sonnet-5-5'], defaultModel: 'claude-opus-5-5' }];
+
+export function engineOrganization(initial?: Partial<EngineProviderSetup>) {
+  let setup: EngineProviderSetup | null = initial
+    ? { provider: 'Anthropic', model: 'claude-opus-5-5', keyLastFour: '7Qx2', lastTestOutcome: null, lastTestedAt: null, updatedAt: '2026-12-05T09:00:00Z', version: 700, ...initial }
+    : null;
+  let outcome: ConnectionTestOutcome = 'Connected';
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  const view = (): EngineProviderView => ({ configured: setup !== null, setup, choices: ENGINE_CHOICES });
+  const lastFour = (key: string) => [...key.trim()].slice(-4).join('');
+  const keyError = (key: string) => {
+    const trimmed = key.trim();
+    if (trimmed.length === 0) return 'validation.required';
+    if ([...trimmed].length < 20) return 'engine-provider.key-too-short';
+    if ([...trimmed].length > 300) return 'engine-provider.key-too-long';
+    return /[^\x21-\x7E]/u.test(trimmed) ?'engine-provider.key-invalid-characters' : undefined;
+  };
+  const changed = (version: unknown) => !setup || version !== setup.version;
+  const bump = (next: Partial<EngineProviderSetup>) => {
+    setup = { ...setup!, ...next, version: setup!.version + 1, updatedAt: '2026-12-05T10:00:00Z' };
+  };
+  return {
+    get setup() {
+      return setup;
+    },
+    set outcome(value: ConnectionTestOutcome) {
+      outcome = value;
+    },
+    requests,
+    handlers: [
+      http.get(ENGINE_PROVIDER_URL, () => HttpResponse.json(view())),
+      http.put(ENGINE_PROVIDER_URL, async ({ request }) => {
+        const body = (await request.json()) as { provider: string; model: string; apiKey: string };
+        requests.push({ method: 'PUT', url: ENGINE_PROVIDER_URL, body });
+        const error = keyError(body.apiKey);
+        if (error) return problem(400, 'validation', { apiKey: [error] });
+        if (setup) return problem(409, 'engine-provider.exists');
+        setup = { provider: 'Anthropic', model: body.model, keyLastFour: lastFour(body.apiKey), lastTestOutcome: null, lastTestedAt: null, updatedAt: '2026-12-05T09:30:00Z', version: 701 };
+        return HttpResponse.json(view());
+      }),
+      http.post(ENGINE_MODEL_URL, async ({ request }) => {
+        const body = (await request.json()) as { model: string; version: number };
+        requests.push({ method: 'POST', url: ENGINE_MODEL_URL, body });
+        if (changed(body.version)) return problem(409, 'engine-provider.changed');
+        bump({ model: body.model, lastTestOutcome: null, lastTestedAt: null });
+        return HttpResponse.json(view());
+      }),
+      http.post(ENGINE_KEY_URL, async ({ request }) => {
+        const body = (await request.json()) as { apiKey: string; version: number };
+        requests.push({ method: 'POST', url: ENGINE_KEY_URL, body });
+        const error = keyError(body.apiKey);
+        if (error) return problem(400, 'validation', { apiKey: [error] });
+        if (changed(body.version)) return problem(409, 'engine-provider.changed');
+        bump({ keyLastFour: lastFour(body.apiKey), lastTestOutcome: null, lastTestedAt: null });
+        return HttpResponse.json(view());
+      }),
+      http.delete(ENGINE_PROVIDER_URL, ({ request }) => {
+        const version = Number(new URL(request.url).searchParams.get('version'));
+        requests.push({ method: 'DELETE', url: request.url, body: null });
+        if (changed(version)) return problem(409, 'engine-provider.changed');
+        setup = null;
+        return HttpResponse.json(view());
+      }),
+      http.post(ENGINE_TEST_URL, async ({ request }) => {
+        const body = (await request.json()) as { version: number };
+        requests.push({ method: 'POST', url: ENGINE_TEST_URL, body });
+        if (!setup) return problem(409, 'engine-provider.not-configured');
+        if (changed(body.version)) return problem(409, 'engine-provider.changed');
+        bump({ lastTestOutcome: outcome, lastTestedAt: '2026-12-05T11:00:00Z' });
+        return HttpResponse.json({ outcome, testedAt: '2026-12-05T11:00:00Z', kept: true });
+      }),
     ],
   };
 }

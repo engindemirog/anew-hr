@@ -15,12 +15,16 @@ namespace AnewHr.IntegrationTests.Support;
 /// </summary>
 public sealed class PersistenceBed : IAsyncDisposable
 {
-    private PersistenceBed(AnewHrApiFactory factory, ServiceProvider services, User administrator)
+    private PersistenceBed(string connectionString, AnewHrApiFactory factory, ServiceProvider services, User administrator)
     {
+        ConnectionString = connectionString;
         Factory = factory;
         Services = services;
         Administrator = administrator;
     }
+
+    /// <summary>The application identity's connection to this installation.</summary>
+    public string ConnectionString { get; }
 
     public AnewHrApiFactory Factory { get; }
 
@@ -40,7 +44,7 @@ public sealed class PersistenceBed : IAsyncDisposable
             .AddPersistenceServices(configuration)
             .AddScoped<ICurrentUser>(_ => new SignedIn(administrator))
             .BuildServiceProvider();
-        return new PersistenceBed(factory, services, administrator);
+        return new PersistenceBed(connectionString, factory, services, administrator);
     }
 
     /// <summary>Saves entities straight through the context, as the given login's tenant.</summary>
@@ -57,6 +61,12 @@ public sealed class PersistenceBed : IAsyncDisposable
         using IServiceScope scope = Services.CreateScope();
         return await query(scope.ServiceProvider.GetRequiredService<AnewHrDbContext>());
     }
+
+    /// <summary>
+    /// Runs a statement as the owner identity, which holds every right on its tables (spec 0012): what refuses it
+    /// there is the database's own rule (an append-only trigger), not a missing right.
+    /// </summary>
+    public Task<int> AsOwnerAsync(string sql) => TestIdentities.ExecuteAsync(TestIdentities.OwnerOf(ConnectionString), sql);
 
     public User NewUser(string email, Role role = Role.Employee, UserStatus status = UserStatus.Active)
     {

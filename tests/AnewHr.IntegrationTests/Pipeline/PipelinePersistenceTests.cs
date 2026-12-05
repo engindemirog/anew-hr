@@ -69,7 +69,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         (AuditLogEntry entry, AuditRationale rationale) = Entry(bed, seeded, seeded.Application.Move(ApplicationStage.Interview, Now));
         await bed.StoreAsync(entry, rationale);
 
-        PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.ReadAsync(c => c.Database.ExecuteSqlRawAsync(statement, Ct)));
+        PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.AsOwnerAsync(statement));
 
         refused.SqlState.ShouldBe(PostgresErrorCodes.InsufficientPrivilege);
         refused.MessageText.ShouldBe($"{table} is append-only");

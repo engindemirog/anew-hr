@@ -6,7 +6,7 @@ import { useSystemStatus } from '../system/useSystemStatus';
 import { BrandMark } from './BrandMark';
 import { seesRecruiting } from '../pages/positionBadges';
 import { managesCandidates } from '../pages/candidateApi';
-import { BriefcaseIcon, DashboardIcon, LanguagesIcon, PersonIcon, ShieldIcon, UsersIcon } from './icons';
+import { BriefcaseIcon, DashboardIcon, EngineIcon, LanguagesIcon, PersonIcon, ShieldIcon, UsersIcon } from './icons';
 
 interface SidebarProps {
   id: string;
@@ -68,6 +68,15 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar
               <NavLink to="/languages" onClick={onNavigate}>
                 <LanguagesIcon />
                 {t('nav.languages')}
+              </NavLink>
+            </li>
+          )}
+          {/* Administrators only: the organization's engine provider (spec 0013, AC-5). */}
+          {user.role === 'Admin' && (
+            <li>
+              <NavLink to="/engine-provider" onClick={onNavigate}>
+                <EngineIcon />
+                {t('engineProvider.nav')}
               </NavLink>
             </li>
           )}

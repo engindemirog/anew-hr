@@ -5,6 +5,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="QRCoder" />
+    <!-- Spec 0013: the engine provider adapter (Engine/), the only user of a provider SDK (A3). -->
+    <PackageReference Include="Anthropic" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AnewHr.Application\AnewHr.Application.csproj" />

@@ -2459,3 +2459,89 @@ a.button-secondary:hover {
   min-width: 0;
   text-align: end;
 }
+
+/* ---------- engine provider (spec 0013): set-up card, outcome pills, notice ---------- */
+/* The brief's pills: connected green, rate limited amber, not tested grey, the refusals red; the word always shown. */
+.engine-outcome-success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.engine-outcome-warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.engine-outcome-neutral {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
+.engine-outcome-danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+/* The key as its last four characters only, in the brief's monospace for ids; it never wraps. */
+.engine-key {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+/* The set-up as brief Screen 1's key-value rows, label left and value right at every width, row lines from edge to
+   edge of the card, as spec 0011's Assessment card (VERIFY round 1, Info-3). */
+.engine-info {
+  /* Up to the title's rule (cancelling the card's gap) and out to the card's edges. */
+  margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-5)) 0;
+}
+
+.engine-info .profile-item {
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
+
+.engine-info dt {
+  flex: 0 1 auto;
+  /* Words never break: a long label wraps between its words. */
+  min-width: min-content;
+}
+
+.engine-info dd {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.engine-info .candidate-badge-line {
+  justify-content: flex-end;
+}
+
+/* The form spans the card, so its heading's rule does too (VERIFY round 1, Info-3); the fields keep a readable width. */
+.engine-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.engine-form > .form-field,
+.engine-form > .form-message,
+.engine-form > .form-actions {
+  max-width: 32rem;
+}
+
+/* A busy engine action stays focusable (aria-disabled, not disabled), so focus never falls to the page (VERIFY
+   round 1, L-1); it shows busy, not unavailable. */
+.engine-action[aria-busy='true'] {
+  cursor: progress;
+}
+
+.engine-form .form-field select,
+.engine-form .form-field input {
+  width: 100%;
+}
+
+.engine-notice {
+  margin: 0;
+}

@@ -6,9 +6,11 @@
 ## Secrets
 - Secrets never enter the repo, specs, prompts, or chat. `.env` is gitignored; provide `.env.example`.
 - Agents never print secret values, even when debugging.
-- Development secrets: `dotnet user-secrets` and `.env` (both outside git). The local database
-  connection string, for example:
-  `dotnet user-secrets set ConnectionStrings:AnewHr "Host=localhost;Port=5432;Database=anewhr;Username=…;Password=…" --project src/AnewHr.WebAPI`.
+- Development secrets: `dotnet user-secrets` and `.env` (both outside git). The two database
+  connection strings (Database identities, below), for example:
+  `dotnet user-secrets set ConnectionStrings:AnewHr "Host=localhost;Port=5432;Database=anewhr;Username=anewhr_app;Password=$APP_PASSWORD" --project src/AnewHr.WebAPI`
+  and
+  `dotnet user-secrets set ConnectionStrings:AnewHrMigrations "Host=localhost;Port=5432;Database=anewhr;Username=anewhr_owner;Password=$OWNER_PASSWORD" --project src/AnewHr.WebAPI`.
   No credential, not even a local placeholder, is committed. The access-token signing key likewise:
   `dotnet user-secrets set Auth:SigningKey "<at least 32 random bytes>" --project src/AnewHr.WebAPI`;
   in production an environment variable (`Auth__SigningKey`). The app refuses to start without one.
@@ -17,9 +19,173 @@
   in production `Auth__SecretKey`. The app refuses to start without it. Keep it apart from database
   backups: with both, the authenticator secrets can be read. Losing it switches every second factor
   off in effect (codes can no longer be checked), so back it up like the database itself.
-- **BYO-key LLM keys** are stored **encrypted** in the database (ASP.NET Data Protection; key ring
-  on a volume for self-host, in a KMS for SaaS). A key never appears in a response, log or
-  telemetry — only its last 4 characters are shown (S7).
+- **Database identities (spec 0012, ADR-0003).** The product uses two PostgreSQL logins:
+  - the **application identity** (`ConnectionStrings:AnewHr`, e.g. `anewhr_app`) — the only one the
+    serving product connects as. It owns nothing, is no superuser, cannot create roles or databases,
+    belongs to no role, and cannot create anything in the schema. It may read, add, change and remove
+    rows of ordinary tables and use their sequences; on **append-only tables** (every table carrying a
+    trigger named `<table>_append_only`: the change records and the audit log) it may only read and
+    add. It has no right to empty, reference or put a trigger on any table, and none on
+    `__EFMigrationsHistory`. So the serving process cannot switch a trigger off, rewrite or empty a
+    record, or change the schema, whatever SQL it is tricked into running (S6, BR-08);
+  - the **owner identity** (`ConnectionStrings:AnewHrMigrations`, e.g. `anewhr_owner`) — owns the
+    database and its objects and runs the **migration run**: pending EF migrations, then the
+    application identity's rights and default rights, in one code path. The rights are re-applied on
+    every run (idempotent) and live outside the migration history, so a table added later is usable
+    by the application identity at once, and a later append-only table is limited to read and add by
+    the next run. Default rights cover only tables the owner identity creates: change the schema
+    only through the product's migration run.
+  - **Fail closed.** At start the product checks its own identity and **refuses to start** when it is
+    a superuser, may create roles or databases, belongs to a role, owns an object, may create in a
+    schema, is the migration identity, may change, remove or empty an append-only table, or holds
+    `TRUNCATE`/`REFERENCES`/`TRIGGER` on a table. It logs one Critical line, "Refusing to start: …", and
+    exits with code 1 without serving. The line names the role and the causes
+    (`superuser`, `create-role-or-database`, `member-of-role`, `owns-objects`, `can-create-in-schema`,
+    `is-migration-identity`, `append-only-writable`, `structural-rights`), never a credential. A
+    database that is not ready yet (starting up, too many connections, connection refused or timed
+    out) is tried again for about 30 seconds. The check is skipped — the product starts degraded as
+    before and checks at the next start (backlog B-71) — only when the database stays unreachable for
+    that whole time ("unreachable"), or when it refuses the login or the database, or the setting is
+    unusable ("cannot connect", logged with the SQLSTATE and the server's text, e.g. `28P01:
+    password authentication failed for user "anewhr_app"`).
+  - **One-time provisioning** (development, demo, every deployment), as a database administrator. The
+    passwords are generated here and stored only in your secret store. They reach psql as exported
+    environment variables read with `\getenv` (psql 15 or later), never on its command line, where
+    other users of the machine could see them in the process list:
+
+    ```sh
+    export OWNER_PASSWORD="$(openssl rand -hex 24)"
+    export APP_PASSWORD="$(openssl rand -hex 24)"
+    psql -h localhost -U postgres <<'SQL'
+    \getenv owner_pw OWNER_PASSWORD
+    \getenv app_pw APP_PASSWORD
+    CREATE ROLE anewhr_owner LOGIN PASSWORD :'owner_pw';
+    CREATE ROLE anewhr_app LOGIN PASSWORD :'app_pw';
+    CREATE DATABASE anewhr OWNER anewhr_owner;
+    SQL
+    ```
+
+    Grant the application identity nothing yourself: the migration run grants exactly its rights.
+    The product never creates roles and never holds an administrator credential. A database extension
+    a later migration needs (pgvector) is created by the administrator if the owner identity may not.
+  - **Development:** set both user secrets (above) and start the product as usual
+    (`dotnet run --project src/AnewHr.WebAPI`): start-up migration (`Database:MigrateOnStartup`, on by
+    default) runs as the owner identity, then the product serves as the application identity. Without
+    `ConnectionStrings:AnewHrMigrations` nothing is migrated and the log says so; the product never
+    falls back to migrating with its own connection.
+  - **Production:** environment variables `ConnectionStrings__AnewHr` (the application identity) and,
+    where migrations run, `ConnectionStrings__AnewHrMigrations` (the owner identity). With start-up
+    migration on, the owner credential sits in the serving process's configuration (ADR-0003, Costs).
+    **Recommended for SaaS — migrate-only:** run the same program as a separate step before each
+    release, `dotnet AnewHr.WebAPI.dll migrate` (from source: `dotnet run --project src/AnewHr.WebAPI --
+    migrate`), with both variables set. It applies migrations and rights, listens on nothing, and
+    exits `0` on success or `1` with a log line naming the failure (never a credential). The serving
+    process then gets `ConnectionStrings__AnewHr` alone and `Database__MigrateOnStartup=false`. If the
+    migrate-only step is not given the application connection string, name the application identity
+    with `Database__AppRole` (lower-case letters, digits and underscores).
+  - **Upgrading an existing installation** (any machine or deployment from before spec 0012, which used
+    one connection string): its current login owns every table, so it **becomes the owner identity**;
+    no data moves. Once, as a database administrator, create the application identity:
+
+    ```sh
+    export APP_PASSWORD="$(openssl rand -hex 24)"
+    psql -h localhost -U postgres <<'SQL'
+    \getenv app_pw APP_PASSWORD
+    CREATE ROLE anewhr_app LOGIN PASSWORD :'app_pw';
+    SQL
+    ```
+
+    Then move the old connection string to `ConnectionStrings:AnewHrMigrations`
+    (`Migrations` added to the setting's name; in production `ConnectionStrings__AnewHrMigrations`),
+    set `ConnectionStrings:AnewHr` to the new `anewhr_app` login, and start the product (or run
+    migrate-only first): the migration run grants the rights, then the start-up check passes. A
+    product started with only the old owner connection string refuses to start with
+    `is-migration-identity`/`owns-objects` in its message — that is this step missing.
+
+    **If the old login is the bootstrap superuser** (`postgres`, the login that created the cluster —
+    common on a developer machine), choose one of two paths:
+    - *Keep it as the owner identity* (the steps above, unchanged). Development may keep start-up
+      migration; a deployment runs **migrate-only** with it and gives the serving process
+      `ConnectionStrings__AnewHr` alone and `Database__MigrateOnStartup=false`, so the superuser
+      credential never sits in the serving process.
+    - *Move ownership to a dedicated owner login.* `REASSIGN OWNED BY postgres` does not work here (the
+      bootstrap superuser owns the system's own objects, which cannot be reassigned), so run this once as
+      that administrator, in the product's database (`-d anewhr`), after creating the application
+      identity as above:
+
+      ```sh
+      export OWNER_PASSWORD="$(openssl rand -hex 24)"
+      psql -h localhost -U postgres -d anewhr <<'SQL'
+      \getenv owner_pw OWNER_PASSWORD
+      CREATE ROLE anewhr_owner LOGIN PASSWORD :'owner_pw';
+      ALTER DATABASE anewhr OWNER TO anewhr_owner;
+      DO $$
+      DECLARE
+          change record;
+      BEGIN
+          FOR change IN
+              -- Tables, views and free-standing sequences (a column's own sequence follows its table).
+              SELECT format('ALTER %s %s OWNER TO anewhr_owner',
+                            CASE c.relkind WHEN 'S' THEN 'SEQUENCE' WHEN 'v' THEN 'VIEW'
+                                           WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'f' THEN 'FOREIGN TABLE'
+                                           ELSE 'TABLE' END,
+                            c.oid::regclass) AS statement
+              FROM pg_class c
+              WHERE c.relnamespace = 'public'::regnamespace
+                AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+                AND c.relowner <> 'anewhr_owner'::regrole
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                                WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype IN ('a', 'i', 'e'))
+              UNION ALL
+              -- Functions (the append-only triggers' functions among them).
+              SELECT format('ALTER ROUTINE %s OWNER TO anewhr_owner', p.oid::regprocedure)
+              FROM pg_proc p
+              WHERE p.pronamespace = 'public'::regnamespace
+                AND p.proowner <> 'anewhr_owner'::regrole
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                                WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+              UNION ALL
+              -- Free-standing types: enums, domains, ranges (a table's row type follows the table).
+              SELECT format('ALTER TYPE %s OWNER TO anewhr_owner', t.oid::regtype)
+              FROM pg_type t
+              WHERE t.typnamespace = 'public'::regnamespace
+                AND t.typtype IN ('e', 'd', 'r')
+                AND t.typowner <> 'anewhr_owner'::regrole
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                                WHERE d.classid = 'pg_type'::regclass AND d.objid = t.oid AND d.deptype = 'e')
+          LOOP
+              EXECUTE change.statement;
+          END LOOP;
+      END
+      $$;
+      SQL
+      ```
+
+      Then `ConnectionStrings:AnewHrMigrations` is the new `anewhr_owner` login (not the superuser's)
+      and `ConnectionStrings:AnewHr` the `anewhr_app` login; run migrate-only (or start the product).
+      Extension objects (`deptype = 'e'`) stay with the extension. On a re-run keep the password you
+      stored the first time: the role already exists, so the newly exported `OWNER_PASSWORD` is not applied.
+
+    An old login that is **not** the bootstrap superuser (a login created for the product, superuser
+    or not) simply stays the owner identity; to move ownership to a dedicated login anyway,
+    `ALTER DATABASE anewhr OWNER TO anewhr_owner;` and `REASSIGN OWNED BY <old login> TO anewhr_owner;`
+    in that database work as written.
+  - **Tests:** the integration fixture creates both identities with random per-run passwords
+    (`docs/testing.md`), so the whole suite runs on the split.
+- **BYO-key LLM keys** (spec 0013, ADR-0004): each organization's Administrator sets up its own
+  provider key (Administrator only; another organization never sees or uses it, S4, S5). It is stored
+  **encrypted** in the database: AES-256-GCM under a subkey derived from `Auth:SecretKey` by HKDF
+  (info `llm-provider-keys`), the organization id as authenticated data, as `k1.` + base64. A dump
+  alone reveals no key; a value copied to another organization does not decrypt (a rejected key,
+  without reaching the provider). Losing `Auth:SecretKey` loses the stored provider keys too: an
+  Administrator enters them again. Not ASP.NET Data Protection (a second secret store); a KMS for
+  SaaS and rotation are backlog B-76, B-19.
+- A provider key never appears in a response, log line (any level, MVC Trace included), exception,
+  audit entry or telemetry — only its last 4 characters are shown, and answers of the set-up carry
+  `Cache-Control: no-store`. Means: `ToString` overrides on every carrier (`ProviderApiKey`,
+  commands, requests), SDK exceptions rewrapped by reason only, the provider SDK's OpenTelemetry
+  off, its HttpClient without logging handlers, no Microsoft.Extensions.AI logging or telemetry
+  middleware; proven by a Trace-level log capture (EngineProviderSecrecyTests).
 - Secret scanning with **gitleaks** (container `zricethezav/gitleaks`, committed history) runs in
   `scripts/check` (full profile; it needs Docker, like the integration tests).
 - Packages come only from nuget.org (`nuget.config` clears machine-wide sources).
@@ -33,8 +199,14 @@
 - **Prompt injection:** CV text enters the prompt as delimited *data*, separated from
   instructions. Engine output is read only through its schema (BR-05), and no engine output
   triggers an action (BR-01) — an injection can at most distort a label, whose evidence a human sees.
-- **Prompt boundary:** prompt input is built only from a masked DTO; name, age, gender, contact
-  data and photo never reach the LLM (S2, S7).
+- **Prompt boundary (spec 0013, A9):** every engine call goes through the one gateway
+  (`IEngineGateway`); its input is a prompt input type (`IPromptInput`) that may hold only
+  `PromptText` (made by named factories for listed sources: posting text, criterion text, criterion
+  note), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
+  named like identity data (name, e-mail, phone, consent, birth, age, gender, photo, …): the build
+  fails. Name, age, gender, contact data and photo never reach the LLM (S2, S7). Instructions go as
+  system text; the input as one delimited JSON data block; the answer is read only if it is exactly
+  the task's schema (at most two re-asks, then *Engine unavailable*).
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as
@@ -116,8 +288,9 @@
     a role change, a deactivation, a reactivation and a second-factor reset (spec 0007) each append one `user_change_records` row
     (actor, time, user, kind, old and new role) in the same transaction. The code can only append,
     and a database trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` on the table. No record holds a
-    password or a link. The trigger does not stop the table owner, which can disable it; the app connects as that owner
-    today, and a separate least-privilege app role is the remedy (backlog B-35).
+    password or a link. Since spec 0012 the product connects as the application identity, which has no right to change,
+    remove or empty the table, alter it or switch its trigger off; the trigger still refuses the owner
+    identity (Database identities, above).
   - Forgotten passwords of active users have no flow yet (backlog B-25).
 - **Candidates:** a separate flow from staff authentication; its shape is decided in the ATS spec
   (backlog B-1, recommended: form + one-time magic link, no password).
@@ -148,7 +321,7 @@
     number back.
   - **Record of changes:** creating, editing, opening, closing and reopening each append one
     `position_change_records` row (actor, time, position, kind, old and new status) in the same
-    transaction; no free text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
+    transaction; no free text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (and the application identity lacks those rights, spec 0012).
   - **Posting text** is kept exactly as written and shown as a text node, never as markup.
 - **Criteria (spec 0009):** HR Specialists and HR Managers add, edit, move and remove the criteria of
   a **draft** position; a Hiring Manager reads the criteria of own positions only through
@@ -170,7 +343,7 @@
     round 2, Info-A).
   - **Record of changes:** every change appends one `criterion_change_records` row (actor, time,
     position, criterion, kind, type and place before and after) in the same transaction; no free
-    text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
+    text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (and the application identity lacks those rights, spec 0012).
   - **Criterion text and note** are shown as text nodes, never as markup.
 - **Candidates and applications (spec 0010):** HR Specialists and HR Managers record candidates, record
   consent changes, add candidates to positions and read candidates; Hiring Managers, Administrators
@@ -203,7 +376,7 @@
     (plan 0010, A-8).
   - **Record of changes:** recording a candidate and each consent change append one
     `candidate_change_records` row, adding an application one `application_change_records` row, in
-    the same transaction. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
+    the same transaction. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` (and the application identity lacks those rights, spec 0012).
   - **Names and titles** are shown as text nodes, never as markup.
 - **Pipeline and audit log (spec 0011, S1, S6):** moves, archives and restores are for HR Specialists
   and HR Managers; the pipeline (`GET positions/{id}/pipeline`) and an application
@@ -220,8 +393,8 @@
     backstop. A refusal writes nothing. Lock order: application `FOR UPDATE` → inserts (`FOR KEY SHARE`
     on tenant, actor user, application). Audit entries have no foreign key to the candidate or the
     position, so a decision never waits on a position's status change.
-  - **Append-only:** triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` on both audit tables (B-35
-    applies). Entries are ordered by an identity `sequence`, so two in the same instant keep their order.
+  - **Append-only:** triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` on both audit tables (and the
+    application identity lacks those rights, spec 0012). Entries are ordered by an identity `sequence`, so two in the same instant keep their order.
   - **No free text or personal data in an entry:** ids, the candidate business id (a `CHECK` against
     `^A-[0-9]{4,10}$`), action, stages, reason and time. The rationale is user content: kept in its own
     row, never logged (requests, commands and views override `ToString`), rendered as a text node. The

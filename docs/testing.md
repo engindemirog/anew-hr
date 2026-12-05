@@ -28,7 +28,16 @@
   authoring action outside check; the recording diff is reviewed in the PR.
 - **Deterministic mode:** `FakeTimeProvider` for time; fixed culture per test (every BR-12 test
   runs in `en` and `tr`); fixed random seeds; `IChatClient`/`IEmbeddingGenerator` are always stubs
-  or replays; a fresh database per integration run (Testcontainers, cleaned up by Ryuk). Front-end
+  or replays; a fresh database per integration run (Testcontainers, cleaned up by Ryuk). The
+  container is started with a random administrator password and creates the two database identities
+  of spec 0012 with random per-run passwords: `anewhr_owner` (`LOGIN CREATEDB`, migrates) and
+  `anewhr_app` (`LOGIN`). `PostgresFixture.NewInstallation()` and `ConnectionString` are the
+  **application** identity's, so every test's product runs on the split; `AnewHrApiFactory` sets the
+  owner connection of the same database (`TestIdentities.OwnerOf`; `migrationsConnectionString: ""`
+  sets none). Tests of an append-only trigger run their statement as the owner
+  (`PersistenceBed.AsOwnerAsync`), which holds every right, so only the trigger refuses; tests of a
+  refused right run as the application identity; setup no product identity may do (a role, a
+  database) uses `TestIdentities.AdminOf` or `PostgresFixture.AdminConnectionString`. Front-end
   test build: `prefers-reduced-motion` + the app's own `animations: off` switch; i18next
   missing-key warnings fail the test.
 - **UI evidence screenshots** (Evidence for UI criteria): Playwright, headless, run by VERIFY
@@ -214,3 +223,22 @@ result depends on the machine's speed. Turn motion off in both places the stack 
 tool's setting (e.g. a reduced-motion preference) and the app's own switch for test builds.
 Bootstrap records how this stack does it under "Frameworks & layout"; a decision that is not
 obvious gets an ADR.
+
+## The engine provider in tests (spec 0013)
+- **No test reaches a real provider.** Unit tests use `FakeEngineProvider` (scripted answers, failures
+  and hangs; it records whose key each call used, by its last four). Every integration host's
+  `anthropic` HttpClient runs over `RefusingProviderHandler`, which refuses and counts every request
+  before it leaves the process (`AnewHrApiFactory.ProviderNetwork`); a self-test proves a real-adapter
+  call is refused. Integration tests use `FakeProviderAdapter` unless they ask for the real adapter. A test
+  that needs a provider's answer (a 401 echoing the key, spec 0013 review L-6) sets the handler's `Answer`:
+  it then answers in process, offline, and records each request; nothing leaves the process either way.
+- **The request shape is proven offline**: `AnthropicProviderAdapterTests` capture what the SDK would
+  send (one `POST /v1/messages` with the model, the system text, the data block and the schema as
+  `output_config.format`; the connection test as one `GET /v1/models/{id}` with no body), map every
+  status, count retries and time the 15 s limit.
+- **Test keys are plainly fake** (`test-key-…`), never shaped like a real provider key, so the
+  secrets scan never mistakes one.
+- **Manual real-key check** (not automated, never in CI, never with a key in the repository or the
+  chat): an Administrator of a local installation sets up a real key on the Engine provider screen and
+  runs **Test connection** for each model; expected: *Connected*, then *Key rejected* after replacing
+  the key with a revoked one. The first real structured answer is checked by the converter (B-47).
