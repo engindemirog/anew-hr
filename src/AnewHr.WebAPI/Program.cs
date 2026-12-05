@@ -72,7 +72,11 @@ if (app.Configuration.GetValue(DatabaseMigrator.MigrateOnStartupKey, defaultValu
 }
 
 // Fail closed (spec 0012, AC-8): an identity holding more than data rights refuses the start.
-await DatabaseIdentityCheck.EnsureLeastPrivilegeAsync(app.Configuration, loggerFactory, app.Lifetime.ApplicationStopping);
+await DatabaseIdentityCheck.EnsureLeastPrivilegeAsync(
+    app.Configuration,
+    loggerFactory,
+    app.Services.GetRequiredService<DatabaseConnectRetry>(),
+    app.Lifetime.ApplicationStopping);
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

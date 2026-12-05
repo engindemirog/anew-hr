@@ -7,6 +7,7 @@ using AnewHr.Persistence.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AnewHr.Persistence;
 
@@ -21,6 +22,7 @@ public static class PersistenceServiceRegistration
     {
         services.AddDbContext<AnewHrDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString(ConnectionStringName)).UseSnakeCaseNamingConvention());
+        services.TryAddSingleton(DatabaseConnectRetry.Default);
         services.AddScoped<IDatabaseHealthProbe, DatabaseHealthProbe>();
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IUserRepository, UserRepository>();

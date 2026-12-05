@@ -40,8 +40,13 @@
     schema, is the migration identity, may change, remove or empty an append-only table, or holds
     `TRUNCATE`/`REFERENCES`/`TRIGGER` on a table. The message names the role and the causes
     (`superuser`, `create-role-or-database`, `member-of-role`, `owns-objects`, `can-create-in-schema`,
-    `is-migration-identity`, `append-only-writable`, `structural-rights`), never a credential. With
-    the database unreachable it starts degraded as before and checks at the next start (backlog B-71).
+    `is-migration-identity`, `append-only-writable`, `structural-rights`), never a credential. A
+    database that is not ready yet (starting up, too many connections, connection refused or timed
+    out) is tried again for about 30 seconds. The check is skipped — the product starts degraded as
+    before and checks at the next start (backlog B-71) — only when the database stays unreachable for
+    that whole time ("unreachable"), or when it refuses the login or the database, or the setting is
+    unusable ("cannot connect", logged with the SQLSTATE and the server's text, e.g. `28P01:
+    password authentication failed for user "anewhr_app"`).
   - **One-time provisioning** (development, demo, every deployment), as a database administrator. The
     passwords are generated here and stored only in your secret store:
 

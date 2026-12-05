@@ -23,6 +23,12 @@ public sealed class AnewHrApiFactory(
     Action<IServiceCollection>? replaceServices = null,
     string? migrationsConnectionString = null) : WebApplicationFactory<Program>
 {
+    /// <summary>
+    /// One attempt: a test host never waits for an unreachable database. The retry itself is proven by
+    /// <c>Database/IdentityCheckConnectTests</c> on a clock the test moves.
+    /// </summary>
+    public static DatabaseConnectRetry OneAttempt { get; } = DatabaseConnectRetry.Default with { Window = TimeSpan.Zero };
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Production behaviour for error responses: no developer exception page.
@@ -42,6 +48,9 @@ public sealed class AnewHrApiFactory(
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(timeProvider);
             }
+
+            services.RemoveAll<DatabaseConnectRetry>();
+            services.AddSingleton(OneAttempt);
 
             replaceServices?.Invoke(services);
 
