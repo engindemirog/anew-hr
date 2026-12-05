@@ -1695,12 +1695,14 @@ a.button-secondary:hover {
   gap: var(--space-2) var(--space-5);
 }
 
+/* An option never breaks inside its label ("Tercih edilen" at 360 px); the row wraps between options instead (VERIFY round 1, Info-5). */
 .criterion-type-field .radio-option {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   color: var(--color-text);
   font-weight: 400;
+  white-space: nowrap;
 }
 
 .criterion-form textarea {

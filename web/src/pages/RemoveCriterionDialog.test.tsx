@@ -140,7 +140,7 @@ describe('Remove criterion dialog (spec 0009, AC-3, AC-9)', () => {
     await screen.findByRole('button', { name: 'Remove “A first criterion”' });
     await i18n.changeLanguage('tr');
 
-    await user.click(await screen.findByRole('button', { name: '“A first criterion” kaldır' }));
+    await user.click(await screen.findByRole('button', { name: '“A first criterion” kriterini kaldır' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Kriter kaldırılsın mı?' });
     expect(dialog).toHaveTextContent('“A first criterion” bu pozisyonun kriterlerinden çıkar.');

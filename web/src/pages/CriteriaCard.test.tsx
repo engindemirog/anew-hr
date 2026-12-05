@@ -133,13 +133,20 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
   });
 
   it('makes Add criterion unavailable at 30 criteria and says why, while focus can still rest on it', async () => {
-    const { user } = show(sena, { criteria: criteriaNamed(30) });
+    const { user, i18n } = show(sena, { criteria: criteriaNamed(30) });
 
     const add = await within(await cardNamed(/^Criteria · 30/)).findByRole('button', { name: 'Add criterion' });
     expect(add).toHaveAttribute('aria-disabled', 'true');
     expect(add).toHaveAccessibleDescription('This position has 30 criteria, the most it can have. Remove one to add another.');
     await user.click(add);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await i18n.changeLanguage('tr');
+    await waitFor(() =>
+      expect(within(card()).getByRole('button', { name: 'Kriter ekle' })).toHaveAccessibleDescription(
+        'Bu pozisyonda 30 kriter var; bir pozisyonda en fazla bu kadar olabilir. Yenisini eklemek için birini kaldırın.',
+      ),
+    );
   });
 
   it('moves a criterion up at once, sends the version, shows the new order, keeps focus on the same button and announces it', async () => {
@@ -325,7 +332,11 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
     const region = await cardNamed('Kriterler · 3 · 2 zorunlu, 1 tercih edilen');
     expect(within(region).getByRole('button', { name: 'Kriter ekle' })).toBeInTheDocument();
     expect(rows().map((row) => row.querySelector('.criterion-type-badge')?.textContent)).toEqual(['Zorunlu', 'Zorunlu', 'Tercih edilen']);
-    expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” yukarı taşı' })).toBeInTheDocument();
+    // Each label names the criterion in the accusative (VERIFY round 1, Info-5).
+    expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” kriterini yukarı taşı' })).toBeInTheDocument();
+    expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” kriterini aşağı taşı' })).toBeInTheDocument();
+    expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” kriterini düzenle' })).toBeInTheDocument();
+    expect(within(rows()[1]).getByRole('button', { name: '“Microservice architecture” kriterini kaldır' })).toBeInTheDocument();
     expect(texts()[0]).toBe('5+ years of backend experience');
     expect(rawKeysIn(container)).toEqual([]);
     expect(missingKeys).toEqual([]);

@@ -83,3 +83,10 @@ describe('Criteria card heading divider (spec 0009, AC-9; VERIFY round 1, Info-4
     expect(rulesOf('.criteria-status + .criteria-list > .criterion-row:first-child')).toMatch(/border-top:\s*0;/);
   });
 });
+
+describe('Criterion type options (spec 0009, AC-9; VERIFY round 1, Info-5)', () => {
+  it('never breaks an option inside its label, so “Tercih edilen” stays on one line at 360 px', () => {
+    expect(rulesOf('.criterion-type-field .radio-option')).toMatch(/white-space:\s*nowrap/);
+    expect(rulesOf('.radio-row')).toMatch(/flex-wrap:\s*wrap/);
+  });
+});
