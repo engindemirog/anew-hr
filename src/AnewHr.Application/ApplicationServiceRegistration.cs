@@ -20,6 +20,8 @@ public static class ApplicationServiceRegistration
         services.AddScoped<Features.Positions.PositionManagement>();
         services.AddScoped<Features.Criteria.CriteriaManagement>();
         services.AddScoped<Features.Candidates.CandidateManagement>();
+        services.AddScoped<Features.Pipeline.ApplicationViews>();
+        services.AddScoped<Features.Pipeline.PipelineDecisions>();
         services.AddValidatorsFromAssembly(assembly);
         services.AddMediator(configuration =>
         {

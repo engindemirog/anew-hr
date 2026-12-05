@@ -205,6 +205,30 @@
     `candidate_change_records` row, adding an application one `application_change_records` row, in
     the same transaction. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
   - **Names and titles** are shown as text nodes, never as markup.
+- **Pipeline and audit log (spec 0011, S1, S6):** moves, archives and restores are for HR Specialists
+  and HR Managers; the pipeline (`GET positions/{id}/pipeline`) and an application
+  (`GET applications/{id}`) are for HR and Hiring Managers, read through `PositionVisibility` (another
+  position's answers 404 exactly as an unknown one). Administrators and Employees get 403 before any
+  lookup; another organization's ids answer 404 to every role and action. `PipelineRolesTests` pins
+  the roles.
+  - **One write path:** `PipelineDecisions` is the only caller of `JobApplication.Move/Archive/Restore`
+    (through the three handlers) and the only user of `IAuditLog`; `NoSilentStageChangeTests` proves it
+    with a planted self-test. In one transaction it locks the application row
+    (`SELECT … FOR UPDATE`, tenant explicit), finds it in the person's scope, checks the version the
+    screen sent (`xmin`; 409 `applications.changed`), reads the clock, decides, appends one
+    `audit_log_entries` row and its `audit_rationales` row, and saves; the `xmin` check on save is the
+    backstop. A refusal writes nothing. Lock order: application `FOR UPDATE` → inserts (`FOR KEY SHARE`
+    on tenant, actor user, application). Audit entries have no foreign key to the candidate or the
+    position, so a decision never waits on a position's status change.
+  - **Append-only:** triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` on both audit tables (B-35
+    applies). Entries are ordered by an identity `sequence`, so two in the same instant keep their order.
+  - **No free text or personal data in an entry:** ids, the candidate business id (a `CHECK` against
+    `^A-[0-9]{4,10}$`), action, stages, reason and time. The rationale is user content: kept in its own
+    row, never logged (requests, commands and views override `ToString`), rendered as a text node. The
+    decision log line names the candidate by business id only.
+  - **Masking (S2):** the pipeline and application views carry the business id and "masked" only;
+    moving to *Interview* unmasks nothing. `MaskedViewTests` covers the new views (the history's actor
+    is a member of staff, allowed by name).
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).

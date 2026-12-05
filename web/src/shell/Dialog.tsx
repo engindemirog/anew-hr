@@ -4,7 +4,8 @@ import { createPortal } from 'react-dom';
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface DialogProps {
-  title: string;
+  /** Text, or text with an unbroken part (a business id); it names the dialog. */
+  title: ReactNode;
   onClose: () => void;
   children: ReactNode;
   /** While true (e.g. saving), Escape does not close. */

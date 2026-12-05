@@ -171,3 +171,26 @@ describe('Position details (spec 0008, AC-4, AC-6, AC-7, AC-10)', () => {
     expect(await screen.findByText('Criteria are fixed once the position is open.')).toBeInTheDocument();
   });
 });
+
+describe('Position details → Pipeline (spec 0011, User experience, Flow)', () => {
+  it.each([
+    [mert, 'Open'],
+    [mert, 'Closed'],
+    [hilal, 'Open'],
+    [hilal, 'Closed'],
+  ] as const)('offers $role.role the Pipeline beside the heading of a %s position', async (user, status) => {
+    server.use(sessionContinues(), meReturns(user), ...positionOrganization({ positions: [aPosition({ status })] }).handlers);
+    renderApp(undefined, { route: '/positions/p-1' });
+
+    await screen.findByRole('heading', { name: 'Backend Developer — POZ-2026-001', level: 2 });
+    expect(screen.getByRole('link', { name: 'Pipeline' })).toHaveAttribute('href', '/positions/p-1/pipeline');
+  });
+
+  it('offers no pipeline for a draft', async () => {
+    server.use(sessionContinues(), meReturns(mert), ...positionOrganization().handlers);
+    renderApp(undefined, { route: '/positions/p-1' });
+
+    await screen.findByRole('heading', { name: 'Backend Developer — POZ-2026-001', level: 2 });
+    expect(screen.queryByRole('link', { name: 'Pipeline' })).not.toBeInTheDocument();
+  });
+});

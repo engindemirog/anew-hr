@@ -87,5 +87,17 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The candidate's retention end has passed: they are added to no position (spec 0010, Requirement 6).</summary>
     public const string RetentionEnded = "applications.retention-ended";
 
+    /// <summary>The application changed since it was loaded: the decision is refused, nothing is changed (spec 0011, Requirement 2, AC-5).</summary>
+    public const string ApplicationChanged = "applications.changed";
+
+    /// <summary>The move skips a stage, leaves the four stages or targets the current one (spec 0011, Requirement 2).</summary>
+    public const string StageTransition = "applications.stage-transition";
+
+    /// <summary>The application is archived: it is not moved or archived again (spec 0011, Requirements 2 and 3).</summary>
+    public const string ApplicationArchived = "applications.archived";
+
+    /// <summary>Only an archived application is restored (spec 0011, Requirement 4).</summary>
+    public const string ApplicationNotArchived = "applications.not-archived";
+
     public string Code { get; } = code;
 }
