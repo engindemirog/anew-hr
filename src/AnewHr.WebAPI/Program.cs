@@ -15,6 +15,17 @@ using Microsoft.IdentityModel.Tokens;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
+// Migrate-only run (spec 0012, ADR-0003): `dotnet AnewHr.WebAPI.dll migrate` applies migrations and the
+// application identity's rights as the owner identity, then exits with 0 or 1. The web host is never built,
+// so nothing listens and the serving process's configuration need not hold the owner credential.
+if (args is ["migrate"])
+{
+    using ILoggerFactory migrateLogs = LoggerFactory.Create(logging => logging
+        .AddConfiguration(builder.Configuration.GetSection("Logging"))
+        .AddSimpleConsole());
+    return await DatabaseMigrator.RunMigrateOnlyAsync(builder.Configuration, migrateLogs, CancellationToken.None);
+}
+
 builder.Services
     .AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -66,5 +77,6 @@ app.UseAuthentication();
 app.MapControllers();
 
 await app.RunAsync();
+return 0;
 
 public partial class Program;
