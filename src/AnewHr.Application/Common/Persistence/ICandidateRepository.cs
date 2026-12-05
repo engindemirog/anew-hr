@@ -1,0 +1,21 @@
+using AnewHr.Domain.Recruiting;
+
+namespace AnewHr.Application.Common.Persistence;
+
+/// <summary>Candidates of the current tenant only (tenant filter, A7).</summary>
+public interface ICandidateRepository
+{
+    /// <summary>At most this many candidates are listed, without paging, in v1 (spec 0010, Limits; backlog B-62).</summary>
+    const int ListLimit = 500;
+
+    void Add(Candidate candidate);
+
+    /// <summary>The candidate, tracked for a change, if it belongs to the organization.</summary>
+    Task<Candidate?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Newest first by business number, at most <see cref="ListLimit"/> (spec 0010, Requirement 4).</summary>
+    Task<IReadOnlyList<Candidate>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>The version the candidate was loaded with: a consent change based on an older one is refused (Requirement 5).</summary>
+    uint VersionOf(Candidate candidate);
+}
