@@ -17,9 +17,20 @@
   in production `Auth__SecretKey`. The app refuses to start without it. Keep it apart from database
   backups: with both, the authenticator secrets can be read. Losing it switches every second factor
   off in effect (codes can no longer be checked), so back it up like the database itself.
-- **BYO-key LLM keys** are stored **encrypted** in the database (ASP.NET Data Protection; key ring
-  on a volume for self-host, in a KMS for SaaS). A key never appears in a response, log or
-  telemetry — only its last 4 characters are shown (S7).
+- **BYO-key LLM keys** (spec 0013, ADR-0004): each organization's Administrator sets up its own
+  provider key (Administrator only; another organization never sees or uses it, S4, S5). It is stored
+  **encrypted** in the database: AES-256-GCM under a subkey derived from `Auth:SecretKey` by HKDF
+  (info `llm-provider-keys`), the organization id as authenticated data, as `k1.` + base64. A dump
+  alone reveals no key; a value copied to another organization does not decrypt (a rejected key,
+  without reaching the provider). Losing `Auth:SecretKey` loses the stored provider keys too: an
+  Administrator enters them again. Not ASP.NET Data Protection (a second secret store); a KMS for
+  SaaS and rotation are backlog B-76, B-19.
+- A provider key never appears in a response, log line (any level, MVC Trace included), exception,
+  audit entry or telemetry — only its last 4 characters are shown, and answers of the set-up carry
+  `Cache-Control: no-store`. Means: `ToString` overrides on every carrier (`ProviderApiKey`,
+  commands, requests), SDK exceptions rewrapped by reason only, the provider SDK's OpenTelemetry
+  off, its HttpClient without logging handlers, no Microsoft.Extensions.AI logging or telemetry
+  middleware; proven by a Trace-level log capture (EngineProviderSecrecyTests).
 - Secret scanning with **gitleaks** (container `zricethezav/gitleaks`, committed history) runs in
   `scripts/check` (full profile; it needs Docker, like the integration tests).
 - Packages come only from nuget.org (`nuget.config` clears machine-wide sources).
@@ -33,8 +44,14 @@
 - **Prompt injection:** CV text enters the prompt as delimited *data*, separated from
   instructions. Engine output is read only through its schema (BR-05), and no engine output
   triggers an action (BR-01) — an injection can at most distort a label, whose evidence a human sees.
-- **Prompt boundary:** prompt input is built only from a masked DTO; name, age, gender, contact
-  data and photo never reach the LLM (S2, S7).
+- **Prompt boundary (spec 0013, A9):** every engine call goes through the one gateway
+  (`IEngineGateway`); its input is a prompt input type (`IPromptInput`) that may hold only
+  `PromptText` (made by named factories for listed sources: posting text, criterion text, criterion
+  note), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
+  named like identity data (name, e-mail, phone, consent, birth, age, gender, photo, …): the build
+  fails. Name, age, gender, contact data and photo never reach the LLM (S2, S7). Instructions go as
+  system text; the input as one delimited JSON data block; the answer is read only if it is exactly
+  the task's schema (at most two re-asks, then *Engine unavailable*).
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as

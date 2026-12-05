@@ -214,3 +214,20 @@ result depends on the machine's speed. Turn motion off in both places the stack 
 tool's setting (e.g. a reduced-motion preference) and the app's own switch for test builds.
 Bootstrap records how this stack does it under "Frameworks & layout"; a decision that is not
 obvious gets an ADR.
+
+## The engine provider in tests (spec 0013)
+- **No test reaches a real provider.** Unit tests use `FakeEngineProvider` (scripted answers, failures
+  and hangs; it records whose key each call used, by its last four). Every integration host's
+  `anthropic` HttpClient runs over `RefusingProviderHandler`, which refuses and counts every request
+  before it leaves the process (`AnewHrApiFactory.ProviderNetwork`); a self-test proves a real-adapter
+  call is refused. Integration tests use `FakeProviderAdapter` unless they ask for the real adapter.
+- **The request shape is proven offline**: `AnthropicProviderAdapterTests` capture what the SDK would
+  send (one `POST /v1/messages` with the model, the system text, the data block and the schema as
+  `output_config.format`; the connection test as one `GET /v1/models/{id}` with no body), map every
+  status, count retries and time the 15 s limit.
+- **Test keys are plainly fake** (`test-key-…`), never shaped like a real provider key, so the
+  secrets scan never mistakes one.
+- **Manual real-key check** (not automated, never in CI, never with a key in the repository or the
+  chat): an Administrator of a local installation sets up a real key on the Engine provider screen and
+  runs **Test connection** for each model; expected: *Connected*, then *Key rejected* after replacing
+  the key with a revoked one. The first real structured answer is checked by the converter (B-47).
