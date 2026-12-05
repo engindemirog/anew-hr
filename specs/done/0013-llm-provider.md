@@ -1,6 +1,6 @@
 # Spec 0013 — LLM provider (BYO-key) and the prompt boundary
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0013-plan.md`
@@ -236,29 +236,29 @@ None left open.
 
 ## Acceptance criteria
 
-- [ ] AC-1 — An Administrator saves a set-up (Anthropic, Claude Opus 5.5 preselected or Claude Sonnet 5.5, a key) and sees provider, model, the key as "••••" + its last four characters, and *Not tested*. They change the model (the key stays, the test resets to *Not tested*), replace the key (the new last four, *Not tested*), and remove the set-up after confirming (the not-set-up state; the stored key is gone from the database). A change from an outdated view is refused with "changed meanwhile" and the other change stays.
-- [ ] AC-2 — Saving or replacing is refused, with the reason at the field and nothing changed, for: an unknown provider; an unknown model; an empty key; a key of 19 or 301 characters after trimming; a key holding a space, a tab or another control character. Keys of 20 and 300 characters are accepted; leading and trailing spaces are trimmed.
-- [ ] AC-3 — The key never leaves: no answer of any request (save, read, replace, test, errors) contains it — only the last four characters; the stored value is not the key and decrypts only for its own organization (a value copied to another organization's set-up fails as "key rejected" without reaching the provider); no log line at any level, no error answer, no telemetry attribute and no audit entry holds the key or its last four, while saving, testing, and when the provider refuses the key.
-- [ ] AC-4 — *Test connection* ends in *Connected*, *Key rejected*, *Model not available*, *Provider unreachable* (also when the provider does not answer within 15 seconds) or *Rate limited*, shown and kept with its time. It sends no prompt and no organization data. A test with no set-up is refused. A test that ran while the key or model changed shows its outcome but does not keep it.
-- [ ] AC-5 — HR Specialists, HR Managers, Hiring Managers and Employees are refused every set-up request (read, save, change model, replace key, remove, test), see no Engine provider entry, and see the no-permission state on its address. Organization A's Administrator never sees or changes organization B's set-up, and an engine call of organization A uses only A's key; with A set up and B not, B's engine call is *Engine unavailable* (not configured).
-- [ ] AC-6 — Every engine call goes through the one gateway, whose input is a prompt input of permitted parts only, sent separated from the instructions. Verification fails — each proved by a planted violation — when a prompt input holds a plain text, a date or time, or a member named like a name, e-mail, phone, consent, birth date, age, gender or photo; when a prompt input refers to a candidate, user or other entity; and when any code other than the gateway reaches a provider client.
-- [ ] AC-7 — A gateway call whose answer is not JSON, misses a field, has an extra field, holds a value outside its list, or is prose, is re-asked; a valid answer on the second or third attempt is accepted as given; three invalid answers give *Engine unavailable* (invalid answer) and no value. A missing set-up gives *Engine unavailable* (not configured), a refused key or model (key rejected, model not available) after one attempt; unreachable and rate limited after at most two retries; an attempt past 120 seconds gives *Engine unavailable* (time limit). No outcome changes an application.
-- [ ] AC-8 — Every connection test and every gateway call appends exactly one audit log entry with actor, time, purpose, provider, model, engine version, outcome, attempts and duration; saving, changing the model, replacing the key and removing each append exactly one entry with provider and model; a refused request appends none. No entry holds a prompt, an answer, the key, its last four, or personal data, and no entry can be changed or removed.
-- [ ] AC-9 — No automated test reaches a real provider: every test runs against a fake provider, and a test fails when a provider request would leave the process. The request the product sends to Claude is checked offline: the chosen model, the declared answer shape, and the prompt input as data apart from the instructions. `docs/testing.md` documents the manual real-key check (set up, *Test connection*, expected outcomes).
-- [ ] AC-10 — The Engine provider screen, its form and its dialogs show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). The key field is a password field that is never prefilled; fields are labelled, dialogs trap and return focus, the test and its outcome are announced, every action works from the keyboard, and an outcome is never shown by colour alone. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
+- [x] AC-1 — An Administrator saves a set-up (Anthropic, Claude Opus 5.5 preselected or Claude Sonnet 5.5, a key) and sees provider, model, the key as "••••" + its last four characters, and *Not tested*. They change the model (the key stays, the test resets to *Not tested*), replace the key (the new last four, *Not tested*), and remove the set-up after confirming (the not-set-up state; the stored key is gone from the database). A change from an outdated view is refused with "changed meanwhile" and the other change stays.
+- [x] AC-2 — Saving or replacing is refused, with the reason at the field and nothing changed, for: an unknown provider; an unknown model; an empty key; a key of 19 or 301 characters after trimming; a key holding a space, a tab or another control character. Keys of 20 and 300 characters are accepted; leading and trailing spaces are trimmed.
+- [x] AC-3 — The key never leaves: no answer of any request (save, read, replace, test, errors) contains it — only the last four characters; the stored value is not the key and decrypts only for its own organization (a value copied to another organization's set-up fails as "key rejected" without reaching the provider); no log line at any level, no error answer, no telemetry attribute and no audit entry holds the key or its last four, while saving, testing, and when the provider refuses the key.
+- [x] AC-4 — *Test connection* ends in *Connected*, *Key rejected*, *Model not available*, *Provider unreachable* (also when the provider does not answer within 15 seconds) or *Rate limited*, shown and kept with its time. It sends no prompt and no organization data. A test with no set-up is refused. A test that ran while the key or model changed shows its outcome but does not keep it.
+- [x] AC-5 — HR Specialists, HR Managers, Hiring Managers and Employees are refused every set-up request (read, save, change model, replace key, remove, test), see no Engine provider entry, and see the no-permission state on its address. Organization A's Administrator never sees or changes organization B's set-up, and an engine call of organization A uses only A's key; with A set up and B not, B's engine call is *Engine unavailable* (not configured).
+- [x] AC-6 — Every engine call goes through the one gateway, whose input is a prompt input of permitted parts only, sent separated from the instructions. Verification fails — each proved by a planted violation — when a prompt input holds a plain text, a date or time, or a member named like a name, e-mail, phone, consent, birth date, age, gender or photo; when a prompt input refers to a candidate, user or other entity; and when any code other than the gateway reaches a provider client.
+- [x] AC-7 — A gateway call whose answer is not JSON, misses a field, has an extra field, holds a value outside its list, or is prose, is re-asked; a valid answer on the second or third attempt is accepted as given; three invalid answers give *Engine unavailable* (invalid answer) and no value. A missing set-up gives *Engine unavailable* (not configured), a refused key or model (key rejected, model not available) after one attempt; unreachable and rate limited after at most two retries; an attempt past 120 seconds gives *Engine unavailable* (time limit). No outcome changes an application.
+- [x] AC-8 — Every connection test and every gateway call appends exactly one audit log entry with actor, time, purpose, provider, model, engine version, outcome, attempts and duration; saving, changing the model, replacing the key and removing each append exactly one entry with provider and model; a refused request appends none. No entry holds a prompt, an answer, the key, its last four, or personal data, and no entry can be changed or removed.
+- [x] AC-9 — No automated test reaches a real provider: every test runs against a fake provider, and a test fails when a provider request would leave the process. The request the product sends to Claude is checked offline: the chosen model, the declared answer shape, and the prompt input as data apart from the instructions. `docs/testing.md` documents the manual real-key check (set up, *Test connection*, expected outcomes).
+- [x] AC-10 — The Engine provider screen, its form and its dialogs show every state listed in User experience, in English and Turkish, within the brief's frame (Design reference). The key field is a password field that is never prefilled; fields are labelled, dialogs trap and return focus, the test and its outcome are announced, every action works from the keyboard, and an outcome is never shown by colour alone. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 3 (fix-1 and fix-2 re-reviewed; fix-3, Low only, goes to a final independent review of its diff before merge); review 3 rounds, VERIFY 2 rounds |
+| Review findings: real / noise / deferred | 19 / 7 / 4 (review rounds 1–3 and VERIFY rounds 1–2 per the plan's triage; VERIFY round 1 L-3, L-4 and Info-6 merged into review L-1, L-2 and L-3, counted once; deferred: review I-2 → B-85, review I-4 → appended to B-47, VERIFY round 2 Info-1 → B-99, Info-3 → B-100. Builder rows not counted: the secrets allowances, A-8) |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 (not deployed yet) |
