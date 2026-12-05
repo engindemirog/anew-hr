@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using AnewHr.Domain.Audit;
@@ -211,14 +212,15 @@ public sealed class CandidatesEndpointTests(PostgresFixture postgres) : IClassFi
         const string Name = "Zümrüt Gizlisoy";
         const string Email = "zumrut.gizlisoy@private.test";
         const string Phone = "+90 532 987 65 43";
-        string consentDate = CandidateApi.Iso(candidates.Today.AddDays(-17));
+        DateOnly consentDate = candidates.Today.AddDays(-17);
+        DateOnly consentChangeDate = candidates.Today.AddDays(-5); // distinct and past: today's date can't be searched for, timestamps hold it
         Guid position = await install.Positions.InStatusAsync(sena, PositionStatus.Open);
 
-        ApiResult recorded = await candidates.RecordAsync(sena, fullName: Name, email: Email, phone: Phone, consentDate: consentDate);
+        ApiResult recorded = await candidates.RecordAsync(sena, fullName: Name, email: Email, phone: Phone, consentDate: CandidateApi.Iso(consentDate));
         Guid id = recorded.Json.GetProperty("id").GetGuid();
         await candidates.RecordAsync(sena, fullName: Name, email: "zumrut.gizlisoy-private.test", phone: Phone); // refused
-        await candidates.ConsentAsync(sena, id, "Withdrawn", CandidateApi.Iso(candidates.Today), await candidates.VersionAsync(sena, id));
-        await candidates.ConsentAsync(sena, id, "Withdrawn", CandidateApi.Iso(candidates.Today), 1); // refused: changed meanwhile
+        (await candidates.ConsentAsync(sena, id, "Withdrawn", CandidateApi.Iso(consentChangeDate), await candidates.VersionAsync(sena, id))).Status.ShouldBe(HttpStatusCode.OK);
+        await candidates.ConsentAsync(sena, id, "Given", CandidateApi.Iso(consentChangeDate), 1); // refused: changed meanwhile
         await candidates.AddApplicationAsync(sena, id, position);
         await candidates.AddApplicationAsync(sena, id, position); // refused: already applied
 
@@ -226,9 +228,22 @@ public sealed class CandidatesEndpointTests(PostgresFixture postgres) : IClassFi
         (await candidates.ApplicationRecordsAsync()).Count.ShouldBe(1);
         string[] lines = [.. logs.Lines];
         lines.ShouldContain(l => l.Contains("Candidate A-0001 recorded", StringComparison.Ordinal));
-        foreach (string secret in new[] { Name, "Zümrüt", "Gizlisoy", "gizlisoy", Email, "private.test", Phone, "987 65 43", consentDate })
+        string[] dates = [.. new[] { consentDate, consentChangeDate }.SelectMany(DateForms)];
+        foreach (string secret in new[] { Name, "Zümrüt", "Gizlisoy", "gizlisoy", Email, "private.test", Phone, "987 65 43", "905329876543" }.Concat(dates))
         {
             lines.Where(l => l.Contains(secret, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"no log line holds {secret}");
         }
     }
+
+    /// <summary>Every way a date given by the candidate could be printed: ISO, invariant, this machine's culture, Turkish and English.</summary>
+    private static IEnumerable<string> DateForms(DateOnly date) =>
+        new[]
+        {
+            CandidateApi.Iso(date),
+            date.ToString(CultureInfo.InvariantCulture),
+            date.ToString(CultureInfo.CurrentCulture),
+            date.ToString(CultureInfo.GetCultureInfo("tr-TR")),
+            date.ToString(CultureInfo.GetCultureInfo("en-GB")),
+            date.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
+        }.Distinct();
 }
