@@ -23,6 +23,6 @@ public sealed class OpenPositionCommandHandler(PositionManagement management, Ti
             PositionChangeKind.Opened,
             p => p.CanOpen ? null : p.Status == PositionStatus.Draft ? ConflictException.PostingTextRequired : ConflictException.PositionTransition,
             (p, now) => p.Open(now),
-            timeProvider.GetUtcNow(),
+            timeProvider,
             cancellationToken));
 }

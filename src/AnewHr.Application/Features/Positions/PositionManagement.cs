@@ -105,26 +105,33 @@ public sealed class PositionManagement(
     /// <summary>
     /// A status change (Requirement 6): found, not outdated, allowed from its status, then saved with its
     /// record. <paramref name="refusal"/> names why a change the status does not allow is refused.
+    /// The position's row is held first and the time read only then: a change that waited for an add's share
+    /// lock (spec 0010) is never stamped earlier than the application it let land (plan 0010, A-8).
     /// </summary>
-    public async Task<uint> ChangeStatusAsync(
+    public Task<uint> ChangeStatusAsync(
         Guid positionId,
         uint version,
         PositionChangeKind kind,
         Func<Position, string?> refusal,
         Action<Position, DateTimeOffset> apply,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        Position position = await FindAsync(positionId, cancellationToken);
-        RequireVersion(position, version);
-        if (refusal(position) is { } code)
-        {
-            throw new ConflictException(code);
-        }
+        TimeProvider clock,
+        CancellationToken cancellationToken) =>
+        unitOfWork.InTransactionAsync(
+            async token =>
+            {
+                await LockAsync(positionId, token);
+                Position position = await FindAsync(positionId, token);
+                RequireVersion(position, version);
+                if (refusal(position) is { } code)
+                {
+                    throw new ConflictException(code);
+                }
 
-        PositionStatus before = position.Status;
-        apply(position, now);
-        Record(position, kind, now, before);
-        return await SaveAsync(position, cancellationToken);
-    }
+                DateTimeOffset now = clock.GetUtcNow();
+                PositionStatus before = position.Status;
+                apply(position, now);
+                Record(position, kind, now, before);
+                return await SaveAsync(position, token);
+            },
+            cancellationToken);
 }

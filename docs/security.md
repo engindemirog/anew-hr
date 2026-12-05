@@ -198,6 +198,9 @@
     waiting add re-reads a committed close. `FOR SHARE` does not change `xmin`, so an add never
     invalidates an open position view. Lock order: position `FOR SHARE` → insert (`FOR KEY SHARE` on
     tenant, candidate, position, user) → record. No path locks a candidate and then a position.
+    A status change (open, close, reopen) holds the position `FOR UPDATE` first and reads the clock
+    only then, so a close that waited for an add is never stamped before that application's time
+    (plan 0010, A-8).
   - **Record of changes:** recording a candidate and each consent change append one
     `candidate_change_records` row, adding an application one `application_change_records` row, in
     the same transaction. Triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).

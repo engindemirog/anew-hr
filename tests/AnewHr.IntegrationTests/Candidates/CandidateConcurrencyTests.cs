@@ -189,6 +189,48 @@ public sealed class CandidateConcurrencyTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
+    public async Task AC6_a_close_waiting_for_an_adds_share_lock_takes_its_time_after_the_wait_never_before_the_application()
+    {
+        // Deterministic (VERIFY round 1, L-1): an add in flight holds the position's row FOR SHARE; the close is seen
+        // waiting; the clock moves on and the add lands. The close's time is read once it holds the row, so the
+        // position never reads as closed before an application it accepted.
+        string connectionString = postgres.NewInstallation();
+        await using PositionInstall install = await PositionInstall.CreateAsync(connectionString);
+        var candidates = new CandidateApi(install.Auth, install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        string mert = await install.TokenAsync("mert@acme.test");
+        Guid candidate = await candidates.RecordedAsync(sena);
+        Guid position = await install.Positions.InStatusAsync(sena, PositionStatus.Open);
+        uint version = await install.Positions.VersionAsync(sena, position);
+        Task<ApiResult> closing;
+        DateTimeOffset appliedAt;
+
+        using (IServiceScope scope = install.Factory.Services.CreateScope())
+        {
+            AnewHrDbContext context = scope.ServiceProvider.GetRequiredService<AnewHrDbContext>();
+            await using IDbContextTransaction adding = await context.Database.BeginTransactionAsync(Ct);
+            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM positions WHERE id = {position} AND tenant_id = {install.AcmeId} FOR SHARE", Ct);
+
+            closing = install.Positions.ChangeStatusAsync(mert, position, "close", version);
+            (await AwaitWaitersAsync(connectionString, 1)).ShouldBe(1, "the close waits for the add's share lock");
+            closing.IsCompleted.ShouldBeFalse();
+
+            install.Clock.Advance(TimeSpan.FromMinutes(1)); // time passes while the close waits
+            appliedAt = install.Clock.GetUtcNow();
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO applications (id, tenant_id, candidate_id, position_id, stage, masked, applied_at, created_by_user_id) VALUES ({Guid.CreateVersion7()}, {install.AcmeId}, {candidate}, {position}, 'Screening', true, {appliedAt}, {install.Specialist.Id})",
+                Ct);
+            await adding.CommitAsync(Ct);
+        }
+
+        (await closing.WaitAsync(TimeSpan.FromSeconds(15), Ct)).Status.ShouldBe(HttpStatusCode.OK);
+        Position closed = await install.StoredAsync(position);
+        closed.Status.ShouldBe(PositionStatus.Closed);
+        closed.ClosedAt.ShouldNotBeNull().ShouldBeGreaterThanOrEqualTo(appliedAt, "closed_at is never earlier than an application it accepted");
+        (await candidates.ApplicationsAsync()).ShouldHaveSingleItem().AppliedAt.ShouldBe(appliedAt);
+    }
+
+    [Fact]
     public async Task AC6_two_identical_adds_at_the_same_moment_exactly_one_succeeds_the_other_is_already_applied()
     {
         string connectionString = postgres.NewInstallation();
