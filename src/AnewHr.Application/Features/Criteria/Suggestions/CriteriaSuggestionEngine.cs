@@ -10,6 +10,9 @@ namespace AnewHr.Application.Features.Criteria.Suggestions;
 public sealed record CriteriaSuggestionInput(PromptText PostingText) : IPromptInput
 {
     public static CriteriaSuggestionInput Of(Position position) => new(PromptText.FromPostingText(position.PostingText));
+
+    // Its own text, as every record of the feature (VERIFY round 1, L-1): the posting text's length, never its words.
+    public override string ToString() => $"{nameof(CriteriaSuggestionInput)} {{ PostingText = {PostingText} }}";
 }
 
 /// <summary>A suggested criterion's type, as the answer names it (<c>required</c>, <c>preferred</c>: spec 0013's strict names).</summary>

@@ -7,7 +7,11 @@ namespace AnewHr.Application.Features.Criteria.Suggestions;
 /// A position's engine suggestions as HR sees them (spec 0014, Requirement 3): the newest answer, or none when nobody
 /// asked yet. Older answers are not shown: their undecided suggestions are replaced.
 /// </summary>
-public sealed record CriteriaSuggestionsView(SuggestionRunView? Latest);
+public sealed record CriteriaSuggestionsView(SuggestionRunView? Latest)
+{
+    // Its own text, as every record of the feature (VERIFY round 1, L-1).
+    public override string ToString() => $"{nameof(CriteriaSuggestionsView)} {{ Latest = {Latest} }}";
+}
 
 /// <summary>
 /// The newest answer: the model and time it was made, how many suggestions were set aside, how many were decided and how,

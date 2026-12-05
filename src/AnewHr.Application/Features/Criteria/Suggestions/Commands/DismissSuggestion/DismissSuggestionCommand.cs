@@ -10,6 +10,9 @@ namespace AnewHr.Application.Features.Criteria.Suggestions.Commands.DismissSugge
 public sealed record DismissSuggestionCommand(Guid PositionId, Guid SuggestionId) : IRequest<CriteriaSuggestionsView>, ISecuredRequest
 {
     public string[] Roles => [Common.Security.Roles.HrSpecialist, Common.Security.Roles.HrManager];
+
+    // Its own text, as every record of the feature (VERIFY round 1, L-1): ids only.
+    public override string ToString() => $"{nameof(DismissSuggestionCommand)} {{ PositionId = {PositionId}, SuggestionId = {SuggestionId} }}";
 }
 
 public sealed class DismissSuggestionCommandHandler(CriteriaSuggestionManagement management)

@@ -10,6 +10,9 @@ namespace AnewHr.Application.Features.Criteria.Suggestions.Queries.GetCriteriaSu
 public sealed record GetCriteriaSuggestionsQuery(Guid PositionId) : IRequest<CriteriaSuggestionsView>, ISecuredRequest
 {
     public string[] Roles => [Common.Security.Roles.HrSpecialist, Common.Security.Roles.HrManager];
+
+    // Its own text, as every record of the feature (VERIFY round 1, L-1): ids only.
+    public override string ToString() => $"{nameof(GetCriteriaSuggestionsQuery)} {{ PositionId = {PositionId} }}";
 }
 
 public sealed class GetCriteriaSuggestionsQueryHandler(CriteriaSuggestionManagement management)
