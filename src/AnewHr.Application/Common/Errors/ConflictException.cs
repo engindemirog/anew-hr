@@ -99,5 +99,14 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>Only an archived application is restored (spec 0011, Requirement 4).</summary>
     public const string ApplicationNotArchived = "applications.not-archived";
 
+    /// <summary>The engine provider set-up changed (or was removed) since it was loaded: nothing is overwritten (spec 0013, Requirement 2).</summary>
+    public const string EngineProviderChanged = "engine-provider.changed";
+
+    /// <summary>The organization already has an engine provider set-up; it is changed by its own commands (spec 0013, Requirement 1).</summary>
+    public const string EngineProviderExists = "engine-provider.exists";
+
+    /// <summary>There is no engine provider set-up to test (spec 0013, AC-4).</summary>
+    public const string EngineProviderNotConfigured = "engine-provider.not-configured";
+
     public string Code { get; } = code;
 }

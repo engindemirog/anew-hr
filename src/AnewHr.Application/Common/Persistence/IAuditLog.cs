@@ -3,10 +3,18 @@ using AnewHr.Domain.Audit;
 namespace AnewHr.Application.Common.Persistence;
 
 /// <summary>
-/// The organization's audit log (spec 0011, BR-08, S6): it can only grow. An entry and its rationale are appended
-/// together and saved in the transaction of the decision they record. Nothing changes or removes them.
+/// The organization's audit log (spec 0011, BR-08, S6): it can only grow. Nothing changes or removes an entry.
+/// <list type="bullet">
+/// <item>A decision on an application appends its entry and rationale together, saved in the transaction of the
+/// decision (spec 0011). Only the pipeline's write path does (NoSilentStageChangeTests).</item>
+/// <item>An engine call or an engine provider set-up change appends its entry and its engine details (spec 0013). Only
+/// the engine gateway and the set-up's commands do (NoSilentStageChangeTests, amended by plan 0013).</item>
+/// </list>
+/// Each overload refuses the other's actions.
 /// </summary>
 public interface IAuditLog
 {
     void Append(AuditLogEntry entry, AuditRationale rationale);
+
+    void Append(AuditLogEntry entry, AuditEngineDetail detail);
 }

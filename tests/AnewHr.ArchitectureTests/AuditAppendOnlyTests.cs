@@ -168,10 +168,12 @@ public sealed class AuditAppendOnlyTests
     // Spec 0011, AC-8 (BR-08): the audit log follows the same rules. An entry's only text is the candidate's
     // business id (checked to be one, in the domain and by the database) and its only date is its own time; the
     // rationale is the one free text, kept in its own row beside the entry.
+    // Amended by plan 0013 (A-1): the port has a second Append overload, for engine entries; it still only appends.
     [Fact]
     public void The_audit_log_port_only_appends()
     {
-        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append)]);
+        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append), nameof(IAuditLog.Append)]);
+        typeof(IAuditLog).GetMethods().ShouldAllBe(m => m.ReturnType == typeof(void) && m.GetParameters()[0].ParameterType == typeof(AuditLogEntry));
     }
 
     [Fact]
@@ -202,9 +204,31 @@ public sealed class AuditAppendOnlyTests
     public static TheoryData<Type, string[]> AuditLogTypes => new()
     {
         // The rationale's configuration names the entry it belongs to (its foreign key).
-        { typeof(AuditLogEntry), ["AnewHr.Persistence.Configurations.AuditLogEntryConfiguration", "AnewHr.Persistence.Configurations.AuditRationaleConfiguration"] },
+        // Spec 0013: the engine details' configuration names the entry too (its foreign key).
+        { typeof(AuditLogEntry), ["AnewHr.Persistence.Configurations.AuditLogEntryConfiguration", "AnewHr.Persistence.Configurations.AuditRationaleConfiguration", "AnewHr.Persistence.Configurations.AuditEngineDetailConfiguration"] },
         { typeof(AuditRationale), ["AnewHr.Persistence.Configurations.AuditRationaleConfiguration"] },
+        { typeof(AuditEngineDetail), ["AnewHr.Persistence.Configurations.AuditEngineDetailConfiguration"] },
     };
+
+    // Spec 0013, AC-8: an engine entry's details cannot change once made and hold no prompt, answer, key or personal
+    // data: their only texts are the model id and the engine version, each of a fixed shape (domain and database), and
+    // they hold no date at all.
+    [Fact]
+    public void Engine_details_cannot_be_altered_once_made_and_hold_only_the_model_and_engine_version_as_text()
+    {
+        PropertyInfo[] properties = typeof(AuditEngineDetail).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        properties.ShouldNotBeEmpty();
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        typeof(AuditEngineDetail).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Where(p => p.PropertyType == typeof(string)).Select(p => p.Name)
+            .ShouldBe([nameof(AuditEngineDetail.Model), nameof(AuditEngineDetail.EngineVersion)], ignoreOrder: true);
+        properties.Where(p => (Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) is var t && (t == typeof(DateOnly) || t == typeof(DateTime) || t == typeof(DateTimeOffset)))
+            .Select(p => p.Name).ShouldBeEmpty();
+        properties.Select(p => p.Name).ShouldBe(
+            ["AuditEntryId", "TenantId", "Provider", "Model", "Purpose", "EngineVersion", "Outcome", "Attempts", "DurationMs"], ignoreOrder: true);
+    }
 
     [Theory]
     [MemberData(nameof(AuditLogTypes))]

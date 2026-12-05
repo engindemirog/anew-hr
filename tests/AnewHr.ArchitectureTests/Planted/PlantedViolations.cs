@@ -72,3 +72,19 @@ namespace AnewHr.ArchitectureTests.Planted.SilentStageChanges
         }
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.AuditWriters
+{
+    /// <summary>Spec 0013 (plan A-1), NoSilentStageChangeTests: a caller of each Append overload outside the allowed writers.</summary>
+    public sealed class PlantedDecisionWriter
+    {
+        public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditRationale rationale) =>
+            log.Append(entry, rationale);
+    }
+
+    public sealed class PlantedEngineWriter
+    {
+        public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditEngineDetail detail) =>
+            log.Append(entry, detail);
+    }
+}
