@@ -34,15 +34,25 @@ public sealed class PromptBoundaryTests
     /// Stems that name identity or contact data (S2), looked for anywhere inside the lower-cased member name, so a name
     /// run together (<c>Fullname</c>, <c>Phonenumber</c>, <c>Birthyear</c>, <c>Yob</c>) is caught as well as a camel-case
     /// one (spec 0013, fix round 1: review L-2, VERIFY L-4). "name" covers fullname, firstname, lastname, username and
-    /// surname; "phone" telephone; "birth" birthday and birthdate; "mail" email.
+    /// surname; "phone" telephone; "birth" birthday and birthdate; "mail" email. Fix round 2 (review L-1) adds a national
+    /// id and the protected characteristics: "national" (nationality, national id), "religio" (religion, religious),
+    /// "marri" (married, marriage — "marital" alone misses them), "postal" beside "postcode", "pregnan" and "disab"
+    /// (pregnant, pregnancy, disability, disabled). "disab" and "health" also match disable(d) and healthy: kept strict
+    /// on purpose, as a prompt input describes a candidate or a position, never a switch or a system's state.
     /// </summary>
     private static readonly string[] IdentityStems =
         ["name", "mail", "phone", "mobile", "birth", "dob", "yob", "age", "gender", "sex", "photo", "picture", "address",
-         "nationality", "identity", "tckn", "ssn", "consent"];
+         "national", "identity", "tckn", "ssn", "consent", "passport", "citizen", "idnumber", "postcode", "postal", "zip",
+         "religio", "ethnic", "race", "marital", "marri", "pregnan", "disab", "health"];
 
-    /// <summary>Ordinary words that merely contain a stem; taken out of the lower-cased name before the stems are looked for.</summary>
+    /// <summary>
+    /// Ordinary words that merely contain a stem; taken out of the lower-cased name before the stems are looked for.
+    /// "image" is not one (review round 2, Info-2): a candidate's image is a photo. "trace", "grace" and "brace" (also in
+    /// embrace) hold "race"; "international" holds "national".
+    /// </summary>
     private static readonly string[] OrdinaryWords =
-        ["stage", "language", "usage", "coverage", "percentage", "average", "message", "page", "image", "manage", "package", "storage", "leverage"];
+        ["stage", "language", "usage", "coverage", "percentage", "average", "message", "page", "manage", "package", "storage", "leverage",
+         "trace", "grace", "brace", "international"];
 
     internal static bool NamedLikeIdentity(string memberName)
     {
@@ -154,6 +164,11 @@ public sealed class PromptBoundaryTests
             ["InputWithRunTogetherNames.Fullname: named like identity data", "InputWithRunTogetherNames.Phonenumber: named like identity data",
              "InputWithRunTogetherNames.Birthyear: named like identity data", "InputWithRunTogetherNames.Yob: named like identity data"],
             ignoreOrder: true);
+        planted["InputWithProtectedCharacteristics"].ShouldBe(
+            ["InputWithProtectedCharacteristics.NationalIdNumber: named like identity data", "InputWithProtectedCharacteristics.Religion: named like identity data",
+             "InputWithProtectedCharacteristics.Married: named like identity data", "InputWithProtectedCharacteristics.MaritalStatus: named like identity data"],
+            ignoreOrder: true);
+        planted["InputWithCandidateImage"].ShouldBe(["InputWithCandidateImage.CandidateImage: named like identity data"]);
         planted["OpenInput"].ShouldBe(["OpenInput: a prompt input is sealed (a subtype could add any member)"]);
     }
 
@@ -161,7 +176,57 @@ public sealed class PromptBoundaryTests
     public void A9_words_that_merely_contain_an_identity_word_are_not_reported()
     {
         Violations(typeof(Planted.PromptBoundary.PermittedInput)).ShouldBeEmpty(
-            "Stage, Language, Usage, Coverage, Percentage, Average, Message hold a stem only inside an ordinary word");
+            "Stage, Language, Usage, Coverage, Percentage, Average, Message, Trace, Grace, International hold a stem only inside an ordinary word");
+    }
+
+    /// <summary>
+    /// Spec 0013, fix round 2 (review L-1): a national id, a postcode and the protected characteristics are identity data
+    /// too. The choices on words that merely contain a new stem are pinned here: trace, grace, brace (embrace) and
+    /// international are ordinary words; disable(d) and health(y) are not taken out — a prompt input describes a
+    /// candidate or a position, never a switch or a system's state, so such a member is renamed, not let through.
+    /// </summary>
+    [Theory]
+    [InlineData("NationalIdNumber")]
+    [InlineData("Nationality")]
+    [InlineData("NationalId")]
+    [InlineData("PassportNo")]
+    [InlineData("Citizenship")]
+    [InlineData("IdNumber")]
+    [InlineData("Postcode")]
+    [InlineData("PostalCode")]
+    [InlineData("ZipCode")]
+    [InlineData("Religion")]
+    [InlineData("Religious")]
+    [InlineData("Ethnicity")]
+    [InlineData("Race")]
+    [InlineData("MaritalStatus")]
+    [InlineData("Married")]
+    [InlineData("Marriage")]
+    [InlineData("Pregnant")]
+    [InlineData("Pregnancy")]
+    [InlineData("Disability")]
+    [InlineData("IsDisabled")]
+    [InlineData("HealthCondition")]
+    [InlineData("Healthy")]
+    [InlineData("CandidateImage")]
+    [InlineData("TraceRace")]
+    public void A9_national_ids_and_protected_characteristics_are_named_like_identity_data(string member)
+    {
+        NamedLikeIdentity(member).ShouldBeTrue(member);
+    }
+
+    [Theory]
+    [InlineData("Trace")]
+    [InlineData("TraceLevel")]
+    [InlineData("Grace")]
+    [InlineData("Embrace")]
+    [InlineData("International")]
+    [InlineData("Stage")]
+    [InlineData("Posting")]
+    [InlineData("Criteria")]
+    public void A9_ordinary_words_holding_a_new_stem_are_not_named_like_identity_data(string member)
+    {
+        NamedLikeIdentity(member).ShouldBeFalse(member);
     }
 
     /// <summary>The namespace that holds every engine task of the product (spec 0013, fix round 1, review M-1).</summary>

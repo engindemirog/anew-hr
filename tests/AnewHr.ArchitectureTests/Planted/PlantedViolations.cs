@@ -110,7 +110,10 @@ namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
         int[] Counts,
         decimal Percentage,
         double Average,
-        AnewHr.Application.Common.Engine.PromptText Message) : AnewHr.Application.Common.Engine.IPromptInput;
+        AnewHr.Application.Common.Engine.PromptText Message,
+        int Trace,
+        bool Grace,
+        bool International) : AnewHr.Application.Common.Engine.IPromptInput;
 
     public sealed record InputWithString(string Summary) : AnewHr.Application.Common.Engine.IPromptInput;
 
@@ -144,6 +147,12 @@ namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
 {
     /// <summary>Spec 0013, fix round 1 (review L-2, VERIFY L-4): identity words run together, inside one camel-case word.</summary>
     public sealed record InputWithRunTogetherNames(AnewHr.Application.Common.Engine.PromptText Fullname, long Phonenumber, int Birthyear, int Yob) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    /// <summary>Spec 0013, fix round 2 (review L-1): a national id and protected characteristics, whatever their type.</summary>
+    public sealed record InputWithProtectedCharacteristics(AnewHr.Application.Common.Engine.PromptText NationalIdNumber, PlantedVerdict Religion, bool Married, PlantedVerdict MaritalStatus) : AnewHr.Application.Common.Engine.IPromptInput;
+
+    /// <summary>Spec 0013, fix round 2 (review Info-2): "image" is no ordinary word here; a candidate's image is a photo.</summary>
+    public sealed record InputWithCandidateImage(bool CandidateImage) : AnewHr.Application.Common.Engine.IPromptInput;
 
     public sealed record PlantedAnswer(PlantedVerdict Verdict);
 

@@ -34,7 +34,8 @@ own provider account and key (BYO-key, S7). Three things had to be decided befor
    The instructions are fixed product text too (review round 1, M-1): `EngineTask`'s constructor is internal, and a
    product task is a `static readonly` field of a static class in `Application/Common/Engine/Tasks`, built from
    literals; A9 fails the build on a task built anywhere else or from text put together at run time. Whatever varies
-   per call is the input, behind the boundary.
+   per call is the input, behind the boundary. A9 stops ordinary construction, not deliberate reflection (an internal
+   constructor called through `System.Reflection` is outside what a build rule sees); review catches that.
 4. **The provider SDK** (Anthropic's official .NET SDK) is used only in `AnewHr.Infrastructure.Engine` (A3 narrowed),
    with its OpenTelemetry off, its base URL fixed, a named HttpClient without logging handlers, and its exceptions
    rewrapped by reason only.
