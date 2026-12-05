@@ -145,6 +145,18 @@ public sealed class AuthApi(HttpClient client)
         return new ApiResult(response.StatusCode, text, ReadSessionCookie(response), response.Headers.CacheControl?.ToString());
     }
 
+    /// <summary>Spec 0015: a request with any content (a multipart upload), answering the whole response; the caller disposes it.</summary>
+    public async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, HttpContent? content, string? accessToken)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = content };
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return await client.SendAsync(request, Ct);
+    }
+
     private static string? ReadSessionCookie(HttpResponseMessage response)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out IEnumerable<string>? values))
