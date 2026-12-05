@@ -164,9 +164,10 @@
     take `FOR KEY SHARE` on the rows their foreign keys reference: adding a criterion on the
     organization's `tenants` row, and every record on the actor's `users` row. So the full order is
     position `FOR UPDATE` → tenant `KEY SHARE` → user `KEY SHARE`. A criteria change waits while an
-    organization or user row is held `FOR UPDATE` (AdministratorGuard, languages), but it cannot cycle
-    with the 0005–0008 paths: they take organization → dependent rows → user, the same direction, and
-    none of them takes a position row after an organization or user lock (spec 0009, review round 1, Low-2).
+    organization or user row is held `FOR UPDATE` (AdministratorGuard, languages), but it cannot cycle:
+    key-share locks are compatible with each other, and no path that holds an organization or user row
+    `FOR UPDATE` then waits for a position or criteria row (spec 0009, review round 1, Low-2; review
+    round 2, Info-A).
   - **Record of changes:** every change appends one `criterion_change_records` row (actor, time,
     position, criterion, kind, type and place before and after) in the same transaction; no free
     text. A trigger refuses `UPDATE`, `DELETE` and `TRUNCATE` (B-35 applies).
