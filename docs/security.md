@@ -85,18 +85,90 @@
     with `Database__AppRole` (lower-case letters, digits and underscores).
   - **Upgrading an existing installation** (any machine or deployment from before spec 0012, which used
     one connection string): its current login owns every table, so it **becomes the owner identity**;
-    no data moves. Once, as a database administrator, create the application identity
-    (`APP_PASSWORD="$(openssl rand -hex 24)"`, then `CREATE ROLE anewhr_app LOGIN PASSWORD :'app_pw';`
-    as above). Then move the old connection string to `ConnectionStrings:AnewHrMigrations`
+    no data moves. Once, as a database administrator, create the application identity:
+
+    ```sh
+    export APP_PASSWORD="$(openssl rand -hex 24)"
+    psql -h localhost -U postgres <<'SQL'
+    \getenv app_pw APP_PASSWORD
+    CREATE ROLE anewhr_app LOGIN PASSWORD :'app_pw';
+    SQL
+    ```
+
+    Then move the old connection string to `ConnectionStrings:AnewHrMigrations`
     (`Migrations` added to the setting's name; in production `ConnectionStrings__AnewHrMigrations`),
     set `ConnectionStrings:AnewHr` to the new `anewhr_app` login, and start the product (or run
     migrate-only first): the migration run grants the rights, then the start-up check passes. A
     product started with only the old owner connection string refuses to start with
-    `is-migration-identity`/`owns-objects` in its message — that is this step missing. If the old login
-    is a superuser (often `postgres` on a developer machine), it can stay the owner identity for
-    development; a deployment should move ownership to a dedicated owner login
-    (`ALTER DATABASE anewhr OWNER TO anewhr_owner;` and, as a non-superuser old login,
-    `REASSIGN OWNED BY <old login> TO anewhr_owner;` in that database).
+    `is-migration-identity`/`owns-objects` in its message — that is this step missing.
+
+    **If the old login is the bootstrap superuser** (`postgres`, the login that created the cluster —
+    common on a developer machine), choose one of two paths:
+    - *Keep it as the owner identity* (the steps above, unchanged). Development may keep start-up
+      migration; a deployment runs **migrate-only** with it and gives the serving process
+      `ConnectionStrings__AnewHr` alone and `Database__MigrateOnStartup=false`, so the superuser
+      credential never sits in the serving process.
+    - *Move ownership to a dedicated owner login.* `REASSIGN OWNED BY postgres` does not work here (the
+      bootstrap superuser owns the system's own objects, which cannot be reassigned), so run this once as
+      that administrator, in the product's database (`-d anewhr`), after creating the application
+      identity as above:
+
+      ```sh
+      export OWNER_PASSWORD="$(openssl rand -hex 24)"
+      psql -h localhost -U postgres -d anewhr <<'SQL'
+      \getenv owner_pw OWNER_PASSWORD
+      CREATE ROLE anewhr_owner LOGIN PASSWORD :'owner_pw';
+      ALTER DATABASE anewhr OWNER TO anewhr_owner;
+      DO $$
+      DECLARE
+          change record;
+      BEGIN
+          FOR change IN
+              -- Tables, views and free-standing sequences (a column's own sequence follows its table).
+              SELECT format('ALTER %s %s OWNER TO anewhr_owner',
+                            CASE c.relkind WHEN 'S' THEN 'SEQUENCE' WHEN 'v' THEN 'VIEW'
+                                           WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'f' THEN 'FOREIGN TABLE'
+                                           ELSE 'TABLE' END,
+                            c.oid::regclass) AS statement
+              FROM pg_class c
+              WHERE c.relnamespace = 'public'::regnamespace
+                AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+                AND c.relowner <> 'anewhr_owner'::regrole
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                                WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype IN ('a', 'i', 'e'))
+              UNION ALL
+              -- Functions (the append-only triggers' functions among them).
+              SELECT format('ALTER ROUTINE %s OWNER TO anewhr_owner', p.oid::regprocedure)
+              FROM pg_proc p
+              WHERE p.pronamespace = 'public'::regnamespace
+                AND p.proowner <> 'anewhr_owner'::regrole
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                                WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+              UNION ALL
+              -- Free-standing types: enums, domains, ranges (a table's row type follows the table).
+              SELECT format('ALTER TYPE %s OWNER TO anewhr_owner', t.oid::regtype)
+              FROM pg_type t
+              WHERE t.typnamespace = 'public'::regnamespace
+                AND t.typtype IN ('e', 'd', 'r')
+                AND t.typowner <> 'anewhr_owner'::regrole
+                AND NOT EXISTS (SELECT 1 FROM pg_depend d
+                                WHERE d.classid = 'pg_type'::regclass AND d.objid = t.oid AND d.deptype = 'e')
+          LOOP
+              EXECUTE change.statement;
+          END LOOP;
+      END
+      $$;
+      SQL
+      ```
+
+      Then `ConnectionStrings:AnewHrMigrations` is the new `anewhr_owner` login (not the superuser's)
+      and `ConnectionStrings:AnewHr` the `anewhr_app` login; run migrate-only (or start the product).
+      Extension objects (`deptype = 'e'`) stay with the extension.
+
+    An old login that is **not** the bootstrap superuser (a login created for the product, superuser
+    or not) simply stays the owner identity; to move ownership to a dedicated login anyway,
+    `ALTER DATABASE anewhr OWNER TO anewhr_owner;` and `REASSIGN OWNED BY <old login> TO anewhr_owner;`
+    in that database work as written.
   - **Tests:** the integration fixture creates both identities with random per-run passwords
     (`docs/testing.md`), so the whole suite runs on the split.
 - **BYO-key LLM keys** are stored **encrypted** in the database (ASP.NET Data Protection; key ring
