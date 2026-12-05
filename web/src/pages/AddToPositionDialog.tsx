@@ -36,7 +36,7 @@ export function AddToPositionDialog({ candidate, onClose, onDone }: AddToPositio
   const [list, setList] = useState<ListState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState<string>();
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<{ at: number }>();
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<{ kind: Refusal; at: number }>();
   const alertRef = useRef<HTMLParagraphElement>(null);
@@ -68,12 +68,16 @@ export function AddToPositionDialog({ candidate, onClose, onDone }: AddToPositio
     if (loadedChoices) groupRef.current?.querySelector<HTMLInputElement>('input')?.focus();
   }, [loadedChoices]);
 
+  // After the render that shows "choose a position", so the group is announced with it (review round 1, Low-2).
+  useEffect(() => {
+    if (missing) groupRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [missing]);
+
   async function add(event: FormEvent) {
     event.preventDefault();
     const position = list.kind === 'loaded' ? list.positions.find((p) => p.id === chosen) : undefined;
     if (!position) {
-      setMissing(true);
-      groupRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+      setMissing({ at: Date.now() });
       return;
     }
     setSaving(true);
@@ -118,10 +122,10 @@ export function AddToPositionDialog({ candidate, onClose, onDone }: AddToPositio
                   name="positionId"
                   value={position.id}
                   checked={chosen === position.id}
-                  aria-invalid={missing || undefined}
+                  aria-invalid={missing ? true : undefined}
                   onChange={() => {
                     setChosen(position.id);
-                    setMissing(false);
+                    setMissing(undefined);
                   }}
                 />
                 <BusinessId value={position.businessId} />{' '}

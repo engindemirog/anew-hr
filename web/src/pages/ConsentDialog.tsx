@@ -41,7 +41,7 @@ export function ConsentDialog({ candidate, onClose, onDone, onReload }: ConsentD
   const dateId = useId();
   const [today] = useState(utcToday);
   const [date, setDate] = useState('');
-  const [dateError, setDateError] = useState<string>();
+  const [dateError, setDateError] = useState<{ code: string; at: number }>();
   const [saving, setSaving] = useState(false);
   const [refusal, setRefusal] = useState<{ kind: Refusal; at: number }>();
   const alertRef = useRef<HTMLParagraphElement>(null);
@@ -52,6 +52,12 @@ export function ConsentDialog({ candidate, onClose, onDone, onReload }: ConsentD
     if (refusal) alertRef.current?.focus();
   }, [refusal]);
 
+  // After the render that shows the error, so the field is announced with it (review round 1, Low-2); a new
+  // object each refusal, so the same error again still moves focus back.
+  useEffect(() => {
+    if (dateError) dateRef.current?.focus();
+  }, [dateError]);
+
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
@@ -60,9 +66,8 @@ export function ConsentDialog({ candidate, onClose, onDone, onReload }: ConsentD
     } catch (error) {
       const code = error instanceof ApiError ? (error.errors.date?.[0] ?? error.code) : undefined;
       if (code && DATE_TEXTS[code]) {
-        setDateError(DATE_TEXTS[code]);
+        setDateError({ code, at: Date.now() });
         setRefusal(undefined);
-        dateRef.current?.focus();
       } else {
         setRefusal({ kind: (code && REFUSALS[code]) || 'serverError', at: Date.now() });
       }
@@ -99,7 +104,7 @@ export function ConsentDialog({ candidate, onClose, onDone, onReload }: ConsentD
             </p>
             {dateError && (
               <p id={`${dateId}-error`} className="field-error">
-                {t(dateError)}
+                {t(DATE_TEXTS[dateError.code])}
               </p>
             )}
           </div>

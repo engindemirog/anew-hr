@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { descriptionsAtFocus } from '../test/describedAtFocus';
 import { aCandidate, candidateOrganization, meReturns, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
@@ -69,26 +70,32 @@ describe('Record consent change (spec 0010, AC-5, AC-10)', () => {
     ['validation.date', 'Enter a valid date.'],
     ['candidates.date-future', 'The date cannot be in the future.'],
     ['candidates.date-too-old', 'The date can be at most two years back.'],
-  ])('shows a date refused with %s at the field and focuses it', async (code, text) => {
+  ])('shows a date refused with %s at the field and focuses it once the error is shown', async (code, text) => {
     const { user, dialog } = await openDialog();
     server.use(http.post(`${CANDIDATES_URL}/:id/consent`, () => problem(400, 'validation', { date: [code] })));
+    const date = within(dialog).getByLabelText('Date consent was withdrawn');
+    const described = descriptionsAtFocus(date);
 
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 
-    const date = within(dialog).getByLabelText('Date consent was withdrawn');
     expect(await within(dialog).findByText(text)).toHaveClass('field-error');
     expect(date).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(date).toHaveFocus());
+    expect(described.at(-1)).toContain(text); // the error is read with the field as focus lands on it
   });
 
   it('refuses a date before the current consent date at the field', async () => {
     const { user, dialog } = await openDialog();
+    const date = within(dialog).getByLabelText('Date consent was withdrawn');
+    const described = descriptionsAtFocus(date);
 
-    fireEvent.change(within(dialog).getByLabelText('Date consent was withdrawn'), { target: { value: '2026-11-01' } });
+    fireEvent.change(date, { target: { value: '2026-11-01' } });
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     expect(await within(dialog).findByText('The date cannot be before the current consent date.')).toHaveClass('field-error');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await waitFor(() => expect(date).toHaveFocus());
+    expect(described.at(-1)).toContain('The date cannot be before the current consent date.');
   });
 
   it('says a change from an outdated view was changed meanwhile and reloads, focusing the heading', async () => {

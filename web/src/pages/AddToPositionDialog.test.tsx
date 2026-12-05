@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { descriptionsAtFocus } from '../test/describedAtFocus';
 import { aCandidate, aPosition, candidateOrganization, meReturns, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
@@ -59,14 +60,18 @@ describe('Add to position (spec 0010, AC-6, AC-10)', () => {
     expect(organization.requests[0].body).toEqual({ positionId: 'p-2' });
   });
 
-  it('asks for a choice when none is made', async () => {
+  it('asks for a choice when none is made, focusing the first choice once the error is shown', async () => {
     const { organization, user, dialog } = await openDialog();
     const group = await within(dialog).findByRole('group', { name: 'Open positions' });
+    const first = within(group).getAllByRole('radio')[0];
+    await waitFor(() => expect(first).toHaveFocus());
+    const described = descriptionsAtFocus(first, group);
 
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
 
     expect(group).toHaveAccessibleDescription('Choose a position.');
-    await waitFor(() => expect(within(group).getAllByRole('radio')[0]).toHaveFocus());
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(described.at(-1)).toBe('Choose a position.'); // read with the group as focus lands on it
     expect(organization.requests).toEqual([]);
   });
 
