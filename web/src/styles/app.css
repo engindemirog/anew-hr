@@ -2459,3 +2459,47 @@ a.button-secondary:hover {
   min-width: 0;
   text-align: end;
 }
+
+/* ---------- engine provider (spec 0013): set-up card, outcome pills, notice ---------- */
+/* The brief's pills: connected green, rate limited amber, not tested grey, the refusals red; the word always shown. */
+.engine-outcome-success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.engine-outcome-warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.engine-outcome-neutral {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
+.engine-outcome-danger {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+/* The key as its last four characters only, in the brief's monospace for ids; it never wraps. */
+.engine-key {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.engine-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 32rem;
+}
+
+.engine-form .form-field select,
+.engine-form .form-field input {
+  width: 100%;
+}
+
+.engine-notice {
+  margin: 0;
+}

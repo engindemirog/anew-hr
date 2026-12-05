@@ -14,6 +14,12 @@ const KNOWN_CODES = [
   'validation.language-rtl',
   'validation.language-tag-taken',
   'validation.language-name-too-long',
+  // Spec 0013: the engine provider set-up (the server's codes mapped by engineProviderApi).
+  'engineProvider.keyRequired',
+  'engineProvider.keyTooShort',
+  'engineProvider.keyTooLong',
+  'engineProvider.keyInvalidCharacters',
+  'engineProvider.choiceUnknown',
 ];
 
 export function errorText(t: (key: string) => string, code: string | undefined): string | undefined {
