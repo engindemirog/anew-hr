@@ -117,4 +117,51 @@ public sealed class AuditAppendOnlyTests
             .Select(t => t.FullName)
             .ShouldBe(AllowedInPersistenceForCriteria, ignoreOrder: true);
     }
+
+    // Spec 0010, AC-9: the records of candidate and application changes follow the same rules, and hold no
+    // personal data: no string member at all, so no name, contact data or free text can enter them, and no
+    // date other than the record's own time, so no date the candidate gave.
+    public static TheoryData<Type, Type, string> CandidateRecords => new()
+    {
+        { typeof(CandidateChangeRecord), typeof(ICandidateChangeLog), "AnewHr.Persistence.Repositories.CandidateChangeLog" },
+        { typeof(ApplicationChangeRecord), typeof(IApplicationChangeLog), "AnewHr.Persistence.Repositories.ApplicationChangeLog" },
+    };
+
+    [Theory]
+    [MemberData(nameof(CandidateRecords))]
+    public void A_candidate_or_application_change_log_port_only_appends(Type record, Type port, string log)
+    {
+        _ = record;
+        _ = log;
+        port.GetMethods().Select(m => m.Name).ShouldBe(["Append"]);
+    }
+
+    [Theory]
+    [MemberData(nameof(CandidateRecords))]
+    public void A_candidate_or_application_change_record_cannot_be_altered_once_made_and_holds_no_personal_data(Type record, Type port, string log)
+    {
+        _ = port;
+        _ = log;
+        PropertyInfo[] properties = record.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        properties.ShouldNotBeEmpty();
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        record.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Where(p => p.PropertyType == typeof(string)).Select(p => p.Name).ShouldBeEmpty("no name, contact data or free text can enter the record");
+        properties.Where(p => (Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) is var t && (t == typeof(DateOnly) || t == typeof(DateTime) || (t == typeof(DateTimeOffset) && p.Name != "At")))
+            .Select(p => p.Name).ShouldBeEmpty("no date the candidate gave enters the record");
+    }
+
+    [Theory]
+    [MemberData(nameof(CandidateRecords))]
+    public void Only_its_change_log_the_context_and_its_configuration_touch_a_candidate_or_application_record_in_persistence(Type record, Type port, string log)
+    {
+        _ = port;
+        Architecture.Types
+            .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Persistence", StringComparison.Ordinal) && !t.Namespace.FullName.Contains(".Migrations", StringComparison.Ordinal))
+            .Where(t => t.Dependencies.Any(d => d.Target.FullName == record.FullName))
+            .Select(t => t.FullName)
+            .ShouldBe([log, "AnewHr.Persistence.Contexts.AnewHrDbContext", $"AnewHr.Persistence.Configurations.{record.Name}Configuration"], ignoreOrder: true);
+    }
 }

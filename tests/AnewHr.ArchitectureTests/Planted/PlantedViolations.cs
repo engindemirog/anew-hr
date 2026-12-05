@@ -51,3 +51,11 @@ namespace AnewHr.ArchitectureTests.Planted.MultiTenancyHelpers
         public object AllTenants(AnewHrDbContext context) => context.Users.IgnoreQueryFilters();
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.MaskedViews
+{
+    /// <summary>Spec 0010, MaskedViewTests: a "masked" view that carries a name and, one level down, an e-mail.</summary>
+    public sealed record PlantedUnmaskedView(Guid Id, string CandidateBusinessId, string FullName, PlantedContact Contact);
+
+    public sealed record PlantedContact(string Email);
+}
