@@ -1568,6 +1568,15 @@ a.button-secondary:hover {
   list-style: none;
 }
 
+/* Right under the heading the header's border is the divider: no gap and no second line (VERIFY round 1, Info-4). */
+.criteria-status + .criteria-list {
+  margin-top: 0;
+}
+
+.criteria-status + .criteria-list > .criterion-row:first-child {
+  border-top: 0;
+}
+
 /* One row per criterion, as the matrix rows: the text and its badge left, the note right, actions at the end. */
 .criterion-row {
   display: grid;

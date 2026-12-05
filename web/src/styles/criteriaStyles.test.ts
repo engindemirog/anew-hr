@@ -75,3 +75,11 @@ describe('Criterion row actions (spec 0009, AC-9; VERIFY round 1, L-2)', () => {
     expect(narrow?.declarations).toMatch(/display:\s*flex/);
   });
 });
+
+describe('Criteria card heading divider (spec 0009, AC-9; VERIFY round 1, Info-4)', () => {
+  it('draws one line under the heading: a list right below it has no gap and its first row no top border', () => {
+    expect(rulesOf('.criteria-card-header')).toMatch(/border-bottom:\s*1px solid/);
+    expect(rulesOf('.criteria-status + .criteria-list')).toMatch(/margin-top:\s*0;/);
+    expect(rulesOf('.criteria-status + .criteria-list > .criterion-row:first-child')).toMatch(/border-top:\s*0;/);
+  });
+});
