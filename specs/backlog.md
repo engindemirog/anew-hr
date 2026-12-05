@@ -123,9 +123,6 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
 - **B-60** — A candidate's name, contact data, source and retention end cannot be corrected after intake (KVKK right to rectification) — Source: spec 0010, ANALYZE (Clarify, Correcting a candidate's data) — Severity: open decision (S3)
   — Recommendation: an HR edit with the candidate's version and a change record that names the changed fields, never their values — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, kept out to hold 0010 to intake
 
-- **B-61** — Stage changes, archiving with a reason, the pipeline board (brief Screen 2) and the general audit log are not built; 0010's application records are their own append-only table — Source: spec 0010, ANALYZE (Constraints) — Severity: open decision (S1, S6)
-  — Recommendation: the stage spec introduces `IAuditLog` (A6) for stage changes, unmasks and engine calls, and decides whether 0010's and 0008's change records move into it or stay as module records — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, BR-01 stage changes are the next slice
-
 - **B-62** — The candidates list has no search, filters or paging; 500 are shown at most — Source: spec 0010, ANALYZE (Limits) — Severity: Info
   — Recommendation: server-side paging with a search by business id or name, when an organization nears 500 candidates — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, as Positions and Users in v1
 
@@ -143,3 +140,6 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
   — Recommendation: the decision evidence package spec records the decision (*Offer* / *Archive*), its rationale, decider and time on entering *Outcome* or archiving, as the brief's data model draws it, appended to the audit log — Deferred by: agent (delegated, ADR-0001), 2026-12-05, it needs the match matrix and the interview kit to be an evidence package
 - **B-69** — The pipeline board has no drag and drop, no sorting by match, no filters and no paging; 500 applications per position are shown at most — Source: spec 0011, ANALYZE (Limits) — Severity: Info
   — Recommendation: sorting and filters with the engine's match data (brief Screen 2 "Sıralama: Eşleşme skoru"); drag and drop only as a shortcut that still opens the rationale dialog — Deferred by: agent (delegated, ADR-0001), 2026-12-05, volumes are small in v1 and every move needs a written rationale
+
+- **B-70** — Position details' Applications card (spec 0010) still lists archived applications with their stage and no archived mark; only the Pipeline shows them apart — Source: spec 0011, BUILD — Severity: Info
+  — Recommendation: add the archived flag to 0010's masked view and show ARCHIVED on the card, or list active applications only with a link to the Archived list — Deferred by: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05, 0010's view is outside this slice and the Pipeline is the decision screen
