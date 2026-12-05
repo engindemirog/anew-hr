@@ -33,7 +33,9 @@ const texts = () => rows().map((row) => row.querySelector('.criterion-text')?.te
 async function focusRestsOn(element: () => HTMLElement) {
   await waitFor(() => expect(element()).toHaveFocus());
   expect(isInsideInert(element())).toBe(false);
-  expect(document.querySelector('[inert]')).toBeNull();
+  // The Dialog sets the `inert` property, which jsdom never reflects to an attribute, so `[inert]` would find
+  // nothing even on an inert page: the property is checked on every element (review round 3, Info-1).
+  expect(Array.from(document.body.querySelectorAll('*')).filter(isInsideInert)).toEqual([]);
 }
 
 describe('Remove criterion dialog (spec 0009, AC-3, AC-9)', () => {
