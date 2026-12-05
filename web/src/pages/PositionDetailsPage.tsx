@@ -64,15 +64,23 @@ export function PositionDetailsPage({ role }: { role: Role }) {
       <p className="back-link">
         <Link to="/positions">{t('positionDetails.back')}</Link>
       </p>
-      <h2 id="position-details-heading" tabIndex={-1} ref={headingRef} className="position-heading">
-        {state.kind === 'loaded' ? (
-          <>
-            {state.position.title} — <BusinessId value={state.position.businessId} />
-          </>
-        ) : (
-          t('positionDetails.heading')
+      <div className="position-heading-line">
+        <h2 id="position-details-heading" tabIndex={-1} ref={headingRef} className="position-heading">
+          {state.kind === 'loaded' ? (
+            <>
+              {state.position.title} — <BusinessId value={state.position.businessId} />
+            </>
+          ) : (
+            t('positionDetails.heading')
+          )}
+        </h2>
+        {/* Spec 0011: the pipeline, for HR and the position's Hiring Manager, once the position has opened. */}
+        {state.kind === 'loaded' && state.position.status !== 'Draft' && (
+          <Link to={`/positions/${encodeURIComponent(state.position.id)}/pipeline`} className="button-primary position-pipeline-link">
+            {t('pipeline.open')}
+          </Link>
         )}
-      </h2>
+      </div>
       <div role="status" aria-live="polite" className="page-status" data-state={state.kind}>
         {state.kind === 'loading' && <p className="state-card">{t('positionDetails.loading')}</p>}
         {state.kind === 'error' && <p className="state-card state-card-error">{t('positionDetails.error')}</p>}

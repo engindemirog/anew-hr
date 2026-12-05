@@ -34,11 +34,13 @@ export function TopBar({ user, menuOpen, menuControls, menuButtonRef, onMenuTogg
       ? t('nav.languages')
       : pathname.startsWith('/security')
         ? t('nav.security')
-        : pathname.startsWith('/positions')
-          ? t('recruiting.nav')
-          : pathname.startsWith('/candidates')
-            ? t('candidates.nav')
-            : t('nav.home');
+        : /^\/positions\/[^/]+\/pipeline$/.test(pathname) || pathname.startsWith('/applications')
+          ? t('pipeline.nav')
+          : pathname.startsWith('/positions')
+            ? t('recruiting.nav')
+            : pathname.startsWith('/candidates')
+              ? t('candidates.nav')
+              : t('nav.home');
 
   return (
     <header className="topbar">

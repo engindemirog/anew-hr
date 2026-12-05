@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { positionApplicationsUrl, type MaskedApplication } from './candidateApi';
 import { StageBadge } from './candidateBadges';
@@ -10,7 +11,8 @@ type CardState = { kind: 'loading' } | { kind: 'loaded'; applications: MaskedApp
 /**
  * Position details → Applications (spec 0010, Requirement 7), drawn as brief Screen 2's masked cards: the
  * candidate's `#A-NNNN`, "[Masked profile]", the stage pill and the applied date, with the violet notice
- * strip. The server answers no name or contact data for any role; the cards link nowhere.
+ * strip. The server answers no name or contact data for any role. Spec 0011: each card opens its Application
+ * screen, and the header links to the position's pipeline.
  */
 export function ApplicationsCard({ position }: { position: PositionDetails }) {
   const { t, i18n } = useTranslation();
@@ -50,7 +52,15 @@ export function ApplicationsCard({ position }: { position: PositionDetails }) {
             </>
           )}
         </h3>
-        {applications.length > 0 && <span className="status-badge masked-badge">{t('applications.masked')}</span>}
+        <span className="applications-card-tools">
+          {applications.length > 0 && <span className="status-badge masked-badge">{t('applications.masked')}</span>}
+          {/* Spec 0011: the position's pipeline, where its applications are decided. */}
+          {!draft && (
+            <Link to={`/positions/${encodeURIComponent(position.id)}/pipeline`} className="applications-open-pipeline">
+              {t('pipeline.openFromCard')}
+            </Link>
+          )}
+        </span>
       </div>
       <div role="status" aria-live="polite" className="applications-status">
         {draft && <p className="criteria-empty">{t('applications.draft')}</p>}
@@ -75,13 +85,20 @@ export function ApplicationsCard({ position }: { position: PositionDetails }) {
       {applications.length > 0 && (
         <ul className="masked-card-list">
           {applications.map((application) => (
-            <li key={application.id} className="masked-card">
-              <span className="masked-id">#{application.candidateBusinessId}</span>
-              <strong className="masked-profile">{t('applications.maskedProfile')}</strong>
-              <span className="masked-card-footer">
-                <StageBadge stage={application.stage} />
-                <span className="masked-applied">{t('applications.applied', { date: day(application.appliedAt) })}</span>
-              </span>
+            <li key={application.id}>
+              {/* Spec 0011: each card opens its Application screen. */}
+              <Link
+                to={`/applications/${encodeURIComponent(application.id)}`}
+                className="masked-card masked-card-link"
+                aria-label={t('pipeline.cardName', { businessId: application.candidateBusinessId, stage: t(`applicationStage.${application.stage}`) })}
+              >
+                <span className="masked-id">#{application.candidateBusinessId}</span>
+                <strong className="masked-profile">{t('applications.maskedProfile')}</strong>
+                <span className="masked-card-footer">
+                  <StageBadge stage={application.stage} />
+                  <span className="masked-applied">{t('applications.applied', { date: day(application.appliedAt) })}</span>
+                </span>
+              </Link>
             </li>
           ))}
         </ul>

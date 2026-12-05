@@ -49,6 +49,10 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     public DbSet<ApplicationChangeRecord> ApplicationChangeRecords => Set<ApplicationChangeRecord>();
 
+    public DbSet<AuditLogEntry> AuditLogEntries => Set<AuditLogEntry>();
+
+    public DbSet<AuditRationale> AuditRationales => Set<AuditRationale>();
+
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 
     internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();

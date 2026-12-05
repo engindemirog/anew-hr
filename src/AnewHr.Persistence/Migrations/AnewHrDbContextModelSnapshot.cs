@@ -85,6 +85,132 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("application_change_records", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.AuditLogEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("archive_reason");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("CandidateBusinessId")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("candidate_business_id");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<string>("FromStage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("from_stage");
+
+                    b.Property<Guid>("PositionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("position_id");
+
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ToStage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("to_stage");
+
+                    b.HasKey("Id")
+                        .HasName("pk_audit_log_entries");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_audit_log_entries_actor_user_id");
+
+                    b.HasIndex("ApplicationId")
+                        .HasDatabaseName("ix_audit_log_entries_application_id");
+
+                    b.HasIndex("Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_audit_log_entries_sequence");
+
+                    b.HasIndex("TenantId", "ApplicationId", "Sequence")
+                        .HasDatabaseName("ix_audit_log_entries_tenant_id_application_id_sequence");
+
+                    b.ToTable("audit_log_entries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_log_entries_action", "action IN ('ApplicationMoved','ApplicationArchived','ApplicationRestored')");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_archive_reason", "archive_reason IN ('DoesNotMeetCriteria','CandidateWithdrew','NoResponse','OfferDeclined','PositionClosedOrFilled','Other')");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_archived", "(action = 'ApplicationArchived') = (archive_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_candidate_business_id", "candidate_business_id ~ '^A-[0-9]{4,10}$'");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_from_stage", "from_stage IN ('Screening','Interview','Offer','Outcome')");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_to_stage", "to_stage IN ('Screening','Interview','Offer','Outcome')");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.AuditRationale", b =>
+                {
+                    b.Property<Guid>("AuditEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audit_entry_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("rationale");
+
+                    b.HasKey("AuditEntryId")
+                        .HasName("pk_audit_rationales");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_audit_rationales_tenant_id");
+
+                    b.ToTable("audit_rationales", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_rationales_rationale", "char_length(btrim(rationale)) >= 10");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.CandidateChangeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -861,6 +987,15 @@ namespace AnewHr.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("applied_at");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("archive_reason");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at");
+
                     b.Property<Guid>("CandidateId")
                         .HasColumnType("uuid")
                         .HasColumnName("candidate_id");
@@ -885,9 +1020,19 @@ namespace AnewHr.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("stage");
 
+                    b.Property<DateTimeOffset?>("StageChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("stage_changed_at");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id")
                         .HasName("pk_applications");
@@ -910,6 +1055,10 @@ namespace AnewHr.Persistence.Migrations
 
                     b.ToTable("applications", null, t =>
                         {
+                            t.HasCheckConstraint("ck_applications_archive_reason", "archive_reason IN ('DoesNotMeetCriteria','CandidateWithdrew','NoResponse','OfferDeclined','PositionClosedOrFilled','Other')");
+
+                            t.HasCheckConstraint("ck_applications_archived", "(archived_at IS NULL) = (archive_reason IS NULL)");
+
                             t.HasCheckConstraint("ck_applications_stage", "stage IN ('Screening','Interview','Offer','Outcome')");
                         });
                 });
@@ -1124,6 +1273,47 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_application_change_records_positions_position_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.AuditLogEntry", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_log_entries_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.JobApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_log_entries_applications_application_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_log_entries_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.AuditRationale", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Audit.AuditLogEntry", null)
+                        .WithOne()
+                        .HasForeignKey("AnewHr.Domain.Audit.AuditRationale", "AuditEntryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_rationales_audit_log_entries_audit_entry_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_audit_rationales_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Audit.CandidateChangeRecord", b =>

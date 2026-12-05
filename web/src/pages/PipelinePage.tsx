@@ -1,0 +1,208 @@
+import { useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ApiError } from '../auth/apiClient';
+import { useAuth } from '../auth/useAuth';
+import { LockIcon } from '../shell/icons';
+import { StageBadge } from './candidateBadges';
+import { ArchiveReasonBadge } from './pipelineBadges';
+import { pipelineUrl, STAGES, type PipelineCard, type PositionPipeline } from './pipelineApi';
+import { BusinessId, POSITIONS_URL, type PositionListItem } from './positionBadges';
+
+type PipelineState = { kind: 'loading' } | { kind: 'loaded'; pipeline: PositionPipeline } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
+
+/**
+ * Recruiting → a position → Pipeline (spec 0011, Requirement 6), drawn as brief Screen 2: the heading with its
+ * sub-line, the position picker, four stage columns with their counts and masked cards, the archived list and the
+ * notice strip. Every card opens its Application screen, where decisions are made with a rationale; no drag and
+ * drop. The server answers the same masked board to HR and to the position's Hiring Manager.
+ */
+export function PipelinePage() {
+  const { t, i18n } = useTranslation();
+  const { api } = useAuth();
+  const navigate = useNavigate();
+  const { id = '' } = useParams();
+  const pickerId = useId();
+  // The answer is kept with the position it is for: after the picker switches, the old board is not shown as the new one.
+  const [answer, setAnswer] = useState<{ for: string; state: PipelineState }>({ for: id, state: { kind: 'loading' } });
+  const [attempt, setAttempt] = useState(0);
+  const [positions, setPositions] = useState<PositionListItem[]>([]);
+
+  useEffect(() => {
+    let current = true;
+    const setState = (state: PipelineState) => setAnswer({ for: id, state });
+    api
+      .request<PositionPipeline>(pipelineUrl(id))
+      .then((pipeline) => {
+        if (current) setState({ kind: 'loaded', pipeline });
+      })
+      .catch((error: unknown) => {
+        if (!current) return;
+        if (error instanceof ApiError && error.status === 404) setState({ kind: 'not-found' });
+        else if (error instanceof ApiError && error.status === 403) setState({ kind: 'forbidden' });
+        else setState({ kind: 'error' });
+      });
+    return () => {
+      current = false;
+    };
+  }, [api, id, attempt]);
+
+  // The picker: the positions the person may see (the server's row rule) that are Open or Closed. Without it the
+  // board still works; the picker then offers the shown position only.
+  useEffect(() => {
+    let current = true;
+    api
+      .request<{ positions: PositionListItem[] }>(POSITIONS_URL)
+      .then((body) => {
+        if (current) setPositions(body.positions.filter((p) => p.status !== 'Draft'));
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [api]);
+
+  const state: PipelineState = answer.for === id ? answer.state : { kind: 'loading' };
+  const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
+  const pipeline = state.kind === 'loaded' ? state.pipeline : undefined;
+  const active = pipeline?.applications.filter((a) => !a.archived) ?? [];
+  const archived = pipeline?.applications.filter((a) => a.archived) ?? [];
+  const draft = pipeline?.positionStatus === 'Draft';
+  const choices = pipeline && !positions.some((p) => p.id === pipeline.positionId)
+    ? [{ id: pipeline.positionId, businessId: pipeline.positionBusinessId, title: pipeline.positionTitle }, ...positions]
+    : positions;
+
+  return (
+    <section aria-labelledby="pipeline-heading" className="page pipeline-page">
+      <p className="back-link">
+        <Link to={`/positions/${encodeURIComponent(id)}`}>{t('pipeline.back')}</Link>
+      </p>
+      <div className="pipeline-heading-block">
+        <h2 id="pipeline-heading" className="position-heading">
+          {pipeline ? (
+            <>
+              {pipeline.positionTitle} — <BusinessId value={pipeline.positionBusinessId} />
+            </>
+          ) : (
+            t('pipeline.heading')
+          )}
+        </h2>
+        {pipeline && !draft && (
+          <p className="pipeline-subline">
+            {t('pipeline.subline', { count: pipeline.applications.length, status: t(`positionStatus.${pipeline.positionStatus}`) })}
+          </p>
+        )}
+      </div>
+      <div role="status" aria-live="polite" className="page-status" data-state={state.kind}>
+        {state.kind === 'loading' && <p className="state-card">{t('pipeline.loading')}</p>}
+        {state.kind === 'error' && <p className="state-card state-card-error">{t('pipeline.error')}</p>}
+        {state.kind === 'not-found' && <p className="state-card state-card-tinted">{t('pipeline.notFound')}</p>}
+        {state.kind === 'forbidden' && <p className="no-permission state-card state-card-tinted">{t('pipeline.noPermission')}</p>}
+        {draft && <p className="state-card state-card-tinted">{t('pipeline.draft')}</p>}
+        {pipeline && !draft && pipeline.applications.length === 0 && <p className="state-card">{t('pipeline.empty')}</p>}
+      </div>
+      {state.kind === 'error' && (
+        <button type="button" className="pipeline-retry" onClick={() => {
+            setAnswer({ for: id, state: { kind: 'loading' } });
+            setAttempt((value) => value + 1);
+          }}>
+          {t('pipeline.retry')}
+        </button>
+      )}
+      {pipeline && !draft && (
+        <>
+          {choices.length > 0 && (
+            <div className="pipeline-toolbar">
+              <label htmlFor={pickerId} className="picker-pill">
+                <span>{t('pipeline.picker')}:</span>
+                <select id={pickerId} value={pipeline.positionId} onChange={(event) => void navigate(`/positions/${encodeURIComponent(event.target.value)}/pipeline`)}>
+                  {choices.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {t('pipeline.pickerOption', { businessId: p.businessId, title: p.title })}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {pipeline.applications.length > 0 && (
+            <div className="pipeline-columns">
+              {STAGES.map((stage) => {
+                const cards = active.filter((a) => a.stage === stage);
+                return (
+                  <section key={stage} className="pipeline-column" aria-label={t('pipeline.column', { stage: t(`applicationStage.${stage}`), count: cards.length })}>
+                    <h3 className="pipeline-column-title">
+                      <span>{t(`applicationStage.${stage}`)}</span>
+                      <span className="pipeline-column-count">{cards.length}</span>
+                    </h3>
+                    {cards.length === 0 ? (
+                      <p className="pipeline-none">{t('pipeline.none')}</p>
+                    ) : (
+                      <ul className="pipeline-cards">
+                        {cards.map((card) => (
+                          <li key={card.id}>
+                            <PipelineCardLink card={card} day={day} />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+          {archived.length > 0 && (
+            <details className="card pipeline-archived">
+              <summary>{t('pipeline.archived', { count: String(archived.length) })}</summary>
+              <ul className="pipeline-archived-list">
+                {archived.map((card) => (
+                  <li key={card.id}>
+                    <Link
+                      to={`/applications/${encodeURIComponent(card.id)}`}
+                      className="pipeline-archived-row"
+                      aria-label={t('pipeline.archivedCardName', { businessId: card.candidateBusinessId, stage: t(`applicationStage.${card.stage}`) })}
+                    >
+                      <span className="masked-id">#{card.candidateBusinessId}</span>
+                      <strong className="masked-profile">{t('applications.maskedProfile')}</strong>
+                      <span className="pipeline-archived-badges">
+                        <StageBadge stage={card.stage} />
+                        {card.archiveReason && <ArchiveReasonBadge reason={card.archiveReason} />}
+                      </span>
+                      {card.archivedAt && <span className="masked-applied">{t('pipeline.archivedOn', { date: day(card.archivedAt) })}</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <p className="pipeline-notice">
+            <LockIcon />
+            <span>{t('pipeline.notice')}</span>
+          </p>
+        </>
+      )}
+      {(draft || (pipeline && pipeline.applications.length === 0)) && (
+        <p className="back-link">
+          <Link to={`/positions/${encodeURIComponent(id)}`}>{t('pipeline.back')}</Link>
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** A masked card (brief Screen 2): the violet monospace id, "[Masked profile]" in bold, the two dates. */
+function PipelineCardLink({ card, day }: { card: PipelineCard; day: (iso: string) => string }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to={`/applications/${encodeURIComponent(card.id)}`}
+      className="pipeline-card"
+      aria-label={t('pipeline.cardName', { businessId: card.candidateBusinessId, stage: t(`applicationStage.${card.stage}`) })}
+    >
+      <span className="masked-id">#{card.candidateBusinessId}</span>
+      <strong className="masked-profile">{t('applications.maskedProfile')}</strong>
+      <span className="pipeline-card-date">{t('pipeline.applied', { date: day(card.appliedAt) })}</span>
+      <span className="pipeline-card-date">{t('pipeline.inStageSince', { date: day(card.inStageSince) })}</span>
+    </Link>
+  );
+}
