@@ -5,11 +5,11 @@ using AnewHr.Application.Common.Engine;
 using AnewHr.Application.Features.EngineProviders;
 using AnewHr.Infrastructure.Engine;
 using AnewHr.Infrastructure.Security;
-using Assembly = System.Reflection.Assembly;
 using ArchUnitNET.Domain.Dependencies;
 using Shouldly;
-using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using static AnewHr.ArchitectureTests.ArchitectureRules;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using Assembly = System.Reflection.Assembly;
 
 namespace AnewHr.ArchitectureTests;
 
