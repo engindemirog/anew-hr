@@ -15,7 +15,8 @@ namespace AnewHr.Application.Features.MatchAssessments;
 /// (<see cref="IsInvisible"/>: every format character <c>Cf</c> — soft hyphen, zero-width space, joiner and non-joiner,
 /// word joiner, <c>U+FEFF</c>, <c>U+180E</c>, bidi controls, tags — and the other default-ignorable code points: the
 /// combining grapheme joiner, variation selectors in and outside the BMP, Hangul fillers), looked for after NFC and
-/// before the fold, or an unpaired surrogate. An invisible character has no visible meaning — a joiner inside a word or a
+/// before the fold, a control character (<see cref="IsRefusedControl"/>: <c>Cc</c> other than tab, line feed and carriage
+/// return; review round 5, Info-1), or an unpaired surrogate. An invisible character has no visible meaning — a joiner inside a word or a
 /// separator between words — and every interpretation of it either let a disguise through or cost unbounded work, so the
 /// product does not interpret it in engine text: it refuses it. A well-behaved engine writes none (the instructions say
 /// so), and a refusal costs a re-ask. The explanation then has exactly one reading;</item>
@@ -38,8 +39,9 @@ namespace AnewHr.Application.Features.MatchAssessments;
 /// echo in the explanation a quote, so the answer is asked again.
 /// An answer with a refused explanation is not an answer (<see cref="MatchAssessmentAnswer.Satisfies"/>): it is asked
 /// again within the gateway's three attempts, then <i>Engine unavailable — invalid answer</i>, nothing stored (BR-05).
-/// Cost, all linear: the CV's five-word windows are hashed once per answer in its two readings, O(C) for C characters of
-/// the masked text (at most 100,000, spec 0015); each explanation (at most 500 code points) is scanned once for an
+/// Cost, linear in every case: the CV's five-word windows are hashed once per answer in its two readings, O(C) for C
+/// characters of the masked text (at most 100,000, spec 0015) — a word cut by any number of invisible characters is
+/// joined with one builder, O(its length) (review round 5, L-1); each explanation (at most 500 code points) is scanned once for an
 /// ambiguous character, then its five-word windows — at most 250 — are each one hash lookup; each row's passages (at most
 /// three of 500 characters) O(P). No search, no budget. Pure: no I/O, no clock.
 /// </summary>
@@ -119,7 +121,8 @@ public sealed class ExplanationQuoteCheck
 
     /// <summary>
     /// Whether <paramref name="explanation"/> holds a character the check refuses rather than interprets: an unpaired
-    /// surrogate (text that is not well-formed has no reading), or, after NFC, an invisible character (<see cref="IsInvisible"/>).
+    /// surrogate (text that is not well-formed has no reading), or, after NFC, an invisible character (<see cref="IsInvisible"/>)
+    /// or a control character other than tab, line feed and carriage return (<see cref="IsRefusedControl"/>).
     /// One linear scan.
     /// </summary>
     public static bool HoldsAmbiguousCharacter(string explanation)
@@ -132,7 +135,7 @@ public sealed class ExplanationQuoteCheck
 
         foreach (Rune rune in explanation.Normalize(NormalizationForm.FormC).EnumerateRunes())
         {
-            if (IsInvisible(rune))
+            if (IsInvisible(rune) || IsRefusedControl(rune))
             {
                 return true;
             }
@@ -140,6 +143,14 @@ public sealed class ExplanationQuoteCheck
 
         return false;
     }
+
+    /// <summary>
+    /// Whether a code point is a control character (<c>Cc</c>) other than tab <c>U+0009</c>, line feed <c>U+000A</c> and
+    /// carriage return <c>U+000D</c>: refused in an explanation exactly like an invisible character (review round 5,
+    /// Info-1 — the simplest fail-closed rule; how a renderer would show one is not interpreted).
+    /// </summary>
+    public static bool IsRefusedControl(Rune rune) =>
+        Rune.GetUnicodeCategory(rune) == UnicodeCategory.Control && rune.Value is not (0x09 or 0x0A or 0x0D);
 
     /// <summary>
     /// The words of <paramref name="text"/> as compared, in the reading that reads every invisible character as a joiner:
@@ -244,19 +255,28 @@ public sealed class ExplanationQuoteCheck
         return pieces;
     }
 
+    /// <summary>
+    /// The pieces joined into words: one builder per word, flushed when a piece does not join it, so a word cut by any
+    /// number of invisible characters costs O(its length) (review round 5, L-1: repeated concatenation was quadratic).
+    /// </summary>
     private static List<string> Joined(IReadOnlyList<Piece> pieces)
     {
         List<string> words = [];
+        var word = new StringBuilder();
         foreach (Piece piece in pieces)
         {
-            if (piece.JoinsPrevious)
+            if (!piece.JoinsPrevious && word.Length > 0)
             {
-                words[^1] += piece.Text;
+                words.Add(word.ToString());
+                word.Clear();
             }
-            else
-            {
-                words.Add(piece.Text);
-            }
+
+            word.Append(piece.Text);
+        }
+
+        if (word.Length > 0)
+        {
+            words.Add(word.ToString());
         }
 
         return words;
@@ -314,7 +334,7 @@ public enum ExplanationFault
     /// <summary>Plain text quoting no CV run outside the row's accepted passages.</summary>
     None,
 
-    /// <summary>An invisible character or an unpaired surrogate: refused, not interpreted (review round 4, M-1).</summary>
+    /// <summary>An invisible character, a control character or an unpaired surrogate: refused, not interpreted (review round 4, M-1; review round 5, Info-1).</summary>
     AmbiguousCharacter,
 
     /// <summary>Five consecutive CV words outside every accepted passage of the row.</summary>

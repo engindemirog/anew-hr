@@ -445,8 +445,11 @@
   has no visible meaning, so it is ambiguous: a joiner inside a word or a separator between words. Every
   interpretation of it in engine text either let a disguise through (a single reading, fix rounds 2–3) or cost
   unbounded work (searching every reading, fix round 4: seconds and gigabytes per row on a crafted CV), so the
-  product refuses it at the boundary it controls instead of interpreting it: such an explanation, or one with an
-  unpaired surrogate, fails the answer check and is asked again like a quote (below). A well-behaved engine
+  product refuses it at the boundary it controls instead of interpreting it: such an explanation, or one with a
+  control character (`Cc` other than tab `U+0009`, line feed `U+000A` and carriage return `U+000D` — e.g.
+  `U+0001`, `U+0008`, `U+007F`, `U+0085`, `U+009F`; review round 5, Info-1, the simplest fail-closed rule: how a
+  renderer would show one is not interpreted) or with an unpaired surrogate, fails the answer check and is
+  asked again like a quote (below). A well-behaved engine
   writes none — the instructions say "Write explanations in plain text without invisible or formatting
   characters" — so a refusal costs a re-ask, and masking is at least as strict as before (every explanation the
   every-reading search caught because of an invisible character is now refused before any search). The
@@ -466,14 +469,19 @@
   blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost, linear in
   every case, no search and no budget: the masked text (≤ 100,000 characters) is indexed once per answer — as
   hashed five-word windows in both readings for this check, and as collapsed, position-mapped pages for the
-  passage check (`PassageMatcher.Index`), both passed to every row (review round 2, L-3) — O(C); then each
-  explanation (≤ 500 code points) is scanned once for an invisible character or an unpaired surrogate, and its
+  passage check (`PassageMatcher.Index`), both passed to every row (review round 2, L-3) — O(C), a CV word cut
+  by any number of invisible characters included (joined with one builder per word, O(its length); review
+  round 5, L-1: repeated concatenation was quadratic); then each
+  explanation (≤ 500 code points) is scanned once for an invisible character, a refused control character or an
+  unpaired surrogate, and its
   five-word windows (≤ 250) are one hash lookup each, O(E); each row's passages (≤ 3 × 500 characters) O(P); so
   the check is O(C + Σ(E + P)) per answer, worst case included: at most 30 rows × (500 + 1,500) characters
   after one pass over 100,000. A unit test times the adversarial input of review round 4 (a CV of about 99,000
   characters of runs of `a` of random lengths 1 to 10 plus a 250-letter word; an explanation of 250 `a` joined
   by `U+200B`, refused; a plain one of 250 one-letter words) against a 200 ms bound per check (measured: under
-  1 ms each). Finding a row's passages adds at most three ordinal searches of the indexed pages (as the store
+  1 ms each); a second times a 100,000-character masked CV of one word cut 50,000 times by a soft hyphen
+  (`a`, `U+00AD`, repeated), indexed and checked once, against the same 200 ms bound (measured: 420 to 605 ms
+  before L-1's fix, 28 to 32 ms after). Finding a row's passages adds at most three ordinal searches of the indexed pages (as the store
   does for the same answer).
   **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
   reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and

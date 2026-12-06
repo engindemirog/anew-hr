@@ -415,3 +415,62 @@ public sealed class ExplanationQuoteCheckTests
         (fault, timer.Elapsed < CheckBound).ShouldBe((expected, true), $"{variant}: {timer.Elapsed.TotalMilliseconds:F1} ms");
     }
 }
+
+// Review round 5 (fix round 6).
+public sealed class ExplanationQuoteCheckRound5Tests
+{
+    private static readonly ExplanationQuoteCheck Cv = ExplanationQuoteCheck.Of(["Ran nightly batch loads into PostgreSQL and tuned the slowest queries."]);
+
+    private const string Plain = "The CV does not mention Kubernetes.";
+
+    // L-1: a CV word cut by many invisible characters is joined back in one pass, not by repeated string concatenation.
+    [Fact]
+    public void AC7_L1_a_CV_word_cut_by_50000_invisible_characters_is_indexed_and_checked_within_the_bound()
+    {
+        string page = string.Concat(Enumerable.Repeat("a­", 50_000)); // 100,000 characters, 50,000 pieces
+        ExplanationQuoteCheck.Of(["Warm up the code path once."]).Check("Warm up the code path once.", []);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+
+        ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of([page]);
+        ExplanationFault fault = cv.Check("a a a a a", []);
+
+        timer.Stop();
+        (fault, timer.Elapsed < TimeSpan.FromMilliseconds(200)).ShouldBe((ExplanationFault.Quote, true), $"{timer.Elapsed.TotalMilliseconds:F1} ms");
+    }
+
+    [Fact]
+    public void AC7_L1_the_joined_reading_of_a_word_cut_by_invisible_characters_is_one_word()
+    {
+        ExplanationQuoteCheck.Words("do­cu​men⁠ta­tion of it").ShouldBe(["documentation", "of", "it"]);
+        ExplanationQuoteCheck.Words(string.Concat(Enumerable.Repeat("a­", 1_000))).ShouldBe([new string('a', 1_000)]);
+    }
+
+    // Info-1: control characters other than tab, line feed and carriage return are refused like invisible characters.
+    [Theory]
+    [InlineData("0001")]
+    [InlineData("0008")]
+    [InlineData("007F")]
+    [InlineData("0085")]
+    [InlineData("009F")]
+    public void AC7_Info1_an_explanation_holding_a_control_character_is_refused(string hex)
+    {
+        string c = char.ConvertFromUtf32(Convert.ToInt32(hex, 16));
+
+        ExplanationQuoteCheck.HoldsAmbiguousCharacter(Plain + c).ShouldBeTrue(hex);
+        Cv.Check(Plain.Replace(" not ", " not" + c + " ", StringComparison.Ordinal), []).ShouldBe(ExplanationFault.AmbiguousCharacter, hex + " between words");
+        Cv.Check(Plain.Replace("mention", "men" + c + "tion", StringComparison.Ordinal), []).ShouldBe(ExplanationFault.AmbiguousCharacter, hex + " inside a word");
+        Cv.Check(c + Plain, []).ShouldBe(ExplanationFault.AmbiguousCharacter, hex + " at the start");
+    }
+
+    [Theory]
+    [InlineData("\t")]
+    [InlineData("\n")]
+    [InlineData("\r")]
+    [InlineData("\r\n")]
+    public void AC7_Info1_tab_line_feed_and_carriage_return_are_plain_text(string c)
+    {
+        Cv.Check("The CV" + c + "does not mention" + c + "Kubernetes.", []).ShouldBe(ExplanationFault.None);
+        Cv.Check("tuned" + c + "the slowest" + c + "queries" + c + "of it", []).ShouldBe(ExplanationFault.None);
+        Cv.Check("and" + c + "tuned the slowest" + c + "queries", []).ShouldBe(ExplanationFault.Quote);
+    }
+}
