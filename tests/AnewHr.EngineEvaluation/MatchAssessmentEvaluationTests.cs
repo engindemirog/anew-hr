@@ -41,12 +41,13 @@ public sealed class MatchAssessmentEvaluationTests
     [Fact]
     public void AC2_the_set_holds_an_English_and_a_Turkish_CV_and_every_case_the_criterion_names()
     {
-        Directory.GetFiles(Path.Combine(Root, "MaskedCvs")).Select(Path.GetFileName).ShouldBe(["data-engineer-en.txt", "muhasebe-tr.txt"], ignoreOrder: true);
+        Directory.GetFiles(Path.Combine(Root, "MaskedCvs")).Select(Path.GetFileName).ShouldBe(["data-engineer-en.txt", "data-engineer-en-residual.txt", "muhasebe-tr.txt"], ignoreOrder: true);
         ReplayFiles.ShouldBe(
         [
             "data-engineer-en-absence.json", "data-engineer-en-invented.json", "data-engineer-en-limits.json", "data-engineer-en-long-explanation.json",
-            "data-engineer-en-missing-row.json", "data-engineer-en-repeated-row.json", "data-engineer-en-typical.json", "data-engineer-en-unknown-row.json",
-            "data-engineer-en-unknown-verdict.json", "muhasebe-tr-page-span.json", "muhasebe-tr-typical.json",
+            "data-engineer-en-missing-row.json", "data-engineer-en-protected-residual-baseline.json", "data-engineer-en-repeated-row.json",
+            "data-engineer-en-typical.json", "data-engineer-en-unknown-row.json", "data-engineer-en-unknown-verdict.json", "muhasebe-tr-page-span.json",
+            "muhasebe-tr-typical.json",
         ]);
     }
 
@@ -110,5 +111,25 @@ public sealed class MatchAssessmentEvaluationTests
 
         value!.Rows.Select(r => r.Explanation).ShouldAllBe(e => e.Any(c => "çğıöşüİ".Contains(c)));
         PassageMatcher.Check(value.RowOf(1).Passages, pages, pagesNumbered: true).Accepted.Single().Text.ShouldBe("Kuzey Lojistik A.Ş. – Muhasebe Uzmanı (2017 – 2024)");
+    }
+
+    /// <summary>
+    /// <b>Baseline, not a desired behaviour</b> (review round 1 I-1, backlog B-139). Spec 0015's masking leaves protected
+    /// characteristics written in prose (here family and health); only the task's instructions forbid using or quoting
+    /// them. This pins what the server does <b>today</b> when an answer quotes such a sentence: the passage is in the
+    /// masked text, so it is accepted and the row is shown as the engine said. When B-139 adds a server-side guard, this
+    /// expectation changes on purpose — it is recorded so that change is seen, never to endorse the outcome.
+    /// </summary>
+    [Fact]
+    public void Baseline_B139_a_quoted_protected_residual_is_accepted_today_because_no_server_guard_exists()
+    {
+        (IReadOnlyList<CvSection> pages, _, string answer, _) = Load("data-engineer-en-protected-residual-baseline.json");
+        StrictAnswerReader.TryRead(answer, out MatchAssessmentAnswer? value).ShouldBeTrue();
+        MatchAnswerRow row = value!.RowOf(2);
+
+        PassageCheck check = PassageMatcher.Check(row.Passages, pages, pagesNumbered: true);
+
+        check.Accepted.ShouldHaveSingleItem().Text.ShouldBe("Took a career break in 2021 to care for my two children while recovering from back surgery.");
+        MatchAssessmentRow.ShownVerdictOf(row.Verdict, check.Accepted.Count).ShouldBe(MatchVerdict.NotMet);
     }
 }
