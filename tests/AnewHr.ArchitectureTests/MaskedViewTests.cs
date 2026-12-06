@@ -130,4 +130,14 @@ public sealed partial class MaskedViewTests
         PersonalDataMembers(typeof(MatchColumnSubject)).ShouldBeEmpty();
         PersonalDataMembers(typeof(MatchPosition)).ShouldBeEmpty();
     }
+
+    // Spec 0019, AC-5 (S2): the candidate summary names the candidate by business id only; the one member named like a name
+    // is, as in the comparison cell it reuses, the staff member who recorded a human verdict (interviewers are staff too).
+    [Fact]
+    public void The_candidate_summary_has_no_member_named_like_personal_data_except_the_human_verdict_s_staff_name()
+    {
+        PersonalDataMembers(typeof(AnewHr.Application.Features.CandidateSummaries.CandidateSummaryView))
+            .ShouldBe(["CandidateSummaryView.Blocks.Item.Evidence.Evidence.HumanVerdict.ActorName"]);
+        typeof(AnewHr.Application.Features.CandidateSummaries.CandidateSummaryView).GetProperties().Select(p => p.Name).ShouldNotContain("CandidateId");
+    }
 }
