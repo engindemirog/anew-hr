@@ -2215,7 +2215,12 @@ a.button-secondary:hover {
   padding: var(--space-3) 0 var(--space-4);
 }
 
-.match-ask > button[aria-disabled='true'] {
+/* Unavailable (no CV, no text, closed, no criteria, archived, retention ended): announced, looks it, keeps focus
+   (as Suggest from posting and Add criterion; VERIFY F1). While it runs it keeps its look and spinner. */
+.match-ask > button[aria-disabled='true']:not([aria-busy='true']) {
+  border-color: var(--color-border);
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
   cursor: not-allowed;
 }
 

@@ -44,6 +44,15 @@ describe('Criteria match styles (spec 0016, User experience, AC-10)', () => {
     expect(rulesOf('.match-criterion-text')).toMatch(/overflow-wrap:\s*anywhere/);
   });
 
+  it('makes an unavailable Assess button look unavailable, as Suggest from posting and Add criterion do, but not while it runs (VERIFY F1)', () => {
+    const unavailable = rulesOf(".match-ask > button[aria-disabled='true']:not([aria-busy='true'])");
+    expect(unavailable).toMatch(/border-color:\s*var\(--color-border\)/);
+    expect(unavailable).toMatch(/background:\s*var\(--color-border\)/);
+    expect(unavailable).toMatch(/color:\s*var\(--color-text-muted-page\)/);
+    expect(unavailable).toMatch(/cursor:\s*not-allowed/);
+    expect(rulesOf(".match-ask > button[aria-busy='true']")).toMatch(/cursor:\s*progress/);
+  });
+
   it('uses Screen 1’s two columns and stacks a row on a narrow card (container query named as its container)', () => {
     expect(rulesOf('.match-card')).toMatch(/container:\s*match-card\s*\/\s*inline-size/);
     expect(rulesOf('.match-row')).toMatch(/grid-template-columns:\s*minmax\(0, 2fr\) minmax\(0, 3fr\)/);
