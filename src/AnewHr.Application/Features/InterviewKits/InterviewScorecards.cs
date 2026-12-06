@@ -2,9 +2,12 @@ using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Security;
 using AnewHr.Application.Features.Candidates;
+using AnewHr.Application.Features.InterviewKits.Commands.SubmitScorecard;
 using AnewHr.Application.Features.Positions.Rules;
 using AnewHr.Domain.CandidateEngine;
 using Microsoft.Extensions.Logging;
+using ValidationException = NArchitecture.Core.CrossCuttingConcerns.Exception.Types.ValidationException;
+using ValidationExceptionModel = NArchitecture.Core.CrossCuttingConcerns.Exception.Types.ValidationExceptionModel;
 
 namespace AnewHr.Application.Features.InterviewKits;
 
@@ -37,6 +40,7 @@ public sealed partial class InterviewScorecards(
         ArgumentNullException.ThrowIfNull(findings);
         Guid tenantId = currentUser.TenantId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
         Guid authorId = currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
+        RequireRules(interviewDate, findings, CandidateDates.Today(clock));
         (Guid scorecardId, string businessId) = await unitOfWork.InTransactionAsync(
             async token =>
             {
@@ -71,6 +75,38 @@ public sealed partial class InterviewScorecards(
             cancellationToken);
         LogSubmitted(logger, scorecardId, applicationId, businessId, replacesId is not null);
         return applicationId;
+    }
+
+    /// <summary>
+    /// The scorecard's rules held here too, not only by the command's validator (review round 1 L-5): the interview date
+    /// today back to 90 days; a <i>Met</i> or <i>Not met</i> finding with a note of 10–1000 characters; any other note at
+    /// most 1000. Refused with the validator's codes and property names, so the screen shows them at their fields.
+    /// </summary>
+    private static void RequireRules(DateOnly interviewDate, IReadOnlyList<SubmittedFinding> findings, DateOnly today)
+    {
+        List<ValidationExceptionModel> errors = [];
+        if (!InterviewScorecard.IsInterviewDate(interviewDate, today))
+        {
+            errors.Add(new ValidationExceptionModel { Property = nameof(SubmitScorecardCommand.InterviewDate), Errors = [SubmitScorecardCommandValidator.Date] });
+        }
+
+        for (int i = 0; i < findings.Count; i++)
+        {
+            SubmittedFinding finding = findings[i];
+            bool blank = string.IsNullOrWhiteSpace(finding.Note);
+            string? code = ScorecardFinding.NeedsNote(finding.Finding) && blank ? SubmitScorecardCommandValidator.NoteRequired
+                : !blank && !ScorecardFinding.IsNote(finding.Finding, finding.Note!) ? SubmitScorecardCommandValidator.NoteLength
+                : null;
+            if (code is not null)
+            {
+                errors.Add(new ValidationExceptionModel { Property = $"{nameof(SubmitScorecardCommand.Findings)}[{i}].Note", Errors = [code] });
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new ValidationException(errors);
+        }
     }
 
     /// <summary>Ids and the business id only: never a note (AC-9).</summary>

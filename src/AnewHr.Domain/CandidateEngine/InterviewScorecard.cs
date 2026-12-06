@@ -87,6 +87,17 @@ public sealed class ScorecardFinding : ITenantOwned
     /// <summary>A <i>Met</i> or <i>Not met</i> finding needs a note of 10–1000 characters, as a matrix verdict needs its evidence.</summary>
     public static bool NeedsNote(InterviewFinding finding) => finding is InterviewFinding.Met or InterviewFinding.NotMet;
 
+    /// <summary>
+    /// Whether <paramref name="note"/> is a note this finding may carry: 10–1000 characters after trimming for a <i>Met</i> or
+    /// <i>Not met</i> finding, 1–1000 for the others (code points).
+    /// </summary>
+    public static bool IsNote(InterviewFinding finding, string note)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        int length = InterviewTexts.LengthOf(note);
+        return length >= (NeedsNote(finding) ? InterviewTexts.NoteMin : 1) && length <= InterviewTexts.NoteMax;
+    }
+
     public Guid ScorecardId { get; private set; }
 
     public Guid TenantId { get; private set; }

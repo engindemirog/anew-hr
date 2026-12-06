@@ -6,6 +6,7 @@ using AnewHr.Domain.Identity;
 using AnewHr.UnitTests.Support;
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
+using ValidationException = NArchitecture.Core.CrossCuttingConcerns.Exception.Types.ValidationException;
 
 namespace AnewHr.UnitTests.InterviewKits;
 
@@ -163,6 +164,66 @@ public sealed class InterviewScorecardTests
         bed.Kits.OnLock = () => bed.Match.Subject = bed.Match.Subject with { Archived = false, RetentionEndsOn = bed.Today.AddDays(-1) };
         (await Should.ThrowAsync<ConflictException>(() => bed.SubmitAsync(bed.Today, null, bed.AllNotCovered))).Code.ShouldBe(ConflictException.KitRetentionEnded);
         bed.Kits.Scorecards.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(1)] // tomorrow
+    [InlineData(-91)] // 91 days back
+    public async Task L5_the_service_itself_refuses_an_interview_date_outside_today_back_to_90_days(int days)
+    {
+        // Review round 1 L-5: the rules hold in SubmitAsync too, not only in the command validator.
+        var bed = new KitTestBed();
+        ValidationException refused = await Should.ThrowAsync<ValidationException>(() => bed.SubmitAsync(bed.Today.AddDays(days), null, bed.AllNotCovered));
+        refused.Errors.ShouldHaveSingleItem().Errors.ShouldBe([SubmitScorecardCommandValidator.Date]);
+        bed.Kits.Scorecards.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(InterviewFinding.Met, null, SubmitScorecardCommandValidator.NoteRequired)]
+    [InlineData(InterviewFinding.NotMet, "   ", SubmitScorecardCommandValidator.NoteRequired)]
+    [InlineData(InterviewFinding.Met, "123456789", SubmitScorecardCommandValidator.NoteLength)]
+    [InlineData(InterviewFinding.NotMet, " 123456789 ", SubmitScorecardCommandValidator.NoteLength)]
+    public async Task L5_the_service_itself_refuses_a_met_or_not_met_finding_without_a_note_of_10_to_1000(InterviewFinding finding, string? note, string code)
+    {
+        var bed = new KitTestBed();
+        IReadOnlyList<KitTestBed.ScorecardFindingTemplate> findings = [new(bed.Criteria[0].Id, finding, note), .. bed.AllNotCovered.Skip(1)];
+
+        ValidationException refused = await Should.ThrowAsync<ValidationException>(() => bed.SubmitAsync(bed.Today, null, findings));
+
+        var error = refused.Errors.ShouldHaveSingleItem();
+        error.Property.ShouldBe("Findings[0].Note");
+        error.Errors.ShouldBe([code]);
+        bed.Kits.Scorecards.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(InterviewFinding.NotMet)]
+    [InlineData(InterviewFinding.NotCovered)]
+    public async Task L5_the_service_itself_refuses_a_note_over_1000(InterviewFinding finding)
+    {
+        var bed = new KitTestBed();
+        IReadOnlyList<KitTestBed.ScorecardFindingTemplate> findings = [.. bed.AllNotCovered.Take(3), new(bed.Criteria[3].Id, finding, new string('n', 1001))];
+
+        ValidationException refused = await Should.ThrowAsync<ValidationException>(() => bed.SubmitAsync(bed.Today, null, findings));
+
+        var error = refused.Errors.ShouldHaveSingleItem();
+        error.Property.ShouldBe("Findings[3].Note");
+        error.Errors.ShouldBe([SubmitScorecardCommandValidator.NoteLength]);
+        bed.Kits.Scorecards.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task L5_the_service_accepts_the_bounds()
+    {
+        var bed = new KitTestBed();
+        await bed.SubmitAsync(bed.Today.AddDays(-90), null,
+        [
+            new(bed.Criteria[0].Id, InterviewFinding.Met, "1234567890"),
+            new(bed.Criteria[1].Id, InterviewFinding.NotMet, new string('n', 1000)),
+            new(bed.Criteria[2].Id, InterviewFinding.StillUnclear, "short"),
+            new(bed.Criteria[3].Id, InterviewFinding.NotCovered, null),
+        ]);
+        bed.Kits.Scorecards.ShouldHaveSingleItem().Notes.Count.ShouldBe(3);
     }
 
     [Fact]
