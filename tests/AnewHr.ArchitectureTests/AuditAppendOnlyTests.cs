@@ -282,4 +282,43 @@ public sealed class AuditAppendOnlyTests
             .Distinct()
             .ShouldBe(["AnewHr.Persistence.Repositories.AuditLog", "AnewHr.Persistence.Contexts.AnewHrDbContext", .. configurations], ignoreOrder: true);
     }
+
+    // Spec 0023, AC-2 and AC-7: the key change records and the call records follow the same rules: append only, no text at
+    // all (no key, name, business id or item), no date but their own. Besides its log, the key list reads both (who
+    // created or revoked a key is on the key row itself; the newest call record is "last used").
+    public static TheoryData<Type, Type, string, string[]> IntegrationRecords => new()
+    {
+        { typeof(IntegrationKeyChangeRecord), typeof(IIntegrationKeyChangeLog), "AnewHr.Persistence.Repositories.IntegrationKeyChangeLog", [] },
+        { typeof(IntegrationCallRecord), typeof(IIntegrationCallLog), "AnewHr.Persistence.Repositories.IntegrationCallLog", ["AnewHr.Persistence.Repositories.IntegrationKeyRepository"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(IntegrationRecords))]
+    public void An_integration_record_log_port_only_appends_and_the_record_cannot_be_altered_and_holds_no_text(Type record, Type port, string log, string[] readers)
+    {
+        _ = log;
+        _ = readers;
+        port.GetMethods().Select(m => m.Name).ShouldBe(["Append"]);
+        PropertyInfo[] properties = record.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        properties.ShouldNotBeEmpty();
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        record.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Where(p => p.PropertyType == typeof(string) || p.PropertyType == typeof(byte[])).Select(p => p.Name).ShouldBeEmpty("no key, name or item can enter the record");
+        properties.Where(p => (Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) is var t && (t == typeof(DateOnly) || t == typeof(DateTime) || (t == typeof(DateTimeOffset) && p.Name != "At")))
+            .Select(p => p.Name).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(IntegrationRecords))]
+    public void Only_its_log_the_context_its_configuration_and_its_readers_touch_an_integration_record_in_persistence(Type record, Type port, string log, string[] readers)
+    {
+        _ = port;
+        Architecture.Types
+            .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Persistence", StringComparison.Ordinal) && !t.Namespace.FullName.Contains(".Migrations", StringComparison.Ordinal))
+            .Where(t => t.Dependencies.Any(d => d.Target.FullName == record.FullName))
+            .Select(t => t.FullName.Split('+')[0])
+            .Distinct()
+            .ShouldBe([log, "AnewHr.Persistence.Contexts.AnewHrDbContext", $"AnewHr.Persistence.Configurations.{record.Name}Configuration", .. readers], ignoreOrder: true);
+    }
 }

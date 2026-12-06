@@ -328,3 +328,38 @@ namespace AnewHr.ArchitectureTests.Planted.ImportReaders
         public byte[] Read(string path) => System.IO.File.ReadAllBytes(path);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.IntegrationRequests
+{
+    /// <summary>Spec 0023, AC-6: a request that a key and a staff token could both answer.</summary>
+    public sealed record StaffRequestAcceptingAKey : IRequest<int>, AnewHr.Application.Common.Security.IIntegrationRequest, NArchitecture.Core.Application.Pipelines.Authorization.ISecuredRequest
+    {
+        public AnewHr.Domain.Identity.IntegrationPermission Permission => AnewHr.Domain.Identity.IntegrationPermission.ReadPositions;
+
+        public string[] Roles => ["Admin"];
+    }
+
+    /// <summary>Spec 0023, AC-6: an anonymous request that also takes a key.</summary>
+    public sealed record AnonymousRequestAcceptingAKey : IRequest<int>, AnewHr.Application.Common.Security.IIntegrationRequest, AnewHr.Application.Common.Security.IAnonymousRequest
+    {
+        public AnewHr.Domain.Identity.IntegrationPermission Permission => AnewHr.Domain.Identity.IntegrationPermission.ReadPositions;
+    }
+
+    /// <summary>Spec 0023, AC-6: an integration request declaring no listed permission.</summary>
+    public sealed record IntegrationRequestWithoutPermission : IRequest<int>, AnewHr.Application.Common.Security.IIntegrationRequest
+    {
+        public AnewHr.Domain.Identity.IntegrationPermission Permission => (AnewHr.Domain.Identity.IntegrationPermission)99;
+    }
+
+    /// <summary>Spec 0023, AC-5: a handler reading the presented key itself instead of the behaviour.</summary>
+    public sealed class HandlerReadingTheKey(AnewHr.Application.Common.Security.IIntegrationCredential credential)
+    {
+        public bool Presented => credential.Presented is not null;
+    }
+
+    /// <summary>Spec 0023, AC-9: a hasher comparing hashes with an early-exit comparison.</summary>
+    public sealed class EarlyExitHasher
+    {
+        public bool Matches(byte[] stored, byte[] computed) => stored.AsSpan().SequenceEqual(computed);
+    }
+}
