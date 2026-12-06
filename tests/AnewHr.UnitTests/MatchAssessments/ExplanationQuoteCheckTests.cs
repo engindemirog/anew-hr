@@ -103,7 +103,7 @@ public sealed class ExplanationQuoteCheckTests
 
     [Theory]
     [InlineData("Defined the financial reporting workflow.")] // "ﬁ" / "ﬂ" ligatures in the CV, plain letters here
-    [InlineData("Operated Kafka clusters for the billing team.")] // a full-width word in the CV
+    [InlineData("Operated Kafka clusters for the billing.")] // a full-width word in the CV (every window holds it)
     [InlineData("Wrote documentation for the internal billing.")] // a soft hyphen inside a CV word
     [InlineData("Led migration of the reporting stack.")] // a zero-width joiner inside a CV word
     [InlineData("Wrote docu​men­tation for the internal billing.")] // format characters inside the explanation's word
