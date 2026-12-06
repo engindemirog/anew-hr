@@ -227,7 +227,7 @@ public sealed class EvidenceRedactorTests
             "Mavi Liman Lojistik A.Ş. – Kıdemli Muhasebe Uzmanı (03.2019 – Günümüz)",
             "Aylık kapanış süresini 5 günden 3 güne indirdim.",
         ]);
-        masked[1].Text.Split('\n')[4].ShouldBe("Referans: [name] [name] için [phone] veya [phone]");
+        masked[1].Text.Split('\n')[4].ShouldBe("Referans: [personal detail]"); // fix round 7 (triage R7-T1, VERIFY R5-F1)
         masked[1].Text.Split('\n')[5].ShouldBe("Kişisel site: [link]");
     }
 

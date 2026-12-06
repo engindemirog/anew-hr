@@ -26,7 +26,8 @@ public sealed record CvIdentity(string FullName, string? Email, string? Phone)
 /// or plural, or English plural, suffix of the last word, fix round 6) or a line made only of heading words (never a
 /// guess that a line looks like a heading: fix round 4, R-06; a line saying references are given on request stays) — a
 /// personal-details or contact block at most 12 lines, a references block to the end of the text (fix round 5) unless
-/// its heading is a job's label (fix round 6) — a full date standing alone in the
+/// its heading is a job's label (fix round 6), which ends at the next work-date range or after 5 lines (fix round 7), and
+/// a references label with its value on the line keeps the label only (fix round 7) — a full date standing alone in the
 /// CV's header, and an address (a labelled address, a street word with its name and number, a postcode beside a
 /// city);</item>
 /// <item>sentences: a plain statement of family or birth status;</item>
@@ -66,6 +67,14 @@ public static partial class EvidenceRedactor
     /// words, or the end of the text.
     /// </summary>
     private const int BlockLines = 12;
+
+    /// <summary>
+    /// A job's references label (<see cref="IsJobReferenceLabel"/>) masks at most this many lines: a referee's name, title,
+    /// company, phone and e-mail. Its block ends earlier at a line holding a work-date range (the next job) or a listed
+    /// heading (fix round 7, R-06, VERIFY R5-F2: the 12-line cap was a line count, not a structural end, and took the
+    /// next two jobs).
+    /// </summary>
+    private const int JobLabelLines = 5;
 
     /// <summary>Headings whose block is third parties' data (folded keys of <see cref="PersonalHeadings"/>): uncapped.</summary>
     internal static readonly HashSet<string> ReferencesHeadings = new(StringComparer.Ordinal)
@@ -126,12 +135,15 @@ public static partial class EvidenceRedactor
         JoinSplitPhones(lines, context);
         JoinWrappedHandles(lines);
         JoinWrappedLetterSpacedNames(lines, context);
-        bool[] whole = WholeLines(lines, blocks, deadline);
+        string?[] labelOnly = new string?[lines.Length];
+        bool[] whole = WholeLines(lines, blocks, deadline, labelOnly);
         for (int i = 0; i < lines.Length; i++)
         {
             deadline?.Invoke();
             string indent = lines[i][..(lines[i].Length - lines[i].TrimStart().Length)];
-            lines[i] = whole[i] ? indent + PersonalDetailMarker : RedactLine(lines[i], context);
+            lines[i] = whole[i] ? indent + PersonalDetailMarker
+                : labelOnly[i] is { } label ? label + " " + PersonalDetailMarker
+                : RedactLine(lines[i], context);
         }
 
         return string.Join('\n', lines);
@@ -444,6 +456,9 @@ public static partial class EvidenceRedactor
 
     private const int MinStemLetters = 3;
 
+    /// <summary>The suffixes of <see cref="Suffixes"/>, for the tests of <see cref="SuffixForms"/> (fix round 7, review round 7 Info-2).</summary>
+    internal static IReadOnlyList<string> SuffixList { get; } = [.. Suffixes.Select(s => s.Suffix)];
+
     /// <summary>A key and each form of it with one suffix of <see cref="Suffixes"/> removed from its last word.</summary>
     internal static IEnumerable<string> SuffixForms(string key)
     {
@@ -512,10 +527,19 @@ public static partial class EvidenceRedactor
 
         /// <summary>The last listed section heading read was a jobs section (<see cref="ExperienceHeadings"/>; fix round 6).</summary>
         public bool InExperience { get; set; }
+
+        /// <summary>The open block is a job's references label: it ends at a work-date range (fix round 7).</summary>
+        public bool JobLabel { get; set; }
+
+        /// <summary>The open block is an uncapped references block (fix round 7, review round 7 Low-1).</summary>
+        public bool InReferences { get; set; }
     }
 
-    /// <summary>The lines replaced whole by the personal-detail marker.</summary>
-    private static bool[] WholeLines(string[] lines, Blocks blocks, Action? deadline)
+    /// <summary>
+    /// The lines replaced whole by the personal-detail marker; <paramref name="labelOnly"/> gets, for a references label
+    /// with its value on the same line, the label to keep before the marker (fix round 7, VERIFY R5-F1).
+    /// </summary>
+    private static bool[] WholeLines(string[] lines, Blocks blocks, Action? deadline, string?[] labelOnly)
     {
         bool[] whole = new bool[lines.Length];
         bool previousBlank = true; // a page starts as after a blank line
@@ -547,11 +571,27 @@ public static partial class EvidenceRedactor
             {
                 bool references = personalHeading && IsListed(ReferencesHeadings, key);
                 bool jobLabel = references && IsJobReferenceLabel(lines[i], key, blocks, afterBlank);
+
+                // A personal or contact heading inside an uncapped references block keeps it uncapped (fix round 7,
+                // review round 7 Low-1): the referees after it are still third parties' data.
+                bool nested = personalHeading && blocks.PersonalLeft > 0 && blocks.InReferences;
                 blocks.HeaderLeft = 0;
-                blocks.PersonalLeft = !personalHeading ? 0 : references && !jobLabel ? int.MaxValue : BlockLines;
+                blocks.PersonalLeft = !personalHeading ? 0
+                    : jobLabel ? JobLabelLines
+                    : references || nested ? int.MaxValue
+                    : BlockLines;
                 blocks.PendingValues = 0;
                 blocks.InExperience = jobLabel || (!personalHeading && IsListed(ExperienceHeadings, key));
+                blocks.JobLabel = jobLabel;
+                blocks.InReferences = personalHeading && !jobLabel && (references || nested);
                 continue;
+            }
+
+            if (blocks.JobLabel && blocks.PersonalLeft > 0 && WorkDateRangePattern().IsMatch(folded))
+            {
+                // The next job: a job label's block ends here and the line is read as any other (fix round 7, VERIFY R5-F2).
+                blocks.PersonalLeft = 0;
+                blocks.JobLabel = false;
             }
 
             if (Labels.Contains(bare, StringComparer.Ordinal)
@@ -580,6 +620,8 @@ public static partial class EvidenceRedactor
                 continue;
             }
 
+            labelOnly[i] = ReferenceValueLabel(lines[i], bare);
+
             if (blocks.HeaderLeft > 0)
             {
                 blocks.HeaderLeft--;
@@ -591,6 +633,37 @@ public static partial class EvidenceRedactor
 
         return whole;
     }
+
+    /// <summary>
+    /// A references label with its value on the same line (<c>Referans: &lt;name&gt; — &lt;title&gt;, &lt;phone&gt;</c>,
+    /// <c>Reference: &lt;name&gt;, &lt;title&gt; at &lt;company&gt;</c>): the label as written, up to its colon, to keep
+    /// before the marker; the value is masked whole (fix round 7, VERIFY R5-F1). A line saying references are given on
+    /// request stays. Null for any other line.
+    /// </summary>
+    private static string? ReferenceValueLabel(string original, string bare)
+    {
+        Match match = ReferenceValuePattern().Match(bare);
+        if (!match.Success || !ReferencesHeadings.Contains(match.Groups["key"].Value) || OnRequestPattern().IsMatch(match.Groups["tail"].Value))
+        {
+            return null;
+        }
+
+        int colon = original.IndexOfAny([':', '：']);
+        return colon < 0 ? null : original[..(colon + 1)];
+    }
+
+    /// <summary>A one-word label, a colon and a value (folded, bare): the label is checked against <see cref="ReferencesHeadings"/>.</summary>
+    [GeneratedRegex(@"^(?<key>\p{L}+)[ \t]*[:：][ \t]*(?<tail>\S.*)$", Options, MatchTimeoutMilliseconds)]
+    private static partial Regex ReferenceValuePattern();
+
+    /// <summary>
+    /// A work-date range (folded): a year, optionally after a month or <c>MM/</c>, then a dash or <i>to</i> / <i>until</i>,
+    /// then a year in the same forms or an open end (<i>present</i>, <i>current</i>, <i>halen</i>, <i>günümüz</i>,
+    /// <i>devam ediyor</i>, …): <c>2017 – 2021</c>, <c>Mart 2017 – Mart 2021</c>, <c>03/2017 – 03/2021</c>,
+    /// <c>Jan 2019 – Present</c>, <c>2021 – devam ediyor</c>. It ends a job label's block (fix round 7, VERIFY R5-F2).
+    /// </summary>
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:(?:" + Months + @")\.?[ \t]+|\d{1,2}[./])?(?:19|20)\d{2}(?:[ \t]*[-–—][ \t]*|[ \t]+(?:to|until|till)[ \t]+)(?:(?:(?:" + Months + @")\.?[ \t]+|\d{1,2}[./])?(?:19|20)\d{2}(?![\p{N}])|(?:present|current|now|today|date|ongoing|halen|hala|gunumuz|devam ediyor|devam|simdi|su an)(?![\p{L}\p{N}]))", Options, MatchTimeoutMilliseconds)]
+    private static partial Regex WorkDateRangePattern();
 
     /// <summary>Whether the next non-empty line is a label too, or a value of <paramref name="label"/>.</summary>
     private static bool NextIsValueOrLabel(string[] lines, int index, string label)
@@ -645,7 +718,8 @@ public static partial class EvidenceRedactor
     /// A references heading that is a job's label, not a section (fix round 6, review round 6 M-1): the singular key
     /// (<c>Referans:</c>, <c>Reference:</c>, <c>Referee:</c>) with a trailing colon, not in capitals, inside a jobs
     /// section (<see cref="ExperienceHeadings"/>), directly after a line of it (no blank line before it, not the first
-    /// line of a page). Its block keeps the 12-line cap; any other references heading opens the uncapped block.
+    /// line of a page). Its block ends at a work-date range, a listed heading or after <see cref="JobLabelLines"/> lines
+    /// (fix round 7); any other references heading opens the uncapped block.
     /// </summary>
     private static bool IsJobReferenceLabel(string original, string key, Blocks blocks, bool afterBlank)
     {

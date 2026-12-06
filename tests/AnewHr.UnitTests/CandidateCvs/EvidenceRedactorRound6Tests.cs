@@ -116,11 +116,13 @@ public sealed class EvidenceRedactorRound6Tests
     [InlineData("Work Experience", "Reference:")]
     [InlineData("Deneyim", "Referee:")]
     [InlineData("Professional Experience", "Reference:")]
-    public void AC4_M1_a_singular_reference_label_under_a_job_keeps_the_twelve_line_cap(string section, string label)
+    public void AC4_M1_a_singular_reference_label_under_a_job_does_not_open_the_uncapped_block(string section, string label)
     {
         string text = $"{section}\nMuhasebe Uzmanı, Ege Lojistik A.Ş. (2018 – 2023)\n{label}\nMert Yalçınkaya\n0 (532) 000 11 22\n{JobTail}\n{Employer}";
 
-        Mask(text).ShouldBe($"{section}\nMuhasebe Uzmanı, Ege Lojistik A.Ş. (2018 – 2023)\n{label}\n{Masked(12)}\n{Employer}");
+        // Fix round 7 (triage R7-T1, VERIFY R5-F2): the job label's block ends after 5 lines (no date range here).
+        string rest = string.Join('\n', JobTail.Split('\n').Skip(3));
+        Mask(text).ShouldBe($"{section}\nMuhasebe Uzmanı, Ege Lojistik A.Ş. (2018 – 2023)\n{label}\n{Masked(5)}\n{rest}\n{Employer}");
     }
 
     private static readonly string FourReferees = string.Join('\n', Enumerable.Range(1, 4).SelectMany(i => new[]
@@ -147,7 +149,8 @@ public sealed class EvidenceRedactorRound6Tests
     {
         string text = $"İş Deneyimi\nMuhasebe Uzmanı, Ege Lojistik A.Ş. (2018 – 2023)\nReferans: Mert Yalçınkaya\n{JobTail}\n{Employer}";
 
-        Mask(text).ShouldBe(text);
+        // Fix round 7 (triage R7-T1, VERIFY R5-F1): the value on the label's line is masked; the lines after it are kept.
+        Mask(text).ShouldBe(text.Replace("Referans: Mert Yalçınkaya", "Referans: [personal detail]", StringComparison.Ordinal));
     }
 
     [Fact]
