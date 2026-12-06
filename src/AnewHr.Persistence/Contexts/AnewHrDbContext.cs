@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using AnewHr.Application.Common.Security;
 using AnewHr.Domain.Audit;
+using AnewHr.Domain.CandidateEngine;
 using AnewHr.Domain.Common;
 using AnewHr.Domain.Engine;
 using AnewHr.Domain.Identity;
@@ -69,6 +70,21 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     /// <summary>Spec 0015: the append-only record of CV changes.</summary>
     public DbSet<CandidateCvRecord> CandidateCvRecords => Set<CandidateCvRecord>();
+
+    /// <summary>Spec 0016: match assessments and their rows (append-only).</summary>
+    public DbSet<MatchAssessment> MatchAssessments => Set<MatchAssessment>();
+
+    public DbSet<MatchAssessmentRow> MatchAssessmentRows => Set<MatchAssessmentRow>();
+
+    /// <summary>Spec 0016: a row's sealed words, deleted with the CV they came from.</summary>
+    public DbSet<MatchAssessmentEvidence> MatchAssessmentEvidence => Set<MatchAssessmentEvidence>();
+
+    /// <summary>Spec 0016: human verdicts and their notes (append-only).</summary>
+    public DbSet<HumanVerdict> HumanVerdicts => Set<HumanVerdict>();
+
+    public DbSet<HumanVerdictNote> HumanVerdictNotes => Set<HumanVerdictNote>();
+
+    internal DbSet<Configurations.MatchAssessmentClaim> MatchAssessmentClaims => Set<Configurations.MatchAssessmentClaim>();
 
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 

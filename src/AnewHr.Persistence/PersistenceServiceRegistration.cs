@@ -54,6 +54,8 @@ public static class PersistenceServiceRegistration
         services.AddScoped<ISuggestionDecisionLog, SuggestionDecisionLog>();
         services.AddScoped<ICandidateCvRepository, CandidateCvRepository>();
         services.AddScoped<ICandidateCvLog, CandidateCvLog>();
+        services.AddScoped<IMatchAssessmentRepository, MatchAssessmentRepository>();
+        services.AddScoped<IMatchSubjectReader, MatchSubjectReader>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }
