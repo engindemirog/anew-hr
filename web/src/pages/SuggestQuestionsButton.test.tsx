@@ -154,7 +154,7 @@ describe('Suggest interview questions (spec 0018, AC-4, AC-5, AC-10)', () => {
     const button = await suggestButton();
     await user.click(button);
     const dialog = await screen.findByRole('dialog', { name: 'Replace the suggestions?' });
-    expect(dialog).toHaveTextContent('2 suggestions are not decided yet. New suggestions replace them; the kit’s questions stay. This is a paid call.');
+    expect(dialog).toHaveTextContent('2 suggestions not yet reviewed will be replaced. The interview kit stays as it is.');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(button);

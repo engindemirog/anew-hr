@@ -30,7 +30,8 @@ describe('Replace kit suggestions dialog (spec 0018, AC-5, AC-10)', () => {
     const { dialog, container } = await openWith(TWO);
 
     expect(dialog).toHaveAccessibleName('Replace the suggestions?');
-    expect(within(dialog).getByText('2 suggestions are not decided yet. New suggestions replace them; the kit’s questions stay. This is a paid call.')).toBeInTheDocument();
+    // The spec's sentence exactly, and nothing more (VERIFY r1 F-3).
+    expect(dialog.querySelector('.replace-suggestions-body')!.textContent).toBe('2 suggestions not yet reviewed will be replaced. The interview kit stays as it is.');
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus());
     expect(rawKeysIn(container)).toEqual([]);
   });
@@ -38,7 +39,7 @@ describe('Replace kit suggestions dialog (spec 0018, AC-5, AC-10)', () => {
   it('uses the singular for one', async () => {
     const { dialog } = await openWith([aKitSuggestion()]);
 
-    expect(dialog).toHaveTextContent('1 suggestion is not decided yet. New suggestions replace it; the kit’s questions stay. This is a paid call.');
+    expect(dialog.querySelector('.replace-suggestions-body')!.textContent).toBe('1 suggestion not yet reviewed will be replaced. The interview kit stays as it is.');
   });
 
   it('sends nothing when cancelled, giving focus back to the button', async () => {
@@ -69,5 +70,6 @@ describe('Replace kit suggestions dialog (spec 0018, AC-5, AC-10)', () => {
     await user.tab();
     expect(dialog.contains(document.activeElement)).toBe(true);
     expect(within(dialog).getByRole('button', { name: 'Yeniden öner' })).toBeInTheDocument();
+    expect(dialog.querySelector('.replace-suggestions-body')!.textContent).toBe('Henüz incelenmemiş 2 öneri yenileriyle değiştirilecek. Mülakat kiti olduğu gibi kalır.');
   });
 });
