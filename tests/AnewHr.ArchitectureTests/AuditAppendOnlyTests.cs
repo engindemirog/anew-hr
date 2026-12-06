@@ -169,10 +169,11 @@ public sealed class AuditAppendOnlyTests
     // business id (checked to be one, in the domain and by the database) and its only date is its own time; the
     // rationale is the one free text, kept in its own row beside the entry.
     // Amended by plan 0013 (A-1): the port has a second Append overload, for engine entries; it still only appends.
+    // Amended by plan 0021 (A-3): a third, for export entries; it still only appends.
     [Fact]
     public void The_audit_log_port_only_appends()
     {
-        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append), nameof(IAuditLog.Append)]);
+        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append), nameof(IAuditLog.Append), nameof(IAuditLog.Append)]);
         typeof(IAuditLog).GetMethods().ShouldAllBe(m => m.ReturnType == typeof(void) && m.GetParameters()[0].ParameterType == typeof(AuditLogEntry));
     }
 
@@ -204,11 +205,32 @@ public sealed class AuditAppendOnlyTests
     public static TheoryData<Type, string[]> AuditLogTypes => new()
     {
         // The rationale's configuration names the entry it belongs to (its foreign key).
-        // Spec 0013: the engine details' configuration names the entry too (its foreign key).
-        { typeof(AuditLogEntry), ["AnewHr.Persistence.Configurations.AuditLogEntryConfiguration", "AnewHr.Persistence.Configurations.AuditRationaleConfiguration", "AnewHr.Persistence.Configurations.AuditEngineDetailConfiguration"] },
+        // Spec 0013: the engine details' configuration names the entry too (its foreign key). Spec 0021: so do the export details'.
+        {
+            typeof(AuditLogEntry),
+            [
+                "AnewHr.Persistence.Configurations.AuditLogEntryConfiguration", "AnewHr.Persistence.Configurations.AuditRationaleConfiguration",
+                "AnewHr.Persistence.Configurations.AuditEngineDetailConfiguration", "AnewHr.Persistence.Configurations.AuditExportDetailConfiguration",
+            ]
+        },
         { typeof(AuditRationale), ["AnewHr.Persistence.Configurations.AuditRationaleConfiguration"] },
         { typeof(AuditEngineDetail), ["AnewHr.Persistence.Configurations.AuditEngineDetailConfiguration"] },
+        { typeof(AuditExportDetail), ["AnewHr.Persistence.Configurations.AuditExportDetailConfiguration"] },
     };
+
+    // Spec 0021, AC-5: an export entry's details cannot change once made and hold two numbers only — no candidate, no
+    // title, no file name, no text and no date at all.
+    [Fact]
+    public void Export_details_cannot_be_altered_once_made_and_hold_only_two_counts()
+    {
+        PropertyInfo[] properties = typeof(AuditExportDetail).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        typeof(AuditExportDetail).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Select(p => (p.Name, p.PropertyType)).ShouldBe(
+            [("AuditEntryId", typeof(Guid)), ("TenantId", typeof(Guid)), ("RowsWritten", typeof(short)), ("RowsLeftOut", typeof(short))], ignoreOrder: true);
+    }
 
     // Spec 0013, AC-8: an engine entry's details cannot change once made and hold no prompt, answer, key or personal
     // data: their only texts are the model id and the engine version, each of a fixed shape (domain and database), and

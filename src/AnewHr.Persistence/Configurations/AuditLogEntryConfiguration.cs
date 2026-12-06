@@ -14,7 +14,8 @@ namespace AnewHr.Persistence.Configurations;
 /// entry may be about no application (an engine call or a set-up change): the application's columns are then all
 /// empty, and all set for a decision (<c>ck_audit_log_entries_subject</c>). Spec 0020: a forward move's reason code
 /// and a bulk move's shared reference; the checks hold the reason to a forward step and its target's list (plan
-/// 0020, amendment A-4), and a bulk reference to an entry with a reason.
+/// 0020, amendment A-4), and a bulk reference to an entry with a reason. Spec 0021: an export entry names its position
+/// and nothing else of an application (plan 0021, A-2); its counts live beside it in <c>audit_export_details</c>.
 /// </summary>
 internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<AuditLogEntry>
 {
@@ -32,10 +33,13 @@ internal sealed class AuditLogEntryConfiguration : IEntityTypeConfiguration<Audi
             t.HasCheckConstraint("ck_audit_log_entries_archived", "(action = 'ApplicationArchived') = (archive_reason IS NOT NULL)");
             t.HasCheckConstraint("ck_audit_log_entries_candidate_business_id", "candidate_business_id ~ '^A-[0-9]{4,10}$'");
             string decisions = string.Join(',', Enum.GetValues<AuditAction>().Where(a => a.IsApplicationDecision()).Select(a => $"'{a}'"));
+            string exports = string.Join(',', Enum.GetValues<AuditAction>().Where(a => a.IsExport()).Select(a => $"'{a}'"));
             t.HasCheckConstraint(
                 "ck_audit_log_entries_subject",
                 $"CASE WHEN action IN ({decisions})" +
                 " THEN application_id IS NOT NULL AND candidate_id IS NOT NULL AND candidate_business_id IS NOT NULL AND position_id IS NOT NULL AND from_stage IS NOT NULL AND to_stage IS NOT NULL" +
+                $" WHEN action IN ({exports})" +
+                " THEN application_id IS NULL AND candidate_id IS NULL AND candidate_business_id IS NULL AND position_id IS NOT NULL AND from_stage IS NULL AND to_stage IS NULL AND archive_reason IS NULL" +
                 " ELSE application_id IS NULL AND candidate_id IS NULL AND candidate_business_id IS NULL AND position_id IS NULL AND from_stage IS NULL AND to_stage IS NULL AND archive_reason IS NULL END");
             t.HasCheckConstraint("ck_audit_log_entries_move_reason", $"move_reason IN ({string.Join(',', Enum.GetNames<MoveReason>().Select(n => $"'{n}'"))})");
             t.HasCheckConstraint("ck_audit_log_entries_move_reason_action", "move_reason IS NULL OR action = 'ApplicationMoved'");

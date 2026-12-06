@@ -85,6 +85,9 @@ public sealed class InMemoryEngineStore(ICurrentUser currentUser) : IEngineProvi
         _pending.Add((entry, detail));
     }
 
+    public void Append(AuditLogEntry entry, AuditExportDetail detail) =>
+        throw new InvalidOperationException("The engine appends no export.");
+
     private int _transactions;
 
     /// <summary>True while a <see cref="InTransactionAsync"/> runs (spec 0014, B-85 guard).</summary>

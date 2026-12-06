@@ -102,6 +102,20 @@ public sealed partial class AuditLogEntry : ITenantOwned
         return new AuditLogEntry(id, tenantId, actorUserId, action, at.ToUniversalTime(), null, null, null, null, null, null, null, null, null);
     }
 
+    /// <summary>
+    /// The entry for an export of a position's applications (spec 0021, Clarify, Recorded): who, when and which position
+    /// only — no application, candidate, stage or text; the counts go into its <see cref="AuditExportDetail"/>.
+    /// </summary>
+    public static AuditLogEntry ForExport(Guid id, Guid tenantId, Guid actorUserId, Guid positionId, DateTimeOffset at)
+    {
+        if (positionId == Guid.Empty)
+        {
+            throw new ArgumentException("An export entry names its position.", nameof(positionId));
+        }
+
+        return new AuditLogEntry(id, tenantId, actorUserId, AuditAction.ApplicationsExported, at.ToUniversalTime(), null, null, null, positionId, null, null, null, null, null);
+    }
+
     public Guid Id { get; }
 
     /// <summary>The order of writing, given by the database (an identity column): later entries have larger numbers.</summary>
@@ -115,7 +129,7 @@ public sealed partial class AuditLogEntry : ITenantOwned
 
     public DateTimeOffset At { get; }
 
-    /// <summary>Set for an application decision; empty for an engine entry (spec 0013).</summary>
+    /// <summary>Set for an application decision; empty for an engine entry (spec 0013) and an export entry (spec 0021).</summary>
     public Guid? ApplicationId { get; }
 
     public Guid? CandidateId { get; }
@@ -123,6 +137,7 @@ public sealed partial class AuditLogEntry : ITenantOwned
     /// <summary><c>A-NNNN</c>: the candidate as logs and the audit log name them (docs/security.md, Logs).</summary>
     public string? CandidateBusinessId { get; }
 
+    /// <summary>Set for an application decision and for an export entry (spec 0021); empty for an engine entry.</summary>
     public Guid? PositionId { get; }
 
     public ApplicationStage? FromStage { get; }

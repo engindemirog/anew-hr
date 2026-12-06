@@ -81,7 +81,7 @@ public sealed class NoSilentStageChangeTests
     public void Only_the_write_path_appends_to_the_audit_log_and_the_port_only_appends()
     {
         typeof(IAuditLog).GetMethods().Select(m => (m.Name, Parameters: string.Join(',', m.GetParameters().Select(p => p.ParameterType.Name)))).ShouldBe(
-            [(nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail")],
+            [(nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditExportDetail")],
             ignoreOrder: true);
 
         // A decision on an application is appended by the pipeline's write path alone (spec 0011, unchanged).
@@ -90,6 +90,9 @@ public sealed class NoSilentStageChangeTests
         // An engine call or set-up change by the gateway and the set-up's management alone (plan 0013, A-1).
         AppendCallers(typeof(AuditEngineDetail)).ShouldBe(
             new[] { typeof(EngineGateway), typeof(EngineProviderManagement) }.Select(t => t.FullName!).Order());
+
+        // An export of a position's applications by the export's handler alone (plan 0021, A-3); none yet before step 4.
+        AppendCallers(typeof(AuditExportDetail)).ShouldBeEmpty();
 
         Architecture.Types
             .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Application", StringComparison.Ordinal))
@@ -104,6 +107,7 @@ public sealed class NoSilentStageChangeTests
     {
         AppendCallers(typeof(AuditRationale), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedDecisionWriter"]);
         AppendCallers(typeof(AuditEngineDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedEngineWriter"]);
+        AppendCallers(typeof(AuditExportDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedExportWriter"]);
     }
 
     [Fact]

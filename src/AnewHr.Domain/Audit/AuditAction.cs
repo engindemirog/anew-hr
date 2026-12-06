@@ -2,8 +2,8 @@ namespace AnewHr.Domain.Audit;
 
 /// <summary>
 /// What an audit log entry records (spec 0011, BR-08). The three application decisions (spec 0011) and, since spec
-/// 0013, an engine call and the four changes of an engine provider set-up. Unmasks append their own (backlog B-59).
-/// Stored by name.
+/// 0013, an engine call and the four changes of an engine provider set-up. Since spec 0021, an export of a position's
+/// applications. Unmasks append their own (backlog B-59). Stored by name.
 /// </summary>
 public enum AuditAction
 {
@@ -15,6 +15,7 @@ public enum AuditAction
     EngineModelChanged,
     EngineKeyReplaced,
     EngineProviderRemoved,
+    ApplicationsExported,
 }
 
 public static class AuditActions
@@ -23,6 +24,14 @@ public static class AuditActions
     public static bool IsApplicationDecision(this AuditAction action) =>
         action is AuditAction.ApplicationMoved or AuditAction.ApplicationArchived or AuditAction.ApplicationRestored;
 
-    /// <summary>The engine's actions (spec 0013): an entry with an <see cref="AuditEngineDetail"/> and no application.</summary>
-    public static bool IsEngineAction(this AuditAction action) => !action.IsApplicationDecision();
+    /// <summary>
+    /// The engine's actions (spec 0013): an entry with an <see cref="AuditEngineDetail"/> and no application. Listed by
+    /// name (plan 0021, A-2): a later action is not an engine one by default.
+    /// </summary>
+    public static bool IsEngineAction(this AuditAction action) =>
+        action is AuditAction.EngineCalled or AuditAction.EngineProviderSaved or AuditAction.EngineModelChanged
+            or AuditAction.EngineKeyReplaced or AuditAction.EngineProviderRemoved;
+
+    /// <summary>An export of a position's applications (spec 0021): an entry with a position and an <see cref="AuditExportDetail"/>.</summary>
+    public static bool IsExport(this AuditAction action) => action is AuditAction.ApplicationsExported;
 }
