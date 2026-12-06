@@ -25,7 +25,8 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
     /// <summary>
     /// The five change-record tables (specs 0005–0010), spec 0011's audit log, spec 0013's engine details and spec 0014's
     /// suggestion answers, suggestions and decisions, spec 0015's CV records, and spec 0016's assessments, rows, human verdicts
-    /// and notes (its evidence table is ordinary: it is deleted with the CV it came from).
+    /// and notes (its evidence table is ordinary: it is deleted with the CV it came from), and spec 0018's runs, suggestions,
+    /// decisions, kit questions, removals, scorecards, findings and notes (its suggestion texts table is ordinary, as 0016's evidence).
     /// </summary>
     private static readonly string[] AppendOnlyTables =
     [
@@ -33,6 +34,8 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         "application_change_records", "audit_log_entries", "audit_rationales", "audit_engine_details",
         "criteria_suggestion_runs", "criteria_suggestions", "criteria_suggestion_decisions", "candidate_cv_records",
         "match_assessments", "match_assessment_rows", "match_human_verdicts", "match_human_verdict_notes",
+        "interview_question_runs", "interview_question_suggestions", "interview_question_decisions", "interview_kit_questions",
+        "interview_kit_question_removals", "interview_scorecards", "interview_scorecard_findings", "interview_scorecard_notes",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -129,6 +132,24 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         await bed.StoreAsync(assessment);
         var verdict = new HumanVerdict(Guid.CreateVersion7(), admin.TenantId, assessment.Id, criterionId, MatchVerdict.Uncertain, admin.Id, Now);
         await bed.StoreAsync(verdict, new HumanVerdictNote(verdict.Id, admin.TenantId, "Note written by a person."));
+
+        // Spec 0018: one answer with one suggestion (its words are sealed in the ordinary texts table), the question it was
+        // accepted as, the decision and the removal, one scorecard with one finding and its note.
+        var kitRun = InterviewQuestionRun.Create(
+            Guid.CreateVersion7(), admin.TenantId, application.Id, assessment.Id, assessment.CvId, "claude-opus-5-5", "1.0.0/kit-1", "en", 0, 0, admin.Id, Now);
+        var suggestion = new InterviewQuestionSuggestion(Guid.CreateVersion7(), admin.TenantId, kitRun.Id, criterionId, 1);
+        await bed.StoreAsync(kitRun);
+        await bed.StoreAsync(suggestion);
+        var kitQuestion = new InterviewKitQuestion(
+            Guid.CreateVersion7(), admin.TenantId, application.Id, criterionId, KitQuestionOrigin.EngineAccepted, suggestion.Id, "Question written for the interview?", "What to listen for in the answer.", admin.Id, Now);
+        await bed.StoreAsync(kitQuestion);
+        await bed.StoreAsync(
+            new InterviewQuestionDecision(suggestion.Id, admin.TenantId, InterviewQuestionDecisionKind.Accepted, kitQuestion.Id, admin.Id, Now),
+            new InterviewKitQuestionRemoval(kitQuestion.Id, admin.TenantId, admin.Id, Now));
+        var scorecard = new InterviewScorecard(Guid.CreateVersion7(), admin.TenantId, application.Id, admin.Id, DateOnly.FromDateTime(Now.UtcDateTime), null, Now);
+        await bed.StoreAsync(scorecard);
+        await bed.StoreAsync(new ScorecardFinding(scorecard.Id, admin.TenantId, criterionId, 1, InterviewFinding.Met));
+        await bed.StoreAsync(new ScorecardNote(scorecard.Id, admin.TenantId, criterionId, "Note written by a person."));
     }
 
     [Fact]
