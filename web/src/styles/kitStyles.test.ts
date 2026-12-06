@@ -40,6 +40,12 @@ describe('Interview kit and scorecard styles (spec 0018, User experience, AC-10)
     expect(checked).toContain('--color-tint-text on --color-tint');
   });
 
+  it('draws no second divider when the first group sits right under the header (VERIFY r1 Info-5)', () => {
+    expect(rulesOf('.kit-group')).toMatch(/border-top:\s*1px solid/);
+    expect(rulesOf('.kit-card-header + .kit-group')).toMatch(/border-top:\s*0/);
+    expect(rulesOf('.kit-card-header + .kit-group')).toMatch(/margin-top:\s*0/);
+  });
+
   it('draws the notice strip violet, as the matrix’s', () => {
     expect(rulesOf('.kit-notice')).toMatch(/background:\s*var\(--color-tint\)/);
     expect(rulesOf('.kit-notice')).toMatch(/color:\s*var\(--color-tint-text\)/);

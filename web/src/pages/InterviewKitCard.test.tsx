@@ -172,6 +172,8 @@ describe('Interview kit card (spec 0018, AC-10)', () => {
     expect(within(region).queryByRole('button', { name: /Remove|Accept|Dismiss|Add question/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Suggest interview questions/ })).toBeNull();
     expect(within(region).getByRole('link', { name: 'Record scorecard' })).toBeInTheDocument();
+    // The first group follows the header directly, so the header's divider is the only one (VERIFY r1 Info-5; kitStyles.test.ts).
+    expect(region.querySelector('.kit-card-header')!.nextElementSibling).toHaveClass('kit-group');
   });
 
   it('lists the submitted scorecards, each opening read-only, and offers Replace my scorecard when one is one’s own', async () => {

@@ -2534,6 +2534,12 @@ a.button-secondary:hover {
   border-top: 1px solid var(--color-border);
 }
 
+/* The first group right under the header (the Hiring Manager, or HR before any run) draws no second divider (VERIFY r1 Info-5). */
+.kit-card-header + .kit-group {
+  margin-top: 0;
+  border-top: 0;
+}
+
 .kit-group-heading {
   margin: 0;
   font-size: var(--text-base);
