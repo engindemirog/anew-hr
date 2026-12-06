@@ -162,6 +162,100 @@ public sealed class CandidateImportEndpointTests(PostgresFixture postgres) : ICl
         (other.Status, other.Json.GetProperty("created").GetInt32()).ShouldBe((HttpStatusCode.Created, 2), "another organization's candidates are no match");
     }
 
+    /// <summary>VERIFY round 1, F-1 (review M-1): the database and the file compute the e-mail key by one rule (ASCII letters fold).</summary>
+    private const string DottedCapital = "İLKYAZ.QA22@import.example.test";
+
+    [Fact]
+    public async Task AC3_a_stored_address_with_a_dotted_capital_i_is_on_file_for_an_import_of_the_same_bytes()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var import = new ImportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid position = await new PipelineApi(install).OpenPositionAsync(sena);
+        await import.Candidates.RecordedAsync(sena, fullName: "On File", email: DottedCapital);
+
+        ApiResult answer = await import.ImportAsync(sena, position, ImportApi.FileOf(import.Row("Same Bytes", DottedCapital)));
+
+        (answer.Status, answer.Code).ShouldBe((HttpStatusCode.Conflict, "import.rows-refused"), answer.Body);
+        Refused(answer).ShouldBe([(2, "email", "OnFile")]);
+        (await import.Candidates.CandidateCountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AC3_the_same_dotted_capital_i_address_twice_in_one_file_refuses_both_rows()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var import = new ImportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid position = await new PipelineApi(install).OpenPositionAsync(sena);
+
+        ApiResult answer = await import.ImportAsync(sena, position, ImportApi.FileOf(import.Row("First", DottedCapital), import.Row("Second", DottedCapital)));
+
+        (answer.Status, answer.Code).ShouldBe((HttpStatusCode.Conflict, "import.rows-refused"), answer.Body);
+        Refused(answer).ShouldBe([(2, "email", "DuplicateInFile"), (3, "email", "DuplicateInFile")]);
+        (await import.CountsAsync()).ShouldBe((0, 0, 0, 0));
+    }
+
+    [Fact]
+    public async Task AC3_re_importing_a_one_row_file_with_a_dotted_capital_i_is_refused_and_creates_nothing()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var import = new ImportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid position = await new PipelineApi(install).OpenPositionAsync(sena);
+        byte[] file = ImportApi.FileOf(import.Row("Once Only", DottedCapital));
+
+        (await import.ImportAsync(sena, position, file)).Status.ShouldBe(HttpStatusCode.Created);
+        ApiResult again = await import.ImportAsync(sena, position, file);
+
+        (again.Status, again.Code).ShouldBe((HttpStatusCode.Conflict, "import.rows-refused"), again.Body);
+        Refused(again).ShouldBe([(2, "email", "OnFile")]);
+        (await import.CountsAsync()).ShouldBe((1, 1, 1, 1));
+    }
+
+    [Fact]
+    public async Task AC3_on_file_the_ASCII_letters_fold_and_dotted_or_dotless_i_and_other_letters_match_only_themselves()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var import = new ImportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid position = await new PipelineApi(install).OpenPositionAsync(sena);
+        (string Stored, string Imported, bool OnFile)[] cases =
+        [
+            ("ILKER.A@import.example.test", "ilker.a@IMPORT.example.test", true),
+            ("İLKER.B@import.example.test", "İlker.b@import.example.test", true),
+            ("İLKER.C@import.example.test", "ilker.c@import.example.test", false),
+            ("ılker.d@import.example.test", "ilker.d@import.example.test", false),
+            ("ılker.e@import.example.test", "ILKER.E@import.example.test", false),
+            ("ılker.f@import.example.test", "ıLKER.F@import.example.test", true),
+            ("ÇAĞRI.G@import.example.test", "çağrı.g@import.example.test", false),
+            ("ÇAĞRI.H@import.example.test", "ÇaĞri.h@import.example.test", true),
+        ];
+        foreach ((string stored, _, _) in cases)
+        {
+            await import.Candidates.RecordedAsync(sena, fullName: "On File", email: stored);
+        }
+
+        ApiResult answer = await import.ImportAsync(sena, position, ImportApi.FileOf([.. cases.Select((c, i) => import.Row($"Row {i}", c.Imported))]));
+
+        (answer.Status, answer.Code).ShouldBe((HttpStatusCode.Conflict, "import.rows-refused"), answer.Body);
+        Refused(answer).ShouldBe([.. cases.Select((c, i) => (Row: i + 2, c.OnFile)).Where(c => c.OnFile).Select(c => (c.Row, (string?)"email", "OnFile"))]);
+    }
+
+    [Fact]
+    public async Task AC3_the_email_index_folds_by_the_C_collation_as_the_match_does()
+    {
+        string connectionString = postgres.NewInstallation();
+        await using PositionInstall install = await PositionInstall.CreateAsync(connectionString);
+
+        string definition = (await TestIdentities.ReadAsync(
+            TestIdentities.OwnerOf(connectionString),
+            "SELECT indexdef FROM pg_indexes WHERE indexname = 'ix_candidates_tenant_lower_email'")).Single();
+
+        definition.ShouldContain("lower(");
+        definition.ShouldContain("COLLATE \"C\"");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(null)]
@@ -208,6 +302,40 @@ public sealed class CandidateImportEndpointTests(PostgresFixture postgres) : ICl
 
         (other.Status, other.Code).ShouldBe((HttpStatusCode.NotFound, unknown.Code));
         unknown.Status.ShouldBe(HttpStatusCode.NotFound);
+        (await import.CountsAsync()).ShouldBe((0, 0, 0, 0));
+    }
+
+    [Fact]
+    public async Task AC4_a_malformed_form_is_refused_as_unreadable_without_a_row()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var import = new ImportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid position = await new PipelineApi(install).OpenPositionAsync(sena);
+        var broken = new ByteArrayContent(Encoding.ASCII.GetBytes("--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.csv\"\r\n\r\n" + ImportApi.Heading));
+        broken.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=b");
+
+        ApiResult answer = await import.SendAsync(sena, position, broken);
+
+        (answer.Status, answer.Code).ShouldBe((HttpStatusCode.BadRequest, "import.form-unreadable"), answer.Body);
+        answer.Json.TryGetProperty("row", out _).ShouldBeFalse();
+        (await import.CountsAsync()).ShouldBe((0, 0, 0, 0));
+    }
+
+    [Fact]
+    public async Task AC2_AC4_a_nul_character_in_a_field_is_refused_at_its_row_and_column_and_a_utf16_file_as_not_utf8()
+    {
+        await using PositionInstall install = await PositionInstall.CreateAsync(postgres.NewInstallation());
+        var import = new ImportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid position = await new PipelineApi(install).OpenPositionAsync(sena);
+
+        ApiResult nul = await import.ImportAsync(sena, position, ImportApi.FileOf(import.Row("Valid Row", "valid@example.test"), import.Row("Nul\u0000Name", "nul@example.test")));
+        ApiResult utf16 = await import.ImportAsync(sena, position, Encoding.Unicode.GetBytes(ImportApi.Heading + "\r\n" + import.Row("Wide Row", "wide@example.test")));
+
+        (nul.Status, nul.Code).ShouldBe((HttpStatusCode.Conflict, "import.rows-refused"), nul.Body);
+        Refused(nul).ShouldBe([(3, "full_name", "Character")]);
+        (utf16.Status, utf16.Code).ShouldBe((HttpStatusCode.BadRequest, "import.not-utf8"), utf16.Body);
         (await import.CountsAsync()).ShouldBe((0, 0, 0, 0));
     }
 

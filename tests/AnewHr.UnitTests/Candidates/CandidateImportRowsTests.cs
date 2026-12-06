@@ -182,11 +182,20 @@ public sealed class CandidateImportRowsTests
     [InlineData("Ayşe Yılmaz\n")]
     [InlineData("\tAyşe Yılmaz")]
     [InlineData("Ayşe\u0085Yılmaz")]
-    [InlineData("‮zamlıY eşyA")]
-    [InlineData("Ayşe⁦Yılmaz")]
-    [InlineData("Ayşe﻿Yılmaz")]
+    [InlineData("\u202EzamlıY eşyA")]
+    [InlineData("\u202AAyşe Yılmaz")]
+    [InlineData("Ayşe\u2066Yılmaz")]
+    [InlineData("Ayşe Yılmaz\u2069")]
+    [InlineData("Ayşe\uFEFFYılmaz")]
+    [InlineData("Ayşe\u0000Yılmaz")]
     public void AC2_a_control_bidi_or_byte_order_mark_character_is_refused_even_at_the_edge(string fullName) =>
         Refused(Row(fullName: fullName), ImportColumn.FullName, ImportReason.Character);
+
+    [Theory]
+    [InlineData("Ayşe\u202FYılmaz")]
+    [InlineData("Ayşe\u206AYılmaz")]
+    public void AC2_the_characters_just_outside_the_two_bidi_ranges_are_not_refused(string fullName) =>
+        Accepted(Row(fullName: fullName)).FullName.ShouldBe(fullName);
 
     [Theory]
     [InlineData("=1+1")]
@@ -259,6 +268,38 @@ public sealed class CandidateImportRowsTests
         ImportRowsResult result = Check(Row(at: 2, email: "a@example.test", phone: "+90 (555) 111 22 33"), Row(at: 3, email: "b@example.test", phone: "905551112233"));
 
         result.Refusals.Select(r => (r.Row, r.Column, r.Reason)).ShouldBe([(2, ImportColumn.Phone, ImportReason.DuplicateInFile), (3, ImportColumn.Phone, ImportReason.DuplicateInFile)]);
+    }
+
+    [Fact]
+    public void AC3_two_rows_with_the_same_dotted_capital_i_address_are_both_refused()
+    {
+        ImportRowsResult result = Check(Row(at: 2, email: "İLKYAZ.QA22@import.example.test"), Row(at: 3, email: " İlkyaz.qa22@IMPORT.example.test "));
+
+        result.Refusals.Select(r => (r.Row, r.Column, r.Reason)).ShouldBe([(2, ImportColumn.Email, ImportReason.DuplicateInFile), (3, ImportColumn.Email, ImportReason.DuplicateInFile)]);
+    }
+
+    [Theory]
+    [InlineData("ILKER@example.test", "ilker@example.test", true)]
+    [InlineData("İLKER@example.test", "İlker@example.test", true)]
+    [InlineData("İLKER@example.test", "ilker@example.test", false)]
+    [InlineData("ılker@example.test", "ilker@example.test", false)]
+    [InlineData("ılker@example.test", "Ilker@example.test", false)]
+    [InlineData("ılker@example.test", "ıLKER@example.test", true)]
+    [InlineData("ÇAĞRI@example.test", "ÇaĞri@EXAMPLE.test", true)]
+    [InlineData("ÇAĞRI@example.test", "çağri@example.test", false)]
+    public void AC3_in_the_file_only_the_ASCII_letters_fold_dotted_and_dotless_i_match_only_themselves(string first, string second, bool duplicate)
+    {
+        ImportRowsResult result = Check(Row(at: 2, email: first), Row(at: 3, email: second));
+
+        result.Refusals.Count.ShouldBe(duplicate ? 2 : 0);
+    }
+
+    [Fact]
+    public void AC3_the_email_key_folds_A_to_Z_and_nothing_else()
+    {
+        EmailKey.Of("İLKYAZ.QA22@IMPORT.Example.TEST").ShouldBe("İlkyaz.qa22@import.example.test");
+        EmailKey.Of("ıIÇçĞŞÖÜÉ@X.TEST").ShouldBe("ıiÇçĞŞÖÜÉ@x.test");
+        EmailKey.Of("plain@example.test").ShouldBe("plain@example.test");
     }
 
     [Fact]

@@ -79,14 +79,14 @@ public sealed class ImportCandidatesCommandTests
     }
 
     [Fact]
-    public async Task Order_position_share_lock_then_capacity_then_numbers_then_the_match_then_one_save()
+    public async Task Order_position_share_lock_then_numbers_then_capacity_then_the_match_then_one_save()
     {
         var bed = new CandidateTestBed();
         Position position = bed.Positions.Seed(PositionStatus.Open);
 
         await ImportAsync(bed, position.Id, File(bed, 2));
 
-        bed.Store.Calls.ShouldBe([$"share-lock:{position.Id}", $"count:{position.Id}", "reserve:2", "match", "append-import", "save"]);
+        bed.Store.Calls.ShouldBe([$"share-lock:{position.Id}", "reserve:2", $"count:{position.Id}", "match", "append-import", "save"]);
         bed.Store.Transactions.ShouldBe(1);
     }
 
@@ -154,6 +154,7 @@ public sealed class ImportCandidatesCommandTests
         ImportRefusedException refused = await Should.ThrowAsync<ImportRefusedException>(() => ImportAsync(bed, position.Id, File(bed, 3)));
         (refused.Code, refused.PlacesLeft).ShouldBe((ImportRefusedException.TooManyApplications, (int?)2));
         bed.Store.Candidates.Count.ShouldBe(498);
+        bed.Store.Counters.GetValueOrDefault(bed.TenantId).ShouldBeLessThanOrEqualTo(498, "the numbers reserved before the count went back with the rollback");
 
         (await ImportAsync(bed, position.Id, File(bed, 2))).Created.ShouldBe(2);
         bed.Store.Applications.Count(a => a.PositionId == position.Id).ShouldBe(500);

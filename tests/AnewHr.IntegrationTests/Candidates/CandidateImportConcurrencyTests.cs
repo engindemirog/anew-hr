@@ -91,6 +91,28 @@ public sealed class CandidateImportConcurrencyTests(PostgresFixture postgres) : 
         (await import.EntriesAsync()).Select(e => (int)e.Detail.CandidatesCreated).Order().ShouldBe([20, 30]);
     }
 
+    /// <summary>Review round 1, M-2: the position's capacity is counted after the counter is taken, so the second import sees the first's rows.</summary>
+    [Fact]
+    public async Task AC4_AC6_two_300_row_imports_into_an_empty_position_at_the_same_moment_never_exceed_500()
+    {
+        string connectionString = postgres.NewInstallation();
+        await using PositionInstall install = await PositionInstall.CreateAsync(connectionString);
+        var import = new ImportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        string mert = await install.TokenAsync("mert@acme.test");
+        Guid position = await new PipelineApi(install).OpenPositionAsync(sena);
+
+        (ApiResult[] answers, int waiters) = await WhileCounterHeldAsync<ApiResult>(install, connectionString, 2, () =>
+            [import.ImportAsync(sena, position, import.File(300, "first")), import.ImportAsync(mert, position, import.File(300, "second"))]);
+
+        waiters.ShouldBeGreaterThanOrEqualTo(2, "the race was hit: both imports were seen waiting on the counter");
+        answers.Select(a => a.Status).ShouldBe([HttpStatusCode.Created, HttpStatusCode.Conflict], ignoreOrder: true);
+        ApiResult refused = answers.Single(a => a.Status == HttpStatusCode.Conflict);
+        (refused.Code, refused.Json.GetProperty("placesLeft").GetInt32()).ShouldBe(("import.too-many-applications", 200), refused.Body);
+        (await import.Candidates.ApplicationsAsync()).Count(a => a.PositionId == position).ShouldBe(300);
+        (await import.EntriesAsync()).ShouldHaveSingleItem().Detail.CandidatesCreated.ShouldBe((short)300);
+    }
+
     [Fact]
     public async Task AC6_two_imports_of_the_same_person_at_the_same_moment_create_one_the_other_is_refused_whole()
     {

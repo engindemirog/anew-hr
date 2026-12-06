@@ -28,6 +28,9 @@ internal sealed class CandidateRepository(AnewHrDbContext context) : ICandidateR
     /// <summary>
     /// The expressions are those of the migration's indexes (ix_candidates_tenant_lower_email,
     /// ix_candidates_tenant_phone_digits); the tenant is written into the statement (raw SQL passes no query filter).
+    /// <c>lower(email COLLATE "C")</c> folds A–Z only, whatever the database's locale: exactly
+    /// <see cref="AnewHr.Application.Features.Candidates.Import.EmailKey.Of"/>, so the keys sent and the keys read are
+    /// computed by one rule (fix round 1; Known traps: never compare a .NET-folded key with a locale-folded one).
     /// </summary>
     public async Task<(IReadOnlySet<string> EmailKeys, IReadOnlySet<string> PhoneDigits)> MatchContactsAsync(IReadOnlyCollection<string> emailKeys, IReadOnlyCollection<string> phoneDigits, CancellationToken cancellationToken)
     {
@@ -41,10 +44,10 @@ internal sealed class CandidateRepository(AnewHrDbContext context) : ICandidateR
         Guid tenantId = context.CurrentTenantId ?? throw new InvalidOperationException("Contacts are matched inside the signed-in person's organization only.");
         // Column names follow the snake-case convention the context maps every result type with.
         List<ContactMatch> found = await context.Database.SqlQuery<ContactMatch>($"""
-            SELECT lower(email) AS email_key, regexp_replace(phone, '[^0-9]', '', 'g') AS phone_digits
+            SELECT lower(email COLLATE "C") AS email_key, regexp_replace(phone, '[^0-9]', '', 'g') AS phone_digits
             FROM candidates
             WHERE tenant_id = {tenantId}
-              AND ((email IS NOT NULL AND lower(email) = ANY({emails}))
+              AND ((email IS NOT NULL AND lower(email COLLATE "C") = ANY({emails}))
                 OR (phone IS NOT NULL AND regexp_replace(phone, '[^0-9]', '', 'g') = ANY({phones})))
             """).ToListAsync(cancellationToken);
         var emailSet = new HashSet<string>(emails, StringComparer.Ordinal);

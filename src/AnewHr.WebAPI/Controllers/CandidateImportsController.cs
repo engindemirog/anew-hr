@@ -41,7 +41,7 @@ public sealed class CandidateImportsController(ISender sender) : ControllerBase
     /// <summary>
     /// The bytes of the part named <c>file</c> and the <c>confirmed</c> field, read only after the caller's access is
     /// checked. A body over the limit — declared by its length, or found while streaming — is too large; a body that is
-    /// not a form or has no such part is an empty file; a malformed form is damaged.
+    /// not a form or has no such part is an empty file; a malformed form is unreadable (its own code: it has no row).
     /// </summary>
     private async Task<(byte[] File, bool Confirmed)> ReadFormAsync(CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ public sealed class CandidateImportsController(ISender sender) : ControllerBase
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException && !cancellationToken.IsCancellationRequested)
         {
-            throw ImportRefusedException.File(CsvFileRefusal.Damaged);
+            throw ImportRefusedException.File(ImportRefusedException.FormUnreadable);
         }
 
         bool confirmed = string.Equals(form["confirmed"].ToString(), "true", StringComparison.OrdinalIgnoreCase);

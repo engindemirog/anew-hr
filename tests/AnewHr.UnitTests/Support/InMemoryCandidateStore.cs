@@ -1,6 +1,7 @@
 using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.Applications;
+using AnewHr.Application.Features.Candidates.Import;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 
@@ -78,11 +79,11 @@ public sealed class InMemoryCandidateStore(InMemoryPositionStore positions)
         return Task.FromResult(first);
     }
 
-    /// <summary>As the database: e-mail by lower case, phone by its digits, saved candidates only.</summary>
+    /// <summary>As the database: e-mail by the one key rule (<see cref="EmailKey"/>), phone by its digits, saved candidates only.</summary>
     public Task<(IReadOnlySet<string> EmailKeys, IReadOnlySet<string> PhoneDigits)> MatchContactsAsync(IReadOnlyCollection<string> emailKeys, IReadOnlyCollection<string> phoneDigits, CancellationToken cancellationToken)
     {
         Calls.Add("match");
-        IReadOnlySet<string> emails = Candidates.Where(c => c.Email is not null).Select(c => c.Email!.ToLowerInvariant()).Where(emailKeys.Contains).ToHashSet();
+        IReadOnlySet<string> emails = Candidates.Where(c => c.Email is not null).Select(c => EmailKey.Of(c.Email!)).Where(emailKeys.Contains).ToHashSet();
         IReadOnlySet<string> phones = Candidates.Where(c => c.Phone is not null).Select(c => string.Concat(c.Phone!.Where(char.IsAsciiDigit))).Where(phoneDigits.Contains).ToHashSet();
         return Task.FromResult((emails, phones));
     }

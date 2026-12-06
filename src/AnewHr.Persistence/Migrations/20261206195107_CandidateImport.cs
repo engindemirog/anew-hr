@@ -125,11 +125,12 @@ namespace AnewHr.Persistence.Migrations
                     FOR EACH STATEMENT EXECUTE FUNCTION refuse_audit_import_detail_rewrite();
                 """);
 
-            // Spec 0022 (Clarify, Duplicates): an import matches the organization's candidates by e-mail, letter case
-            // ignored, and by the phone's digits. The repository's query uses exactly these expressions (plan Risks).
+            // Spec 0022 (Clarify, Duplicates): an import matches the organization's candidates by e-mail with the ASCII letters
+            // folded (COLLATE "C": A-Z only, whatever the locale, as EmailKey.Of) and by the phone's digits. The repository's
+            // query uses exactly these expressions (plan Risks; fix round 1, A-12).
             migrationBuilder.Sql(
                 """
-                CREATE INDEX ix_candidates_tenant_lower_email ON candidates (tenant_id, lower(email)) WHERE email IS NOT NULL;
+                CREATE INDEX ix_candidates_tenant_lower_email ON candidates (tenant_id, lower(email COLLATE "C")) WHERE email IS NOT NULL;
                 CREATE INDEX ix_candidates_tenant_phone_digits ON candidates (tenant_id, regexp_replace(phone, '[^0-9]', '', 'g')) WHERE phone IS NOT NULL;
                 """);
         }

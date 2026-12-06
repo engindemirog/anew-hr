@@ -31,7 +31,7 @@ public static class CsvFileRefusal
     /// <summary>Over 1 MB.</summary>
     public const string TooLarge = "import.too-large";
 
-    /// <summary>Not valid UTF-8 (a Windows code page, UTF-16, a binary file); a NUL byte counts as not text.</summary>
+    /// <summary>Not valid UTF-8 (a Windows code page, UTF-16, a binary file); a NUL byte in the heading row marks UTF-16 without a byte-order mark.</summary>
     public const string NotUtf8 = "import.not-utf8";
 
     /// <summary>The heading row holds both separators or neither.</summary>
@@ -82,8 +82,8 @@ public sealed record CsvReadResult(string? Refusal, int? RefusalRow, IReadOnlyLi
 /// text after a closing quote and a lone CR outside quotes refuse the file at their row. The limits are enforced while
 /// reading — a field over 1,000 characters or a 501st candidate row stops the pass — so the work is linear in the input
 /// and the memory held is bounded by the limits, whatever the file holds. No regular expression touches the content.
-/// Empty rows (no field, or every field blank) are skipped and keep their number. The file's name and type are never
-/// seen here: content decides.
+/// Empty rows (no field, or every field blank, the fields past the seventh included) are skipped and keep their number.
+/// The file's name and type are never seen here: content decides.
 /// </summary>
 public static class CandidateCsvReader
 {
@@ -121,8 +121,7 @@ public static class CandidateCsvReader
             return CsvReadResult.Refused(CsvFileRefusal.Empty);
         }
 
-        // A NUL byte is valid UTF-8 but never text: a UTF-16 file without a byte-order mark is mostly NUL bytes.
-        if (file.Contains((byte)0))
+        if (LooksLikeUtf16(file))
         {
             return CsvReadResult.Refused(CsvFileRefusal.NotUtf8);
         }
@@ -149,6 +148,24 @@ public static class CandidateCsvReader
         return new Pass(text, comma ? ',' : ';').Run();
     }
 
+    /// <summary>
+    /// A NUL byte in the heading row (after any leading blank lines) marks a UTF-16 or UTF-32 file without a byte-order
+    /// mark: its headings are ASCII, and in those encodings every ASCII character carries a NUL byte. A NUL byte further
+    /// on is valid UTF-8 and reaches the row rules as a control character, refused at its row and column (VERIFY round
+    /// 1, F-2). A file of NUL bytes only is not text.
+    /// </summary>
+    private static bool LooksLikeUtf16(ReadOnlySpan<byte> file)
+    {
+        int start = file.IndexOfAnyExcept((byte)'\r', (byte)'\n', (byte)0);
+        if (start < 0)
+        {
+            return file.Contains((byte)0);
+        }
+
+        int end = file[start..].IndexOf((byte)'\n');
+        return (end < 0 ? file : file[..(start + end)]).Contains((byte)0);
+    }
+
     /// <summary>One pass over the text; holds at most one row's fields (up to eight) and the accepted rows.</summary>
     private sealed class Pass(string text, char separator)
     {
@@ -160,6 +177,7 @@ public static class CandidateCsvReader
         private readonly StringBuilder field = new();
         private int[]? columnOf;
         private int fieldCount;
+        private bool rowHasContent;
         private int fieldLength;
         private int rowNumber = 1;
 
@@ -286,9 +304,27 @@ public static class CandidateCsvReader
                 fields[fieldCount] = field.ToString();
             }
 
+            // Every field counts, kept or not: a row whose only content is past the kept fields is not empty (review L-1).
+            rowHasContent = rowHasContent || HasNonWhiteSpace(field);
             fieldCount++;
             field.Clear();
             fieldLength = 0;
+        }
+
+        private static bool HasNonWhiteSpace(StringBuilder value)
+        {
+            foreach (ReadOnlyMemory<char> chunk in value.GetChunks())
+            {
+                foreach (char c in chunk.Span)
+                {
+                    if (!char.IsWhiteSpace(c))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Ends a row: the heading row maps the columns; an empty row is skipped; any other row is kept.</summary>
@@ -305,18 +341,14 @@ public static class CandidateCsvReader
             }
 
             int count = fieldCount;
+            bool empty = !rowHasContent;
             fieldCount = 0;
+            rowHasContent = false;
             int number = rowNumber++;
             if (columnOf is null)
             {
                 columnOf = Headings(count);
                 return columnOf is null ? CsvReadResult.Refused(CsvFileRefusal.Headings) : null;
-            }
-
-            bool empty = true;
-            for (int f = 0; f < Math.Min(count, KeptFields); f++)
-            {
-                empty &= string.IsNullOrWhiteSpace(fields[f]);
             }
 
             if (empty)

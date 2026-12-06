@@ -89,9 +89,6 @@ public static class CandidateImportRows
         return result;
     }
 
-    /// <summary>The e-mail as compared for duplicates: trimmed (already), letter case ignored.</summary>
-    public static string EmailKey(string email) => email.ToLowerInvariant();
-
     /// <summary>The phone as compared for duplicates: its digits only.</summary>
     public static string PhoneDigits(string phone) => string.Concat(phone.Where(char.IsAsciiDigit));
 
@@ -148,7 +145,7 @@ public static class CandidateImportRows
             }
             else
             {
-                check.EmailKey = EmailKey(email);
+                check.EmailKey = EmailKey.Of(email);
             }
         }
 
@@ -233,8 +230,12 @@ public static class CandidateImportRows
         return CsvFormula.Unguarded(raw.Trim());
     }
 
-    /// <summary>A control character (C0, DEL, C1), a bidirectional formatting character or a byte-order mark (Clarify, Characters).</summary>
-    internal static bool IsForbidden(char c) => char.IsControl(c) || c is (>= '‪' and <= '‮') or (>= '⁦' and <= '⁩') or '﻿';
+    /// <summary>
+    /// A control character (C0 with NUL, DEL, C1), a bidirectional formatting character (U+202A–U+202E, U+2066–U+2069)
+    /// or a byte-order mark (Clarify, Characters). Written as escapes: an editor or formatter can drop an invisible
+    /// literal without anyone seeing it (review round 1, I-1).
+    /// </summary>
+    internal static bool IsForbidden(char c) => char.IsControl(c) || c is (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069') or '\uFEFF';
 
     /// <summary>An enum value by its exact name in any letter case (no number, no other spelling).</summary>
     private static T? Named<T>(string value)

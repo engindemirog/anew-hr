@@ -27,10 +27,11 @@ public sealed record ImportCandidatesCommand(Guid PositionId, bool Confirmed, Re
 public sealed record ImportResult(int Created);
 
 /// <summary>
-/// One transaction, in this order (plan 0022, Ordered steps 4; Risks): the position's share lock (not found, not Open) →
-/// the file read and its rules → the position's capacity → the row rules → the organization's candidate numbers reserved
-/// (the counter row is held from here: two imports, or an import and a hand recording, run one after the other) → the
-/// match against candidates already on file, which therefore sees the other's committed rows → any refusal refuses the
+/// One transaction, in this order (plan 0022, Ordered steps 4; Risks; fix round 1): the position's share lock (not
+/// found, not Open) → the file read and its rules → the organization's candidate numbers reserved (the counter row is
+/// held from here: two imports, or an import and a hand recording, run one after the other) → the position's capacity
+/// → the row rules → the match against candidates already on file; the count and the match therefore see the other
+/// import's committed rows (a share lock on the position alone does not order two imports) → any refusal refuses the
 /// whole import, and the rollback gives the numbers back → else every candidate, application and record of change, one
 /// audit entry with its count, one save. Lock order: position (share), then the counter, then new rows — the order of
 /// <c>AddApplication</c> (position) and <c>RecordCandidate</c> (counter), so no cycle.
@@ -90,6 +91,9 @@ public sealed partial class ImportCandidatesCommandHandler(
             throw ImportRefusedException.File(fileRefusal, read.RefusalRow);
         }
 
+        // The counter row is taken before the count and the match: every import of the organization takes it, so a
+        // parallel import's applications and candidates are committed and seen (AC-4, AC-6; review round 1, M-2).
+        int first = await numbers.ReserveAsync(tenantId, read.Rows.Count, ct);
         int held = await applications.CountForPositionAsync(request.PositionId, ct);
         if (held + read.Rows.Count > PositionLimit)
         {
@@ -97,9 +101,6 @@ public sealed partial class ImportCandidatesCommandHandler(
         }
 
         ImportRowsResult rows = CandidateImportRows.Check(read.Rows, management.Today);
-
-        // The counter row is taken before the match, so a parallel import's candidates are committed and seen (AC-6).
-        int first = await numbers.ReserveAsync(tenantId, rows.RowCount, ct);
         (IReadOnlySet<string> emailKeys, IReadOnlySet<string> phoneDigits) = await candidates.MatchContactsAsync(rows.EmailKeys, rows.PhoneDigits, ct);
         rows.AddOnFile(emailKeys, phoneDigits);
         if (rows.Refusals.Count > 0)

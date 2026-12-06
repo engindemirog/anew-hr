@@ -112,6 +112,42 @@ public sealed class CandidateCsvReaderTests
         rows[1][ImportColumn.RetentionEnd].ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData(",,,,,,,,x")]
+    [InlineData(",,,,,,,,,,,,,,,,,,,, x ,")]
+    [InlineData(",,,,,,,,\"x\"")]
+    public void AC2_a_row_whose_only_content_is_past_the_eighth_field_is_kept_and_refused_for_its_field_count(string row)
+    {
+        IReadOnlyList<CsvRow> rows = Rows(Heading + "\n" + Row + "\n" + row + "\n,,,,,,,, ,\t,\n");
+
+        rows.Select(r => r.Number).ShouldBe([2, 3], "the row past the eighth field holds content; the blank row 4 is skipped");
+        CandidateImportRows.Check(rows, new DateOnly(2026, 12, 5)).Refusals.Select(r => (r.Row, r.Column, r.Reason))
+            .ShouldBe([(3, (ImportColumn?)null, ImportReason.FieldCount)]);
+    }
+
+    [Fact]
+    public void AC2_a_nul_character_inside_a_field_of_a_utf8_file_is_refused_at_its_row_and_column()
+    {
+        IReadOnlyList<CsvRow> rows = Rows(Heading + "\n" + Row + "\nAy\u0000se,b@example.test,,Email,Given,2026-12-01,2027-12-01\n");
+
+        rows.Select(r => r.Number).ShouldBe([2, 3]);
+        CandidateImportRows.Check(rows, new DateOnly(2026, 12, 5)).Refusals.Select(r => (r.Row, r.Column, r.Reason))
+            .ShouldBe([(3, (ImportColumn?)ImportColumn.FullName, ImportReason.Character)]);
+    }
+
+    [Fact]
+    public void AC4_a_utf16_file_without_a_byte_order_mark_is_still_not_utf8_whatever_its_rows_hold()
+    {
+        string text = Heading + "\r\n" + Row + "\r\n";
+
+        Refused(CandidateCsvReader.Read(Encoding.BigEndianUnicode.GetBytes(text)), CsvFileRefusal.NotUtf8);
+        Refused(CandidateCsvReader.Read(Encoding.Unicode.GetBytes("\r\n" + text)), CsvFileRefusal.NotUtf8);
+        Refused(CandidateCsvReader.Read(Encoding.BigEndianUnicode.GetBytes("\n\n" + text)), CsvFileRefusal.NotUtf8);
+        Refused(CandidateCsvReader.Read(Encoding.Unicode.GetBytes(Heading)), CsvFileRefusal.NotUtf8);
+        Refused(CandidateCsvReader.Read(new UTF32Encoding(false, false).GetBytes(text)), CsvFileRefusal.NotUtf8);
+        Refused(Read("full_name,email,phone,source,consent_\u0000status,consent_date,retention_end\n" + Row), CsvFileRefusal.NotUtf8);
+    }
+
     [Fact]
     public void AC4_the_file_s_name_and_type_are_not_inputs_content_decides()
     {
@@ -269,7 +305,10 @@ public sealed class CandidateCsvReaderHostileTests
         { "a heading then 100,000 empty lines", [.. Head(), .. Enumerable.Repeat((byte)'\n', 100_000)], "import.no-rows" },
         { "a heading then 1 MB of CRLF", Body(i => i % 2 == 0 ? (byte)'\r' : (byte)'\n'), "import.no-rows" },
         { "a heading then 1 MB of separator-only rows", Body(i => i % 8 == 7 ? (byte)'\n' : (byte)','), "import.no-rows" },
-        { "a heading then 1 MB of doubled quotes in one field", [.. Head(), (byte)'"', .. Enumerable.Repeat((byte)'"', Megabyte - Head().Length - 1)], "import.field-too-long" },
+        { "1 MB of NUL bytes", new byte[Megabyte], "import.not-utf8" },
+        { "a heading then 1 MB of NUL bytes", Body(_ => 0), "import.field-too-long" },
+        { "a heading then 1 MB of rows with content past the eighth field", Body(i => i % 64 == 63 ? (byte)'\n' : i % 64 == 62 ? (byte)'x' : (byte)','), "import.too-many-rows" },
+        { "a heading then 1 MB of doubled quotes in one field",[.. Head(), (byte)'"', .. Enumerable.Repeat((byte)'"', Megabyte - Head().Length - 1)], "import.field-too-long" },
     };
 
     private static byte[] Head() => Encoding.ASCII.GetBytes(CandidateCsvReaderTests.Heading + "\n");

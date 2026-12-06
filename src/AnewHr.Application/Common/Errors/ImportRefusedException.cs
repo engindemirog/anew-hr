@@ -19,6 +19,9 @@ public sealed class ImportRefusedException : Exception
     /// <summary>The person did not confirm that the people applied and that each row's consent and retention are as recorded.</summary>
     public const string NotConfirmed = "import.not-confirmed";
 
+    /// <summary>The request's form itself could not be read (a malformed multipart body; never sent by the web app): no row to name.</summary>
+    public const string FormUnreadable = "import.form-unreadable";
+
     /// <summary>The refusal list holds at most this many lines (spec 0022, Clarify, All or nothing).</summary>
     public const int MaxListed = 100;
 
