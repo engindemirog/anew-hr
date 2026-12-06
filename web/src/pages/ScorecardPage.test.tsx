@@ -81,7 +81,9 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Interview scorecard · Application #A-0001 · [Masked profile]' })).toBeInTheDocument();
     expect(document.querySelector('.masked-badge')).toHaveTextContent('Masked screening');
     expect(screen.getByRole('link', { name: 'Back to the application' })).toHaveAttribute('href', '/applications/app-1');
-    expect(screen.getByText(/^Record what you heard in the interview, criterion by criterion\./)).toBeInTheDocument();
+    expect(document.querySelector('.scorecard-reminder')).toHaveTextContent(
+      /^Write what the interview showed about the criterion, not about the person's identity, health or private life\.$/,
+    );
     const date = screen.getByLabelText('Interview date');
     expect(date).toHaveValue('2026-12-05');
     expect(date).toHaveAttribute('max', '2026-12-05');
@@ -308,6 +310,9 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
     const kubernetes = await screen.findByRole('group', { name: 'Kubernetes in production' });
     const finding = within(kubernetes).getByRole('radiogroup', { name: 'Bulgu' });
     expect(within(finding).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['Karşılıyor', 'Karşılamıyor', 'Hâlâ belirsiz', 'Konuşulmadı']);
+    expect(document.querySelector('.scorecard-reminder')).toHaveTextContent(
+      /^Mülakatın kriter hakkında gösterdiğini yazın; kişinin kimliği, sağlığı ya da özel hayatı hakkında değil\.$/,
+    );
     expect(screen.getByLabelText('Mülakat tarihi')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Formu gönder' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Başvuruya dön' })).toBeInTheDocument();

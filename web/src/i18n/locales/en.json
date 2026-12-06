@@ -1083,7 +1083,7 @@
       "listenFor": "Listen for",
       "listenForOptional": "Listen for (optional)",
       "listenForHint": "What a good answer names. One line, {{min}} to {{max}} characters.",
-      "privacy": "Do not include personal details that identify the candidate.",
+      "privacy": "Ask about the criterion, never about age, family, health, beliefs or origin.",
       "length": "Write between {{min}} and {{max}} characters.",
       "lineBreak": "Write it on one line.",
       "criterionRequired": "Choose a criterion.",
@@ -1143,7 +1143,7 @@
       "changed": "The criteria or your scorecard changed meanwhile. Nothing was recorded. Reload to see the current scorecard form.",
       "serverError": "The scorecard could not be submitted. Try again."
     },
-    "reminder": "Record what you heard in the interview, criterion by criterion. Findings are a person’s record; nothing here moves or archives the application. Do not include personal details that identify the candidate.",
+    "reminder": "Write what the interview showed about the criterion, not about the person's identity, health or private life.",
     "date": "Interview date",
     "dateHint": "Today or up to {{days}} days back.",
     "note": "Note",

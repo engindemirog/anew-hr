@@ -1083,7 +1083,7 @@
       "listenFor": "Dinlenecek",
       "listenForOptional": "Dinlenecek (isteğe bağlı)",
       "listenForHint": "İyi bir yanıtın söylediği. Tek satır, {{min}} ile {{max}} karakter arası.",
-      "privacy": "Adayı tanıtan kişisel bilgiler yazmayın.",
+      "privacy": "Kriteri sorun; yaş, aile, sağlık, inanç ya da köken hakkında asla soru sormayın.",
       "length": "{{min}} ile {{max}} karakter arasında yazın.",
       "lineBreak": "Tek satırda yazın.",
       "criterionRequired": "Bir kriter seçin.",
@@ -1143,7 +1143,7 @@
       "changed": "Kriterler ya da formunuz bu arada değişti. Hiçbir şey kaydedilmedi. Güncel formu görmek için yeniden yükleyin.",
       "serverError": "Değerlendirme formu gönderilemedi. Tekrar deneyin."
     },
-    "reminder": "Mülakatta duyduklarınızı kriter kriter kaydedin. Bulgular bir insanın kaydıdır; buradaki hiçbir şey başvuruyu taşımaz ya da arşivlemez. Adayı tanıtan kişisel bilgiler yazmayın.",
+    "reminder": "Mülakatın kriter hakkında gösterdiğini yazın; kişinin kimliği, sağlığı ya da özel hayatı hakkında değil.",
     "date": "Mülakat tarihi",
     "dateHint": "Bugün ya da en çok {{days}} gün öncesi.",
     "note": "Not",

@@ -68,7 +68,7 @@ describe('Add question (spec 0018, AC-6, AC-10)', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Listen for (optional)' })).toHaveAccessibleDescription(
       'What a good answer names. One line, 10 to 300 characters. 0 / 300 characters',
     );
-    expect(dialog).toHaveTextContent('Do not include personal details that identify the candidate.');
+    expect(dialog.querySelector('.question-privacy')).toHaveTextContent(/^Ask about the criterion, never about age, family, health, beliefs or origin\.$/);
     expect(rawKeysIn(container)).toEqual([]);
   });
 
@@ -279,7 +279,7 @@ describe('Edit and accept (spec 0018, AC-6, AC-10)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Soruyu düzenleyip kabul et' });
     expect(within(dialog).getByRole('textbox', { name: 'Soru' })).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Dinlenecek' })).toBeInTheDocument();
-    expect(dialog).toHaveTextContent('Adayı tanıtan kişisel bilgiler yazmayın.');
+    expect(dialog.querySelector('.question-privacy')).toHaveTextContent(/^Kriteri sorun; yaş, aile, sağlık, inanç ya da köken hakkında asla soru sormayın\.$/);
     expect(within(dialog).getByRole('button', { name: 'Kaydet' })).toBeInTheDocument();
     expect(rawKeysIn(container)).toEqual([]);
   });
