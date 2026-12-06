@@ -477,7 +477,9 @@
   break is still checked); a masked CV whose own text holds invisible characters of both meanings within five
   words (a soft hyphen inside one word and a zero-width space between two others) is indexed in its two global
   readings only, so an explanation writing those words plainly is not matched across that stretch (CV text is
-  extracted from the uploaded document, not chosen by the engine); passages and explanations have no server guard against protected characteristics left in the masked
+  extracted from the uploaded document, not chosen by the engine); letters outside the BMP (mathematical
+  alphanumerics such as `𝐀`) are not folded by `CompatibilityFold`, so an explanation written in them is not
+  matched, as a name written in them is not masked (B-140); passages and explanations have no server guard against protected characteristics left in the masked
   prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
