@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 using AnewHr.IntegrationTests.Positions;
@@ -355,7 +356,9 @@ public sealed class BulkMoveEndpointTests(PostgresFixture postgres) : IClassFixt
 
         (refused.Status, refused.Code).ShouldBe((HttpStatusCode.Conflict, "applications.bulk-refused"));
         Refused(refused).ShouldBe(ids.Select(id => (id, (string?)null, "applications.not-found")));
-        refused.Body.ShouldNotContain("A-0");
+        // No candidate business id (A-NNNN), matched case-sensitively: the body's GUIDs and traceId are lower-case hex,
+        // in which a case-insensitive "A-0" turned up by chance (plan 0021, VERIFY round 1, F-2).
+        Regex.IsMatch(refused.Body, @"\bA-\d{4,}\b").ShouldBeFalse(refused.Body);
         (await pipeline.EntriesAsync()).ShouldBeEmpty();
     }
 
