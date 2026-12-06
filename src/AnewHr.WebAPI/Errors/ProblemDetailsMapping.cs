@@ -1,4 +1,5 @@
 using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Features.Candidates.Import;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using ConflictException = AnewHr.Application.Common.Errors.ConflictException;
@@ -25,6 +26,9 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, null),
             // Spec 0020: a bulk move refused whole, with every refused application (business id only when found).
             BulkMoveRefusedException => (StatusCodes.Status409Conflict, BulkMoveRefusedException.Code, null),
+            // Spec 0022: an import refused whole — rows (with the list) or capacity as a conflict, a file or request as a bad request.
+            ImportRefusedException { Code: ImportRefusedException.RowsRefused or ImportRefusedException.TooManyApplications } e => (StatusCodes.Status409Conflict, e.Code, null),
+            ImportRefusedException e => (StatusCodes.Status400BadRequest, e.Code, null),
             // Spec 0015: a CV file not kept, with its reason; nothing was stored or recorded.
             FileRefusedException e => (StatusCodes.Status400BadRequest, e.Code, null),
             // Spec 0015, AC-8: a stored CV that does not open is an error, never another person's file.
@@ -59,6 +63,26 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
         if (exception is BulkMoveRefusedException bulk)
         {
             problem.Extensions["refused"] = bulk.Refused.Select(r => new { applicationId = r.ApplicationId, businessId = r.BusinessId, code = r.Code }).ToArray();
+        }
+
+        if (exception is ImportRefusedException import)
+        {
+            // Row numbers, column keys and reason names only: never a value of the file (spec 0022, AC-5).
+            if (import.Code == ImportRefusedException.RowsRefused)
+            {
+                problem.Extensions["refused"] = import.Refused.Select(r => new { row = r.Row, column = r.Column?.Key(), code = r.Reason.ToString() }).ToArray();
+                problem.Extensions["more"] = import.More;
+            }
+
+            if (import.Row is { } row)
+            {
+                problem.Extensions["row"] = row;
+            }
+
+            if (import.PlacesLeft is { } places)
+            {
+                problem.Extensions["placesLeft"] = places;
+            }
         }
 
         if (exception is EngineUnavailableException unavailable)

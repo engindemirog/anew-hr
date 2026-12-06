@@ -39,8 +39,9 @@ internal sealed class CandidateRepository(AnewHrDbContext context) : ICandidateR
         }
 
         Guid tenantId = context.CurrentTenantId ?? throw new InvalidOperationException("Contacts are matched inside the signed-in person's organization only.");
+        // Column names follow the snake-case convention the context maps every result type with.
         List<ContactMatch> found = await context.Database.SqlQuery<ContactMatch>($"""
-            SELECT lower(email) AS "EmailKey", regexp_replace(phone, '[^0-9]', '', 'g') AS "PhoneDigits"
+            SELECT lower(email) AS email_key, regexp_replace(phone, '[^0-9]', '', 'g') AS phone_digits
             FROM candidates
             WHERE tenant_id = {tenantId}
               AND ((email IS NOT NULL AND lower(email) = ANY({emails}))
