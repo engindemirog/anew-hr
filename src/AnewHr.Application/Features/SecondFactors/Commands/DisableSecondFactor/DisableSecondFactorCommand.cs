@@ -53,25 +53,7 @@ public sealed class DisableSecondFactorCommandHandler(
             ? enabled
             : throw new ConflictException(ConflictException.SecondFactorOff);
 
-        int attempt = await throttles.ReserveAttemptAsync(user.NormalizedEmail, now, cancellationToken);
-        if (attempt > SignInThrottle.FailureLimit)
-        {
-            throw new AuthenticationFailedException(AuthenticationFailedException.Locked);
-        }
-
-        byte[] secret = secretProtector.Unprotect(factor.ProtectedSecret, user.Id);
-        if (totp.MatchStep(secret, request.Code, now) is not { } step
-            || !await secondFactors.TryAcceptStepAsync(user.Id, step, cancellationToken))
-        {
-            if (attempt >= SignInThrottle.FailureLimit)
-            {
-                await throttles.LockAsync(user.NormalizedEmail, now, cancellationToken);
-            }
-
-            throw new AuthenticationFailedException(AuthenticationFailedException.InvalidCode);
-        }
-
-        await throttles.ResetAsync(user.NormalizedEmail, cancellationToken);
+        await new FreshCodeCheck(throttles, secondFactors, totp, secretProtector).RequireAsync(user, factor, request.Code, now, cancellationToken);
         await secondFactors.RemoveAsync(user.Id, cancellationToken);
         return new DisableSecondFactorResponse();
     }

@@ -120,6 +120,25 @@ public sealed class AuthApi(HttpClient client)
         }
     }
 
+    /// <summary>
+    /// Spec 0023: the next unused code of the app enrolled for this login, for a step-up after sign-in (a code is accepted
+    /// once and steps only move forward). Throws when every code of the time window is used: the caller advances the clock.
+    /// </summary>
+    public string NextCode(string email, TimeProvider clock)
+    {
+        string login = email.Trim().ToUpperInvariant();
+        (string key, long lastStep) = _apps[login];
+        long now = TotpClock.StepAt(clock.GetUtcNow());
+        long next = Math.Max(lastStep + 1, now - 1);
+        if (next > now + 1)
+        {
+            throw new InvalidOperationException("Every code of this time window is used: advance the clock.");
+        }
+
+        _apps[login] = (key, next);
+        return TotpClock.CodeAt(key, next);
+    }
+
     /// <param name="cancellationToken">Spec 0014: a request the caller abandons, as a person leaving the screen; the test's own by default.</param>
     public async Task<ApiResult> SendAsync(HttpMethod method, string path, object? body = null, string? accessToken = null, string? cookie = null, CancellationToken? cancellationToken = null)
     {

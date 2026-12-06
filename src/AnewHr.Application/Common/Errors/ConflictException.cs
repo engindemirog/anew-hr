@@ -189,5 +189,14 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The kit already holds 40 questions (spec 0018, Limits).</summary>
     public const string KitFull = "kit.full";
 
+    /// <summary>An active key of the organization already has this name, case ignored (spec 0023, AC-1).</summary>
+    public const string IntegrationKeyNameTaken = "integration-keys.name-taken";
+
+    /// <summary>The organization already has 10 active keys (spec 0023, AC-1).</summary>
+    public const string IntegrationKeyLimit = "integration-keys.limit";
+
+    /// <summary>The key is already revoked, also by someone else meanwhile (spec 0023, AC-2).</summary>
+    public const string IntegrationKeyAlreadyRevoked = "integration-keys.already-revoked";
+
     public string Code { get; } = code;
 }
