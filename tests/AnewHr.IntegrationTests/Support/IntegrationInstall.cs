@@ -127,7 +127,10 @@ public sealed class IntegrationInstall : IAsyncDisposable
     public Task<ApiResult> RevokeAsync(string? token, Guid id) => Auth.SendAsync(HttpMethod.Post, $"{KeysUrl}/{id}/revoke", accessToken: token);
 
     /// <summary>A call of the integration API, its authorization header set as given (or none), the answer whole.</summary>
-    public async Task<RawAnswer> CallAsync(string path, string? authorization, IReadOnlyDictionary<string, string>? headers = null)
+    public Task<RawAnswer> CallAsync(string path, string? authorization, IReadOnlyDictionary<string, string>? headers = null) => RawAsync(_client, path, authorization, headers);
+
+    /// <summary>A GET of the integration API (a relative path is under <see cref="ApiUrl"/>) on any client, answered whole.</summary>
+    public static async Task<RawAnswer> RawAsync(HttpClient client, string path, string? authorization, IReadOnlyDictionary<string, string>? headers = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path.StartsWith('/') ? path : $"{ApiUrl}/{path}");
         if (authorization is not null)
@@ -140,7 +143,7 @@ public sealed class IntegrationInstall : IAsyncDisposable
             request.Headers.TryAddWithoutValidation(name, value);
         }
 
-        using HttpResponseMessage response = await _client.SendAsync(request, Ct);
+        using HttpResponseMessage response = await client.SendAsync(request, Ct);
         var all = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (KeyValuePair<string, IEnumerable<string>> header in response.Headers.Concat(response.Content.Headers))
         {
@@ -211,4 +214,20 @@ public sealed class IntegrationInstall : IAsyncDisposable
     public Task<int> AsOwnerAsync(string sql) => TestIdentities.ExecuteAsync(TestIdentities.OwnerOf(ConnectionString), sql);
 
     public ValueTask DisposeAsync() => Factory.DisposeAsync();
+}
+
+/// <summary>Spec 0023: a key stored straight in the database for an organization (its first Administrator as creator); answers the key text.</summary>
+public static class IntegrationKeySeed
+{
+    public static async Task<string> SeedAsync(AnewHrApiFactory factory, Guid tenantId, DateTimeOffset now, bool positions = true, bool applications = true, int days = 90)
+    {
+        AnewHr.Application.Common.Security.IntegrationKeyText text = AnewHr.Application.Common.Security.IntegrationKeyText.Generate();
+        using IServiceScope scope = factory.Services.CreateScope();
+        AnewHrDbContext context = scope.ServiceProvider.GetRequiredService<AnewHrDbContext>();
+        Guid creator = await context.Users.IgnoreQueryFilters().Where(u => u.TenantId == tenantId && u.Role == Role.Admin).OrderBy(u => u.CreatedAt).Select(u => u.Id).FirstAsync(TestContext.Current.CancellationToken);
+        context.IntegrationKeys.Add(new IntegrationKey(
+            Guid.CreateVersion7(), tenantId, text.PublicId, System.Security.Cryptography.SHA256.HashData(text.Secret), $"Seeded {text.PublicId}", positions, applications, creator, now, now.AddDays(days)));
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return text.Reveal();
+    }
 }

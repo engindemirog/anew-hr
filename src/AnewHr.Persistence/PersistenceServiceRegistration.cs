@@ -59,6 +59,7 @@ public static class PersistenceServiceRegistration
         services.AddScoped<IInterviewKitRepository, InterviewKitRepository>();
         services.AddScoped<IIntegrationKeyDirectory, IntegrationKeyDirectory>();
         services.AddScoped<IIntegrationKeyRepository, IntegrationKeyRepository>();
+        services.AddScoped<IIntegrationReadRepository, IntegrationReadRepository>();
         services.AddScoped<IIntegrationKeyChangeLog, IntegrationKeyChangeLog>();
         services.AddScoped<IIntegrationCallLog, IntegrationCallLog>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();

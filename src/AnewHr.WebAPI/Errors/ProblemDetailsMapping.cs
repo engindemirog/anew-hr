@@ -22,6 +22,8 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             AuthenticationFailedException { Code: AuthenticationFailedException.SecondFactorRequired } e => (StatusCodes.Status403Forbidden, e.Code, null),
             AuthenticationFailedException e => (StatusCodes.Status401Unauthorized, e.Code, null),
             AccessDeniedException => (StatusCodes.Status403Forbidden, AccessDeniedException.Code, null),
+            // Spec 0023, AC-8: one integration key's calls beyond its window; Retry-After says when to call again.
+            RateLimitedException => (StatusCodes.Status429TooManyRequests, RateLimitedException.Code, null),
             NotFoundException => (StatusCodes.Status404NotFound, NotFoundException.Code, null),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, null),
             // Spec 0020: a bulk move refused whole, with every refused application (business id only when found).
@@ -90,7 +92,34 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             problem.Extensions["reason"] = unavailable.Reason.ToString();
         }
 
+        if (Security.HttpIntegrationCredential.IsIntegrationPath(httpContext.Request.Path))
+        {
+            return await WriteIntegrationProblemAsync(httpContext, exception, problem, cancellationToken);
+        }
+
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = exception });
+    }
+
+    /// <summary>
+    /// Spec 0023 (plan A-10): an integration API refusal is written whole here, without the per-request <c>traceId</c> the
+    /// default writer adds, so equal refusals are byte-identical — every key failure is one 401 (AC-5), and a Draft, an
+    /// unknown and another organization's position are one 404 (AC-4). A 401 names the scheme (<c>WWW-Authenticate:
+    /// Bearer</c>, nothing about why); a 429 says when to call again (<c>Retry-After</c>, whole seconds).
+    /// </summary>
+    private static async ValueTask<bool> WriteIntegrationProblemAsync(HttpContext httpContext, Exception exception, ProblemDetails problem, CancellationToken cancellationToken)
+    {
+        if (problem.Status == StatusCodes.Status401Unauthorized)
+        {
+            httpContext.Response.Headers.WWWAuthenticate = "Bearer";
+        }
+
+        if (exception is RateLimitedException limited)
+        {
+            httpContext.Response.Headers.RetryAfter = ((long)limited.RetryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        await httpContext.Response.WriteAsJsonAsync(problem, (System.Text.Json.JsonSerializerOptions?)null, "application/problem+json", cancellationToken);
+        return true;
     }
 
     private static Dictionary<string, string[]> Errors(ValidationException exception) =>
