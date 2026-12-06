@@ -16,7 +16,7 @@ export type ImportReason = (typeof IMPORT_REASONS)[number];
 
 /** Why the whole file or request was refused: the server's code without its `import.` prefix, and spec 0010's not-open. */
 export const IMPORT_FILE_REFUSALS = [
-  'empty', 'too-large', 'not-utf8', 'separator', 'headings', 'damaged', 'field-too-long', 'no-rows', 'too-many-rows',
+  'empty', 'too-large', 'not-utf8', 'separator', 'headings', 'damaged', 'form-unreadable', 'field-too-long', 'no-rows', 'too-many-rows',
   'too-many-applications', 'not-confirmed', 'position-not-open', 'not-found',
 ] as const;
 export type ImportFileRefusal = (typeof IMPORT_FILE_REFUSALS)[number];

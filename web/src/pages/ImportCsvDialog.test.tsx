@@ -220,7 +220,7 @@ describe('Import candidates from CSV dialog (spec 0022, AC-1, AC-4, AC-5, AC-9)'
       'Row 4 — email: already on file: add them from their candidate record',
       'Row 5 — retention_end: more than two years ahead',
     ]);
-    expect(within(alert).getByText('… and 140 more')).toBeInTheDocument();
+    expect(within(alert).getByText('… and 140 more problems')).toBeInTheDocument();
     expect(shown.fileField.files).toHaveLength(0);
     expect(shown.confirm).toBeChecked();
     expect(within(shown.dialog).getByRole('button', { name: 'Import' })).toHaveAttribute('aria-disabled', 'true');
@@ -243,13 +243,14 @@ describe('Import candidates from CSV dialog (spec 0022, AC-1, AC-4, AC-5, AC-9)'
 
   it.each([
     [400, { code: 'import.not-utf8' }, 'Save the file as CSV UTF-8.'],
-    [400, { code: 'import.separator' }, 'The heading row must be separated by commas or by semicolons, not both.'],
+    [400, { code: 'import.separator' }, 'The heading row must be separated by commas or by semicolons: exactly one of the two.'],
     [400, { code: 'import.headings' }, 'The heading row must hold exactly the seven column keys listed above, each once.'],
     [400, { code: 'import.damaged', row: 3 }, "The file's quoting is damaged at row 3."],
     [400, { code: 'import.field-too-long', row: 12 }, 'A field at row 12 is longer than 1,000 characters.'],
     [400, { code: 'import.no-rows' }, 'The file holds no candidate rows.'],
     [400, { code: 'import.too-many-rows' }, 'The file has more than 500 rows.'],
     [400, { code: 'import.empty' }, 'The file is empty.'],
+    [400, { code: 'import.form-unreadable' }, 'The upload could not be read. Choose the file again.'],
     [400, { code: 'import.too-large' }, 'The file is larger than 1 MB.'],
     [409, { code: 'import.too-many-applications', placesLeft: 2 }, 'This position can take 2 more applications: it holds at most 500.'],
     [409, { code: 'import.too-many-applications', placesLeft: 1 }, 'This position can take 1 more application: it holds at most 500.'],
@@ -335,7 +336,7 @@ describe('Import candidates from CSV dialog (spec 0022, AC-1, AC-4, AC-5, AC-9)'
 
     const alert = await within(dialog).findByRole('alert');
     expect(within(alert).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Satır 3 — email: zaten kayıtlı: aday kaydından ekleyin']);
-    expect(within(alert).getByText('… ve 4 satır daha')).toBeInTheDocument();
+    expect(within(alert).getByText('… ve 4 sorun daha')).toBeInTheDocument();
     expect(rawKeysIn(document.body)).toEqual([]);
     expect(shown.missingKeys).toEqual([]);
     server.events.removeAllListeners();
