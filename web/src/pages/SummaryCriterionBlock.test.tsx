@@ -45,6 +45,17 @@ describe('Candidate summary block (spec 0019, AC-1, AC-2, AC-3, AC-6)', () => {
     expect(within(block).getByText(/Built the team’s admin screens in React\. · Mert Manager/)).toBeInTheDocument();
   });
 
+  it('shows the engine’s verdict once, beside the verdict, also with Show evidence open (VERIFY round 1, Info-1)', async () => {
+    await renderWithText(<SummaryCriterionBlock block={overridden} evidence="Assessed" businessId="A-0001" />);
+    const block = article(/^React experience/);
+
+    await userEvent.click(within(block).getByRole('button', { name: 'Show evidence: React experience, #A-0001' }));
+
+    expect(within(block).getAllByText('Engine:')).toHaveLength(1);
+    expect(within(block).getByText('Engine:').closest('p')).toHaveClass('summary-engine');
+    expect(within(block).getByText('“Front end: none”')).toBeInTheDocument();
+  });
+
   it('opens Interview questions to the kit’s questions with their listen-for lines and keeps focus on the button', async () => {
     await renderWithText(<SummaryCriterionBlock block={open} evidence="Assessed" businessId="A-0001" />);
 

@@ -3962,8 +3962,9 @@ a.button-secondary:hover {
   font-style: italic;
 }
 
-.summary-interview-list {
-  padding-bottom: var(--space-4);
+.summary-interview-list,
+.summary-interview-empty {
+  padding: var(--space-3) var(--space-5) var(--space-4);
 }
 
 .summary-interview-list li {

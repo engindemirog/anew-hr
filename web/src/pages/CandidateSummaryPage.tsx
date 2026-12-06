@@ -183,7 +183,7 @@ function Shown({ summary, glance }: { summary: CandidateSummary; glance: Summary
           {t('summary.interviewsHeading')}
         </h3>
         {summary.interviews.length === 0 ? (
-          <p className="kit-scorecards-empty">{t('summary.noInterview')}</p>
+          <p className="kit-scorecards-empty summary-interview-empty">{t('summary.noInterview')}</p>
         ) : (
           <ul className="kit-scorecard-list summary-interview-list">
             {summary.interviews.map((interview) => (

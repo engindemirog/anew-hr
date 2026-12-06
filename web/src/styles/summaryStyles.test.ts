@@ -28,6 +28,18 @@ describe('Candidate summary styles (spec 0019, User experience)', () => {
     expect(ownRules.find(({ selectors }) => selectors === '.summary-flag')!.declarations).not.toMatch(/--color-(success|warning|danger|error)/);
   });
 
+  it('insets the Interviews card’s lines and its empty line like every other card’s content (VERIFY round 1, F-1)', () => {
+    const names = (selectors: string) => selectors.split(',').map((s) => s.trim());
+    const at = (selector: string) => rules.findIndex(({ selectors }) => names(selectors).includes(selector));
+    for (const selector of ['.summary-interview-list', '.summary-interview-empty']) {
+      const rule = ownRules.find(({ selectors }) => names(selectors).includes(selector));
+      expect(rule?.declarations, selector).toMatch(/padding:\s*var\(--space-3\) var\(--space-5\) var\(--space-4\);/);
+    }
+    // After spec 0018's rules it reuses (their padding: 0 / margin: 0), so the inset wins at equal specificity.
+    expect(at('.summary-interview-list')).toBeGreaterThan(at('.kit-scorecard-list'));
+    expect(at('.summary-interview-empty')).toBeGreaterThan(at('.kit-scorecards-empty'));
+  });
+
   it('wraps long words in a block, never pushing the page sideways', () => {
     expect(ownRules.find(({ selectors }) => selectors === '.summary-block')!.declarations).toMatch(/overflow-wrap:\s*anywhere/);
     expect(ownRules.find(({ selectors }) => selectors === '.summary-finding-note')!.declarations).toMatch(/overflow-wrap:\s*anywhere/);

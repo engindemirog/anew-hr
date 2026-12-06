@@ -56,7 +56,7 @@ export function SummaryCriterionBlock({ block, evidence, businessId }: SummaryCr
         )}
       </div>
       <div className="summary-block-evidence">
-        {cell && <EvidenceDisclosure cell={cell} criterion={block.text} businessId={businessId} />}
+        {cell && <EvidenceDisclosure cell={cell} criterion={block.text} businessId={businessId} engineLine={false} />}
         {block.questions.length > 0 && <QuestionsDisclosure block={block} />}
         <div className="summary-findings">
           <p className="summary-findings-title">{t('summary.findings')}</p>

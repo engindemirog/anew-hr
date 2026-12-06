@@ -200,6 +200,7 @@ describe('Candidate summary states (spec 0019, AC-3, AC-6)', () => {
     await heading();
 
     expect(screen.getAllByText('No interview recorded yet')).toHaveLength(5);
+    expect(within(region('Interviews')).getByText('No interview recorded yet')).toHaveClass('summary-interview-empty');
     expect(screen.queryByRole('region', { name: 'Findings differ' })).not.toBeInTheDocument();
     expect(region('Still open')).toBeInTheDocument();
   });
