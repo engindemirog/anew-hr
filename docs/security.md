@@ -437,15 +437,23 @@
   `EvidenceRedactor`; review round 2, L-1): compatibility forms unfolded (ligatures such as `ﬁ`, full-width
   letters), lower case, the Turkish `İ`, `I`, `ı`, `i` folded to one letter, diacritics dropped; then every
   maximal run of letters, digits and marks is a word, and white space, line breaks and punctuation only
-  separate. An **invisible** character — every format character (`Cf`: soft hyphen, zero-width space, joiner and
-  non-joiner, word joiner, `U+FEFF`, `U+180E`, bidi controls, tags) and the other default-ignorable code points
-  (combining grapheme joiner, variation selectors, Hangul fillers) — has no visible meaning, so it is ambiguous:
-  a joiner inside a word or a separator between words. No single reading is safe (dropping it everywhere joins
-  words a zero-width space separates; splitting on it everywhere splits words a soft hyphen holds — review
-  round 3, L-1, fix round 4 under R-06), so the explanation is compared under **every** reading (each invisible
-  character joins or separates; any reading that yields a quote is a quote) and the CV text and the accepted
-  passages under both global readings (every one a joiner; every one a separator); a seeded property test
-  inserts every such character and every Unicode space at random positions into a quoted run. Any run of **five consecutive words** of the explanation — the meaning of AC-7's
+  separate. **An explanation holding an invisible character is not a valid answer** (review round 4, M-1; fix
+  round 5 under R-06). An invisible character — every format character (`Cf`: soft hyphen, zero-width space,
+  joiner and non-joiner, word joiner, `U+FEFF`, `U+180E`, bidi controls, tags) and the other default-ignorable
+  code points (combining grapheme joiner, variation selectors in and outside the BMP, Hangul fillers, Mongolian
+  free variation selectors, the reserved default-ignorable ranges), looked for after NFC and before the fold —
+  has no visible meaning, so it is ambiguous: a joiner inside a word or a separator between words. Every
+  interpretation of it in engine text either let a disguise through (a single reading, fix rounds 2–3) or cost
+  unbounded work (searching every reading, fix round 4: seconds and gigabytes per row on a crafted CV), so the
+  product refuses it at the boundary it controls instead of interpreting it: such an explanation, or one with an
+  unpaired surrogate, fails the answer check and is asked again like a quote (below). A well-behaved engine
+  writes none — the instructions say "Write explanations in plain text without invisible or formatting
+  characters" — so a refusal costs a re-ask, and masking is at least as strict as before (every explanation the
+  every-reading search caught because of an invisible character is now refused before any search). The
+  explanation then has exactly one reading. The CV text and the accepted passages are product-side and may hold
+  invisible characters: they are indexed in both global readings (every one a joiner; every one a separator), so
+  a plain explanation still matches a CV word written with a soft hyphen or CV words separated by a zero-width
+  space. Any run of **five consecutive words** of the explanation — the meaning of AC-7's
   "distinctive phrase" (triage round 2, Info-2) — that also stands as consecutive words in the masked text
   (all pages read as one, so a run across a page break counts) and does not stand inside one of that row's
   **accepted** passages is a quote; longer runs are caught by their five-word windows, and a window spanning
@@ -455,14 +463,18 @@
   makes its echo in the explanation a quote and the answer is asked again. An
   answer with a quote is an invalid answer: asked again within the three attempts, then *Engine unavailable
   — invalid answer*, nothing stored, one audit entry (BR-05). The instructions say so, so a re-ask is not
-  blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost: the masked
-  text (≤ 100,000 characters) is indexed once per answer — as hashed five-word windows and their prefixes, in
-  both readings, for this check and as collapsed, position-mapped pages for the passage check
-  (`PassageMatcher.Index`), both passed to every row (review round 2, L-3) — O(C); then each explanation (≤ 500
-  code points) is searched word by word over its readings, each step a hash lookup kept only while it extends a
-  CV window's prefix (O(E) lookups for an explanation without invisible characters), and each row's passages
-  (≤ 3 × 500 characters) O(P) for the check, so the check is O(C + Σ(E + P)) per answer in the common case; finding a
-  row's passages adds at most three ordinal searches of the indexed pages (as the store does for the same answer).
+  blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost, linear in
+  every case, no search and no budget: the masked text (≤ 100,000 characters) is indexed once per answer — as
+  hashed five-word windows in both readings for this check, and as collapsed, position-mapped pages for the
+  passage check (`PassageMatcher.Index`), both passed to every row (review round 2, L-3) — O(C); then each
+  explanation (≤ 500 code points) is scanned once for an invisible character or an unpaired surrogate, and its
+  five-word windows (≤ 250) are one hash lookup each, O(E); each row's passages (≤ 3 × 500 characters) O(P); so
+  the check is O(C + Σ(E + P)) per answer, worst case included: at most 30 rows × (500 + 1,500) characters
+  after one pass over 100,000. A unit test times the adversarial input of review round 4 (a CV of about 99,000
+  characters of runs of `a` of random lengths 1 to 10 plus a 250-letter word; an explanation of 250 `a` joined
+  by `U+200B`, refused; a plain one of 250 one-letter words) against a 200 ms bound per check (measured: under
+  1 ms each). Finding a row's passages adds at most three ordinal searches of the indexed pages (as the store
+  does for the same answer).
   **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
   reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and
   Employees are refused; another position's or organization's application is not found. Every answer is
@@ -477,7 +489,9 @@
   break is still checked); a masked CV whose own text holds invisible characters of both meanings within five
   words (a soft hyphen inside one word and a zero-width space between two others) is indexed in its two global
   readings only, so an explanation writing those words plainly is not matched across that stretch (CV text is
-  extracted from the uploaded document, not chosen by the engine); letters outside the BMP (mathematical
+  extracted from the uploaded document, not chosen by the engine; the explanation side has no such residual —
+  it holds no invisible character or it is refused); an engine that keeps writing invisible characters costs
+  up to three paid calls and ends as *invalid answer* (the intended outcome for an unusable answer); letters outside the BMP (mathematical
   alphanumerics such as `𝐀`) are not folded by `CompatibilityFold`, so an explanation written in them is not
   matched, as a name written in them is not masked (B-140); passages and explanations have no server guard against protected characteristics left in the masked
   prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.

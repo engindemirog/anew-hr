@@ -137,6 +137,46 @@ public sealed class MatchAssessmentRunTests
         (detail.Outcome, detail.Attempts).ShouldBe((EngineOutcome.InvalidAnswer, (short)3));
     }
 
+    /// <summary>Row 3's explanation quotes nothing but holds a zero-width space (review round 4, M-1): not a valid answer.</summary>
+    private const string ZeroWidthSpace = """
+        {"rows":[
+          {"criterionNumber":1,"verdict":"met","explanation":"Altı yıl C# deneyimi belirtilmiş.","passages":["Six years of C# and .NET in production."]},
+          {"criterionNumber":2,"verdict":"notMet","explanation":"Yalnızca temel Docker bilgisi var.","passages":["Basic Docker knowledge."]},
+          {"criterionNumber":3,"verdict":"uncertain","explanation":"Sertifika\u200B beyanı yok; mülakatta sorulmalı.","passages":[]}
+        ]}
+        """;
+
+    [Fact]
+    public async Task AC7_an_explanation_holding_a_zero_width_space_is_asked_again_and_only_the_clean_answer_is_stored()
+    {
+        var bed = new MatchTestBed();
+        bed.Answer(ZeroWidthSpace);
+
+        Guid id = await bed.AssessAsync();
+
+        bed.Engine.Provider.Requests.Count.ShouldBe(2);
+        bed.Store.Assessments.ShouldHaveSingleItem().Assessment.Id.ShouldBe(id);
+        MatchEvidence third = MatchEvidenceDocument.Deserialize(bed.Sealer.Open(bed.Store.Evidence[2].Sealed, new MatchEvidenceBinding(bed.Hr.TenantId!.Value, id, bed.Criteria[2].Id)));
+        third.Explanation.ShouldBe("Sertifika beyanı yok; mülakatta sorulmalı.");
+    }
+
+    [Fact]
+    public async Task AC7_three_answers_holding_a_zero_width_space_are_an_invalid_answer_that_stores_nothing()
+    {
+        var bed = new MatchTestBed();
+        bed.Answer(ZeroWidthSpace);
+        bed.Answer(ZeroWidthSpace);
+        bed.Answer(ZeroWidthSpace);
+
+        EngineUnavailableException refused = await Should.ThrowAsync<EngineUnavailableException>(() => bed.Run.AssessAsync(bed.ApplicationId, MatchTestBed.Ct));
+
+        refused.Reason.ShouldBe(EngineUnavailableReason.InvalidAnswer);
+        bed.Store.Assessments.ShouldBeEmpty();
+        bed.Store.Evidence.ShouldBeEmpty();
+        AuditEngineDetail detail = bed.Engine.Store.Entries.ShouldHaveSingleItem().Detail;
+        (detail.Outcome, detail.Attempts).ShouldBe((EngineOutcome.InvalidAnswer, (short)3));
+    }
+
     public static TheoryData<string, Func<MatchSubject, DateOnly, MatchSubject>, string> Refusals => new()
     {
         { "archived", (s, _) => s with { Archived = true }, ConflictException.MatchArchived },

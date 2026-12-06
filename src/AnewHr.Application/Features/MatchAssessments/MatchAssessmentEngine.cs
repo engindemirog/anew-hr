@@ -50,9 +50,9 @@ public sealed record MatchCriterion(Guid Id, string Text, CriterionType Type, st
 /// The engine's answer, exactly in this shape or not at all (spec 0013's strict reader), and then only if it fits its
 /// input (<see cref="IAnswerCheck{TInput}"/>; spec 0016, Clarify, Evidence for every verdict): exactly one row per
 /// criterion, each criterion number of the input once and no other, and every explanation 1 to 500 characters (code
-/// points) and not blank; and no explanation repeating five consecutive words of the masked CV outside its row's accepted
-/// passages (AC-7, <see cref="ExplanationQuoteCheck"/>). A passage that fails does not make the answer invalid: each is
-/// checked against the CV on its own and dropped (<see cref="PassageMatcher"/>).
+/// points) and not blank; and no explanation holding an invisible character or repeating five consecutive words of the
+/// masked CV outside its row's accepted passages (AC-7, <see cref="ExplanationQuoteCheck"/>). A passage that fails does
+/// not make the answer invalid: each is checked against the CV on its own and dropped (<see cref="PassageMatcher"/>).
 /// </summary>
 public sealed record MatchAssessmentAnswer(IReadOnlyList<MatchAnswerRow> Rows) : IAnswerCheck<MatchAssessmentInput>
 {
@@ -65,8 +65,8 @@ public sealed record MatchAssessmentAnswer(IReadOnlyList<MatchAnswerRow> Rows) :
     }
 
     /// <summary>
-    /// Whether an explanation repeats the masked CV's words outside its row's accepted passages (AC-7,
-    /// <see cref="ExplanationQuoteCheck"/>): the passages are checked first, exactly as the store will check them
+    /// Whether an explanation holds an invisible character or repeats the masked CV's words outside its row's accepted
+    /// passages (AC-7, <see cref="ExplanationQuoteCheck"/>; either makes the answer invalid): the passages are checked first, exactly as the store will check them
     /// (<see cref="PassageMatcher"/>), and only those accepted may be echoed.
     /// </summary>
     public bool QuotesOutsidePassages(MatchAssessmentInput input)
@@ -76,7 +76,7 @@ public sealed record MatchAssessmentAnswer(IReadOnlyList<MatchAnswerRow> Rows) :
         // Both indexes are built once per answer and passed to every row (review round 2, L-3).
         PassageIndex passages = PassageMatcher.Index(pages);
         ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of(pages.Select(p => p.Text));
-        return Rows.Any(row => cv.QuotesOutside(row.Explanation, PassageMatcher.Check(row.Passages, passages, pagesNumbered: true).Accepted.Select(p => p.Text)));
+        return Rows.Any(row => cv.Check(row.Explanation, PassageMatcher.Check(row.Passages, passages, pagesNumbered: true).Accepted.Select(p => p.Text)) != ExplanationFault.None);
     }
 
     /// <summary>The coverage and length rule for <paramref name="criteriaCount"/> criteria numbered 1 to n.</summary>

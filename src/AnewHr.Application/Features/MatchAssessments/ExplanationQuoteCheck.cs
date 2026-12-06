@@ -10,21 +10,22 @@ namespace AnewHr.Application.Features.MatchAssessments;
 /// shows the CV's own words only inside passages the product found in the CV; an explanation is engine text and may say
 /// <i>why</i>, never quote. The rule, applied to every row of an answer:
 /// <list type="bullet">
+/// <item>an explanation that holds an <b>ambiguous</b> character is refused before any comparison
+/// (<see cref="ExplanationFault.AmbiguousCharacter"/>; review round 4, M-1; R-06). Ambiguous: an <b>invisible</b> character
+/// (<see cref="IsInvisible"/>: every format character <c>Cf</c> — soft hyphen, zero-width space, joiner and non-joiner,
+/// word joiner, <c>U+FEFF</c>, <c>U+180E</c>, bidi controls, tags — and the other default-ignorable code points: the
+/// combining grapheme joiner, variation selectors in and outside the BMP, Hangul fillers), looked for after NFC and
+/// before the fold, or an unpaired surrogate. An invisible character has no visible meaning — a joiner inside a word or a
+/// separator between words — and every interpretation of it either let a disguise through or cost unbounded work, so the
+/// product does not interpret it in engine text: it refuses it. A well-behaved engine writes none (the instructions say
+/// so), and a refusal costs a re-ask. The explanation then has exactly one reading;</item>
 /// <item>both sides are read as <b>words</b> in the comparison form the masking uses (<see cref="CompatibilityFold"/>,
 /// fix round 3, L-1): compatibility forms unfolded (ligatures, full-width letters), lower case, the Turkish dotted and
 /// dotless i (<c>İ</c>, <c>I</c>, <c>ı</c>, <c>i</c>) folded to one letter, diacritics dropped; every maximal run of
 /// letters, digits and marks is a word, and anything visible that is not (white space, line breaks, punctuation,
 /// symbols) separates words. A word hyphenated across a line end (<c>devel-</c> / <c>oped</c>) stays two words (a
-/// documented residual);</item>
-/// <item>an <b>invisible</b> character (<see cref="IsInvisible"/>: every format character <c>Cf</c> — soft hyphen,
-/// zero-width space, joiner and non-joiner, word joiner, <c>U+FEFF</c>, <c>U+180E</c>, bidi controls, tags — and the other
-/// default-ignorable code points: the combining grapheme joiner, variation selectors, Hangul fillers) has no visible
-/// meaning, so it is <b>ambiguous</b>: a joiner inside a word or a separator between words (fix round 4, review round 3,
-/// L-1; R-06). No single reading is safe — dropping it everywhere joins words a zero-width space separates, splitting
-/// on it everywhere splits words a soft hyphen holds together — so the explanation is compared under <b>every</b>
-/// reading: each invisible character may join or separate, and a quote is found when any reading yields one. The CV
-/// and the accepted passages are indexed in both global readings (every invisible character a joiner; every one a
-/// separator);</item>
+/// documented residual). The CV and the accepted passages are product-side text and may hold invisible characters: they
+/// are indexed in both global readings (every invisible character a joiner; every one a separator);</item>
 /// <item>a <b>quote</b> is any run of <see cref="RunWords"/> consecutive words of the explanation that also stands as
 /// consecutive words in the masked CV text (all pages read as one text, so a run across a page break counts) and does
 /// <b>not</b> stand inside one of that row's accepted passages. A longer run is caught by its five-word windows; a window
@@ -35,35 +36,30 @@ namespace AnewHr.Application.Features.MatchAssessments;
 /// be found exactly (NFC, white-space runs as one space — the spec's rule); an explanation must not carry the CV's words
 /// in any disguise. They differ only in the safe direction: a passage the matcher drops (one character off) makes its
 /// echo in the explanation a quote, so the answer is asked again.
-/// An answer with a quote is not an answer (<see cref="MatchAssessmentAnswer.Satisfies"/>): it is asked again within the
-/// gateway's three attempts, then <i>Engine unavailable — invalid answer</i>, nothing stored (BR-05). Cost: the CV's
-/// windows and their prefixes are hashed once per answer in its two readings, O(C) for C words of the masked text (at
-/// most 100,000 characters, spec 0015); each explanation (at most 500 code points) is searched word by word over its
-/// readings, every step a hash lookup kept only while it extends a prefix of a CV window, so the states stay bounded by
-/// the explanation's length times the CV prefixes it matches; each row's passages (at most three of 500 characters)
-/// O(P). Pure: no I/O, no clock.
+/// An answer with a refused explanation is not an answer (<see cref="MatchAssessmentAnswer.Satisfies"/>): it is asked
+/// again within the gateway's three attempts, then <i>Engine unavailable — invalid answer</i>, nothing stored (BR-05).
+/// Cost, all linear: the CV's five-word windows are hashed once per answer in its two readings, O(C) for C characters of
+/// the masked text (at most 100,000, spec 0015); each explanation (at most 500 code points) is scanned once for an
+/// ambiguous character, then its five-word windows — at most 250 — are each one hash lookup; each row's passages (at most
+/// three of 500 characters) O(P). No search, no budget. Pure: no I/O, no clock.
 /// </summary>
 public sealed class ExplanationQuoteCheck
 {
     /// <summary>The shortest run of consecutive words that counts as a quote.</summary>
     public const int RunWords = 5;
 
-    /// <summary>What every invisible character is read as before the fold: one format character, kept by the fold.</summary>
+    /// <summary>What every invisible character of the CV is read as before the fold: one format character, kept by the fold.</summary>
     private const char Marker = '\u200B';
 
     private const int None = -1;
 
     private readonly Dictionary<string, int> _vocabulary;
     private readonly HashSet<Window> _cvWindows;
-    private readonly HashSet<Window> _cvPrefixes;
-    private readonly int _longestWord;
 
-    private ExplanationQuoteCheck(Dictionary<string, int> vocabulary, HashSet<Window> cvWindows, HashSet<Window> cvPrefixes)
+    private ExplanationQuoteCheck(Dictionary<string, int> vocabulary, HashSet<Window> cvWindows)
     {
         _vocabulary = vocabulary;
         _cvWindows = cvWindows;
-        _cvPrefixes = cvPrefixes;
-        _longestWord = vocabulary.Keys.Select(k => k.Length).DefaultIfEmpty(0).Max();
     }
 
     /// <summary>Indexes the masked CV text, its pages read in order as one text, in both global readings.</summary>
@@ -80,78 +76,66 @@ public sealed class ExplanationQuoteCheck
         }
 
         var windows = new HashSet<Window>();
-        var prefixes = new HashSet<Window>();
         foreach (List<int> ids in new[] { joined, split })
         {
-            for (int i = 0; i < ids.Count; i++)
-            {
-                Window prefix = Window.Empty;
-                for (int k = 0; k < RunWords && i + k < ids.Count; k++)
-                {
-                    prefix = prefix.With(k, ids[i + k]);
-                    (k == RunWords - 1 ? windows : prefixes).Add(prefix);
-                }
-            }
+            AddWindows(windows, ids);
         }
 
-        return new ExplanationQuoteCheck(vocabulary, windows, prefixes);
+        return new ExplanationQuoteCheck(vocabulary, windows);
     }
 
-    /// <summary>True when <paramref name="explanation"/>, in any of its readings, holds a run of five CV words that no passage of <paramref name="acceptedPassages"/> holds.</summary>
-    public bool QuotesOutside(string explanation, IEnumerable<string> acceptedPassages)
+    /// <summary>
+    /// Why <paramref name="explanation"/> cannot be shown, or <see cref="ExplanationFault.None"/>: it holds an ambiguous
+    /// character (refused before any comparison), or a run of five CV words that no passage of
+    /// <paramref name="acceptedPassages"/> holds.
+    /// </summary>
+    public ExplanationFault Check(string explanation, IEnumerable<string> acceptedPassages)
     {
         ArgumentNullException.ThrowIfNull(explanation);
         ArgumentNullException.ThrowIfNull(acceptedPassages);
-        IReadOnlyList<Piece> pieces = Pieces(explanation);
-        HashSet<Window>? inPassages = null;
-
-        // Every reading at once: a state is where the next word starts and the CV-window prefix read so far. A word is one
-        // piece or several joined across invisible characters only; it is kept only while it extends a CV prefix.
-        var states = new HashSet<(int Next, Window Prefix)>();
-        for (int start = 0; start < pieces.Count; start++)
+        if (HoldsAmbiguousCharacter(explanation))
         {
-            states.Add((start, Window.Empty));
+            return ExplanationFault.AmbiguousCharacter;
         }
 
-        for (int k = 0; k < RunWords && states.Count > 0; k++)
+        // One reading: no invisible character is left to join or separate, so every piece is a word.
+        int[] ids = [.. Pieces(explanation).Select(p => _vocabulary.TryGetValue(p.Text, out int id) ? id : None)];
+        HashSet<Window>? inPassages = null;
+        for (int i = 0; i + RunWords <= ids.Length; i++)
         {
-            var next = new HashSet<(int Next, Window Prefix)>();
-            foreach ((int from, Window prefix) in states)
+            var window = new Window(ids[i], ids[i + 1], ids[i + 2], ids[i + 3], ids[i + 4]);
+            if (_cvWindows.Contains(window))
             {
-                var word = new StringBuilder();
-                for (int j = from; j < pieces.Count && (j == from || pieces[j].JoinsPrevious); j++)
+                inPassages ??= PassageWindows(acceptedPassages);
+                if (!inPassages.Contains(window))
                 {
-                    word.Append(pieces[j].Text);
-                    if (word.Length > _longestWord)
-                    {
-                        break;
-                    }
-
-                    if (!_vocabulary.TryGetValue(word.ToString(), out int id))
-                    {
-                        continue;
-                    }
-
-                    Window read = prefix.With(k, id);
-                    if (k < RunWords - 1)
-                    {
-                        if (_cvPrefixes.Contains(read))
-                        {
-                            next.Add((j + 1, read));
-                        }
-                    }
-                    else if (_cvWindows.Contains(read))
-                    {
-                        inPassages ??= PassageWindows(acceptedPassages);
-                        if (!inPassages.Contains(read))
-                        {
-                            return true;
-                        }
-                    }
+                    return ExplanationFault.Quote;
                 }
             }
+        }
 
-            states = next;
+        return ExplanationFault.None;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="explanation"/> holds a character the check refuses rather than interprets: an unpaired
+    /// surrogate (text that is not well-formed has no reading), or, after NFC, an invisible character (<see cref="IsInvisible"/>).
+    /// One linear scan.
+    /// </summary>
+    public static bool HoldsAmbiguousCharacter(string explanation)
+    {
+        ArgumentNullException.ThrowIfNull(explanation);
+        if (HasUnpairedSurrogate(explanation))
+        {
+            return true;
+        }
+
+        foreach (Rune rune in explanation.Normalize(NormalizationForm.FormC).EnumerateRunes())
+        {
+            if (IsInvisible(rune))
+            {
+                return true;
+            }
         }
 
         return false;
@@ -161,8 +145,8 @@ public sealed class ExplanationQuoteCheck
     /// The words of <paramref name="text"/> as compared, in the reading that reads every invisible character as a joiner:
     /// the text in masking's comparison form (<see cref="CompatibilityFold"/>: compatibility forms unfolded, lower case,
     /// Turkish i letters folded to <c>i</c>, diacritics dropped), every maximal run of letters, digits and marks a word,
-    /// an invisible character (<see cref="IsInvisible"/>) dropped, anything else a separator. The check also reads every
-    /// invisible character as a separator, and in the explanation each one either way (<see cref="QuotesOutside"/>).
+    /// an invisible character (<see cref="IsInvisible"/>) dropped, anything else a separator. The CV is also read with
+    /// every invisible character a separator; an explanation holding one is refused (<see cref="Check"/>).
     /// </summary>
     public static IReadOnlyList<string> Words(string text)
     {
@@ -180,6 +164,23 @@ public sealed class ExplanationQuoteCheck
         Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format || rune.Value is 0x034F or 0x115F or 0x1160 or 0x17B4 or 0x17B5
             or (>= 0x180B and <= 0x180F) or 0x2065 or 0x3164 or (>= 0xFE00 and <= 0xFE0F) or 0xFFA0 or (>= 0xFFF0 and <= 0xFFF8)
             or (>= 0x1D173 and <= 0x1D17A) or (>= 0xE0000 and <= 0xE0FFF);
+
+    private static bool HasUnpairedSurrogate(string text)
+    {
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                i++;
+            }
+            else if (char.IsSurrogate(text[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// The text cut at every separator and every invisible character: each piece a run of letters, digits and marks, with
@@ -272,6 +273,14 @@ public sealed class ExplanationQuoteCheck
         return id;
     }
 
+    private static void AddWindows(HashSet<Window> windows, IReadOnlyList<int> ids)
+    {
+        for (int i = 0; i + RunWords <= ids.Count; i++)
+        {
+            windows.Add(new Window(ids[i], ids[i + 1], ids[i + 2], ids[i + 3], ids[i + 4]));
+        }
+    }
+
     private HashSet<Window> PassageWindows(IEnumerable<string> passages)
     {
         var windows = new HashSet<Window>();
@@ -280,11 +289,7 @@ public sealed class ExplanationQuoteCheck
             IReadOnlyList<Piece> pieces = Pieces(passage);
             foreach (IEnumerable<string> reading in new[] { Joined(pieces), pieces.Select(p => p.Text) })
             {
-                int[] ids = [.. reading.Select(w => _vocabulary.TryGetValue(w, out int id) ? id : None)];
-                for (int i = 0; i + RunWords <= ids.Length; i++)
-                {
-                    windows.Add(new Window(ids[i], ids[i + 1], ids[i + 2], ids[i + 3], ids[i + 4]));
-                }
+                AddWindows(windows, [.. reading.Select(w => _vocabulary.TryGetValue(w, out int id) ? id : None)]);
             }
         }
 
@@ -299,18 +304,19 @@ public sealed class ExplanationQuoteCheck
 
     private readonly record struct Piece(string Text, bool JoinsPrevious);
 
-    /// <summary>Five word ids; a prefix of k words holds <see cref="None"/> after them.</summary>
-    private readonly record struct Window(int A, int B, int C, int D, int E)
-    {
-        public static readonly Window Empty = new(None, None, None, None, None);
+    /// <summary>Five word ids in order.</summary>
+    private readonly record struct Window(int A, int B, int C, int D, int E);
+}
 
-        public Window With(int index, int id) => index switch
-        {
-            0 => this with { A = id },
-            1 => this with { B = id },
-            2 => this with { C = id },
-            3 => this with { D = id },
-            _ => this with { E = id },
-        };
-    }
+/// <summary>Why an explanation cannot be shown (spec 0016, AC-7): either makes the answer invalid, so it is asked again.</summary>
+public enum ExplanationFault
+{
+    /// <summary>Plain text quoting no CV run outside the row's accepted passages.</summary>
+    None,
+
+    /// <summary>An invisible character or an unpaired surrogate: refused, not interpreted (review round 4, M-1).</summary>
+    AmbiguousCharacter,
+
+    /// <summary>Five consecutive CV words outside every accepted passage of the row.</summary>
+    Quote,
 }

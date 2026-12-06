@@ -131,6 +131,43 @@ public sealed class MatchGatewayCheckTests
     }
 
     /// <summary>
+    /// Row 2's explanation quotes nothing but holds a zero-width space: ambiguous, so not a valid answer (review round 4, M-1).
+    /// </summary>
+    private const string ZeroWidthSpace = """{"rows":[{"criterionNumber":1,"verdict":"met","explanation":"Six years of C# stated.","passages":["Six years of C#"]},{"criterionNumber":2,"verdict":"uncertain","explanation":"The CV does not\u200B mention Kubernetes.","passages":[]}]}""";
+
+    [Fact]
+    public async Task AC7_an_explanation_holding_a_zero_width_space_is_asked_again_and_a_clean_second_answer_is_accepted()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(ZeroWidthSpace);
+        _bed.Provider.Answer(Covering);
+
+        EngineResult<MatchAssessmentAnswer> result = await RunAsync();
+
+        result.IsAnswered.ShouldBeTrue();
+        result.Value!.Rows[1].Explanation.ShouldBe("The CV does not mention Kubernetes.");
+        _bed.Provider.Requests.Count.ShouldBe(2);
+        _bed.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)2);
+    }
+
+    [Fact]
+    public async Task AC7_three_answers_holding_a_zero_width_space_give_invalid_answer_and_no_fourth_attempt()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(ZeroWidthSpace);
+        _bed.Provider.Answer(ZeroWidthSpace);
+        _bed.Provider.Answer(ZeroWidthSpace);
+        _bed.Provider.Answer(Covering);
+
+        EngineResult<MatchAssessmentAnswer> result = await RunAsync();
+
+        (result.IsAnswered, result.Unavailable).ShouldBe((false, EngineUnavailableReason.InvalidAnswer));
+        _bed.Provider.Answers.Count.ShouldBe(1);
+        AuditEngineDetail detail = _bed.Store.Entries.ShouldHaveSingleItem().Detail;
+        (detail.Outcome, detail.Attempts).ShouldBe((EngineOutcome.InvalidAnswer, (short)3));
+    }
+
+    /// <summary>
     /// Row 1's passage is one character off page 1 (lower-case "six"), so it is dropped; its explanation echoes that passage,
     /// which is then CV text outside every accepted passage of the row (review round 2, L-2: AC-2 with AC-7).
     /// </summary>
