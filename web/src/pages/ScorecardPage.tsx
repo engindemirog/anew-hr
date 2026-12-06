@@ -4,12 +4,12 @@ import { Link, useNavigate } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth } from '../auth/useAuth';
 import { Dialog } from '../shell/Dialog';
+import { shiftDate, utcToday } from './candidateApi';
 import { CriterionTypeBadge } from './criterionBadges';
 import { FindingBadge } from './findingBadges';
 import {
   FINDINGS,
   INTERVIEW_DAYS_BACK,
-  isoDay,
   kitApi,
   NOTE_MAX,
   NOTE_MIN,
@@ -192,12 +192,10 @@ function ScorecardForm({ view, onReload }: { view: InterviewKitView; onReload: (
   const navigate = useNavigate();
   const interviewDay = useInterviewDay();
   const formId = useId();
-  // Today and the earliest interview date, read once when the form opens.
+  // Today and the earliest interview date in the UTC calendar, as the server checks them, read once when the form opens.
   const [{ today, earliest }] = useState(() => {
-    const now = new Date();
-    const first = new Date(now);
-    first.setDate(first.getDate() - INTERVIEW_DAYS_BACK);
-    return { today: isoDay(now), earliest: isoDay(first) };
+    const now = utcToday();
+    return { today: now, earliest: shiftDate(now, { days: -INTERVIEW_DAYS_BACK }) };
   });
   const [date, setDate] = useState(today);
   const [values, setValues] = useState<Values>(() => Object.fromEntries(view.criteria.map((c) => [c.criterionId, { finding: null, note: '' }])));

@@ -108,6 +108,25 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
     expect(rawKeysIn(container)).toEqual([]);
   });
 
+  it('takes today and the 90-day bound from the UTC calendar, as the server does, even late in the evening east of UTC', async () => {
+    // 22:30 UTC on 5 December is already 6 December in Istanbul (UTC+3): the local getters would offer tomorrow.
+    const zone = process.env.TZ;
+    process.env.TZ = 'Europe/Istanbul';
+    vi.setSystemTime(new Date('2026-12-05T22:30:00Z'));
+    try {
+      expect(new Date().getDate()).toBe(6);
+      show();
+
+      const date = await screen.findByLabelText('Interview date');
+      expect(date).toHaveValue('2026-12-05');
+      expect(date).toHaveAttribute('max', '2026-12-05');
+      expect(date).toHaveAttribute('min', '2026-09-06');
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
   it('shows the loading state', async () => {
     show(sena, { before: [http.get(`${APPLICATIONS_URL}/app-1/interview-kit`, () => new Promise<Response>(() => {}))] });
 

@@ -273,11 +273,5 @@ export function useInterviewKit(api: ApiClient, applicationId: string) {
 
 export type InterviewKitState = ReturnType<typeof useInterviewKit>;
 
-/** Today as the interview date input writes it (yyyy-mm-dd, local). */
-export function isoDay(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /** The id of a criterion's group in the kit card: the Criteria match card's "→ n interview questions" links to it. */
 export const kitGroupId = (criterionId: string) => `kit-criterion-${criterionId}`;
