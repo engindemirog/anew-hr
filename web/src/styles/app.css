@@ -2036,6 +2036,18 @@ a.button-secondary:hover {
   white-space: nowrap;
 }
 
+/* The export's separator labels are sentences: they wrap inside the dialog on a narrow screen, the radio at the first
+   line (spec 0021, VERIFY round 1, F-1). Scoped, so the short options of the other dialogs keep their one line. */
+.export-form .choice-field .radio-option {
+  align-items: flex-start;
+  white-space: normal;
+}
+
+.export-form .choice-field .radio-option input {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+}
+
 /* Contact and KVKK side by side where they fit, stacked below that. */
 .candidate-cards {
   display: grid;
