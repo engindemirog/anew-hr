@@ -1,6 +1,6 @@
 # Spec 0018 — Interview kit: questions from *Uncertain* rows and the interview scorecard
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0018-plan.md`
