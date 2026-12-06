@@ -1,6 +1,6 @@
 # Spec 0017 — Side-by-side candidate comparison
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0017-plan.md`
@@ -226,7 +226,14 @@ None left open.
 - [ ] AC-4 — The server refuses (400, nothing read) 1 or 5 applications and an application named twice, and answers "not found" (404, no partial grid) when any named application is unknown, of another position or of another organization; 2 and 4 are accepted. On screen a fifth tick is refused with its message, fewer than two shows the pick hint, and an address with any of these cases clears the choice with its message.
 - [ ] AC-5 — The position's Hiring Manager reads the comparison of their own position with the same verdicts, passages, explanations and human verdicts as HR, and the Pipeline offers them **Compare candidates**; a position not naming them answers "not found"; Administrators and Employees are refused (403) before any lookup. No comparison answer to any role contains a candidate's name, e-mail or phone, or a distinctive phrase of the CV outside an accepted passage.
 - [ ] AC-6 — Nothing ranks: the answer holds no score, percentage, rank or order field, the screen has no sort, filter, total or highlighted column, and swapping two applications' verdicts leaves the column order unchanged; the notice is shown above the grid; the screen offers no stage, archive, verdict or assess action, and its only links lead to Application screens and the Pipeline.
-- [ ] AC-7 — The Comparison screen shows every state listed in User experience in English and Turkish within the brief's frame (Screens 1 and 2) at 360, 768, 1024 and 1440 px without page-level horizontal overflow: below 768 px one card per criterion, from 768 px the table with the criterion column fixed (scrolling sideways inside its region with four candidates at 768 px); the chooser is a labelled fieldset, the table has caption, row and column headers, disclosures expose `aria-expanded`, passages are quotations, the count and refusals are announced, every control works from the keyboard, and no verdict or state is shown by colour alone. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
+- [ ] AC-7 — The Comparison screen shows every state listed in User experience in English and Turkish within the brief's frame (Screens 1 and 2) at 360, 768, 1024 and 1440 px without page-level horizontal overflow: below 768 px one card per criterion, from 768 px the table with the criterion column fixed (scrolling sideways inside its region with four candidates at 768 px); the chooser is a labelled fieldset, the table has caption, row and column headers, disclosures expose `aria-expanded`, passages are quotations, the count and refusals are announced, every control works from the keyboard, and no verdict or state is shown by colour alone. Every new key sits in one `comparison.*` block placed just before spec 0015's `cv` block in both locale files (spec 0015's protected test keeps its keys last; Revision 1), uses only strict `{{name}}` placeholders, and is in the text catalogue.
+
+## Change log
+- **Revision 1** (BUILD step 0, plan 0017 amendment A-6; agent, delegated by Engin Demiroğ, ADR-0001, 2026-12-06) — AC-7:
+  the new locale keys sit in one `comparison.*` block just before spec 0015's `cv` block instead of at the very end,
+  because spec 0015's protected test (`TextCatalogueTests.S0015_the_cv_texts_are_in_the_catalogue_at_its_end…`) requires
+  its keys to be the last ones in the catalogue (tests are protected, rule 5) — the same revision spec 0016 made
+  (its Revision 1). Wording only: no behaviour changes, and AC-7 is not a sensitive-area criterion. Spec revisions: 1.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
