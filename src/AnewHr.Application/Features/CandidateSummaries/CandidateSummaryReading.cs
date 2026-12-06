@@ -1,6 +1,5 @@
 using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
-using AnewHr.Application.Features.Candidates;
 using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Application.Features.Positions.Rules;
 
@@ -30,7 +29,9 @@ public sealed class CandidateSummaryReading(
         MatchPosition position = await subjects.PositionAsync(subject.PositionId, scope, cancellationToken) ?? throw new NotFoundException();
         MatchColumnSubject column = (await subjects.ColumnsAsync(position, [subject.ApplicationId], scope, cancellationToken))
             .SingleOrDefault(c => c.Subject.ApplicationId == subject.ApplicationId) ?? throw new NotFoundException();
+        // One read of the clock: the prepared-at time and the day the retention end is compared with are the same instant.
         DateTimeOffset now = clock.GetUtcNow();
+        DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
 
         CandidateSummaryView Head(CandidateSummaryState state, SummaryContent? content) => new(
             subject.ApplicationId,
@@ -50,12 +51,20 @@ public sealed class CandidateSummaryReading(
             content?.Interviews ?? []);
 
         // The retention end day itself is still shown; from the next day nothing of the evidence or the interviews is read.
-        if (subject.RetentionEndsOn < CandidateDates.Today(clock))
+        if (subject.RetentionEndsOn < today)
         {
             return Head(CandidateSummaryState.RetentionEnded, null);
         }
 
         MatchAssessmentDetails? assessment = (await matrix.ViewOfAsync(subject, cancellationToken)).Assessment;
+
+        // The card reads its own date a moment later: if the day turned past the retention end in between, it answers
+        // RetentionEnded with nothing of the evidence, and so does the summary — the head only, no kit or scorecard read.
+        if (assessment is { Evidence: MatchEvidenceState.RetentionEnded })
+        {
+            return Head(CandidateSummaryState.RetentionEnded, null);
+        }
+
         IReadOnlyList<Domain.CandidateEngine.InterviewKitQuestion> questions = await kits.KitQuestionsAsync(subject.ApplicationId, cancellationToken);
         IReadOnlyList<StoredScorecard> scorecards = await kits.ShownScorecardsAsync(subject.ApplicationId, cancellationToken);
         IReadOnlyDictionary<Guid, string> names = await staff.FullNamesAsync([.. scorecards.Select(s => s.Scorecard.AuthorUserId).Distinct()], cancellationToken);

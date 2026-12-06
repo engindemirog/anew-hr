@@ -11,6 +11,7 @@ using AnewHr.Domain.Identity;
 using AnewHr.Domain.Recruiting;
 using AnewHr.UnitTests.InterviewKits;
 using AnewHr.UnitTests.Support;
+using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
 namespace AnewHr.UnitTests.CandidateSummaries;
@@ -260,6 +261,53 @@ public sealed class GetCandidateSummaryQueryTests
 
         view.State.ShouldBe(CandidateSummaryState.Shown);
         view.Blocks.Count.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task AC3_when_the_day_turns_between_the_summarys_date_and_the_cards_the_answer_is_the_head_only()
+    {
+        // Review round 1, L-1: the summary reads its date on the retention end day; spec 0016's card reading reads its own a
+        // moment later, after midnight, and answers RetentionEnded. That answer is the head only — not an exception.
+        await SeedAc1Async();
+        _bed.Match.Subject = _bed.Match.Subject with { RetentionEndsOn = _bed.Today };
+        var summaryClock = new FakeTimeProvider(_bed.Match.Engine.Time.GetUtcNow());
+        _bed.Match.Engine.Time.Advance(TimeSpan.FromDays(1));
+        var reading = new CandidateSummaryReading(new PositionVisibility(_bed.Actor), _bed.Match.Store, _bed.Match.Reading, _bed.Kits, _bed.Match.Staff, summaryClock);
+
+        CandidateSummaryView view = await new GetCandidateSummaryQueryHandler(reading).Handle(new GetCandidateSummaryQuery(_bed.ApplicationId), KitTestBed.Ct);
+
+        (view.State, view.CandidateBusinessId, view.PreparedAt).ShouldBe((CandidateSummaryState.RetentionEnded, "A-0042", summaryClock.GetUtcNow()));
+        view.Glance.ShouldBeNull();
+        (view.StillOpen.Count, view.FindingsDiffer.Count, view.Blocks.Count, view.Interviews.Count).ShouldBe((0, 0, 0, 0));
+    }
+
+    [Fact]
+    public async Task AC3_the_summary_reads_the_clock_once_so_its_date_and_prepared_at_agree()
+    {
+        // Review round 1, L-1: one read of the clock gives both the prepared-at time and the date the retention end is
+        // compared with. A clock that moves a day on every read cannot split them: prepared on the end day, shown.
+        await SeedAc1Async();
+        DateTimeOffset endDay = _bed.Match.Engine.Time.GetUtcNow();
+        _bed.Match.Subject = _bed.Match.Subject with { RetentionEndsOn = _bed.Today };
+        var clock = new SteppingClock(endDay, TimeSpan.FromDays(1));
+        var reading = new CandidateSummaryReading(new PositionVisibility(_bed.Actor), _bed.Match.Store, _bed.Match.Reading, _bed.Kits, _bed.Match.Staff, clock);
+
+        CandidateSummaryView view = await new GetCandidateSummaryQueryHandler(reading).Handle(new GetCandidateSummaryQuery(_bed.ApplicationId), KitTestBed.Ct);
+
+        (view.State, view.PreparedAt, view.Blocks.Count).ShouldBe((CandidateSummaryState.Shown, endDay, 4));
+    }
+
+    /// <summary>A clock that answers its start, then moves on by <c>step</c> after every read.</summary>
+    private sealed class SteppingClock(DateTimeOffset start, TimeSpan step) : TimeProvider
+    {
+        private DateTimeOffset _next = start;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            DateTimeOffset now = _next;
+            _next += step;
+            return now;
+        }
     }
 
     [Fact]

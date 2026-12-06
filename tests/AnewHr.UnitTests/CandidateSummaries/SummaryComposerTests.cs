@@ -254,6 +254,23 @@ public sealed class SummaryComposerTests
         content.StillOpen.Count.ShouldBe(4);
     }
 
+    [Theory]
+    [InlineData(MatchEvidenceState.CvReplaced)]
+    [InlineData(MatchEvidenceState.CvRemoved)]
+    public void AC3_evidence_deleted_the_composer_itself_shows_no_verdict_even_when_the_assessment_still_carries_rows(MatchEvidenceState deleted)
+    {
+        // VERIFY round 1, Info-3 (break B13): spec 0016's reading answers no rows once the evidence is deleted, so the
+        // composer's own guard is a second line. Fed rows and a summary anyway, it shows none of them and counts none.
+        MatchAssessmentDetails withRows = Assessed(Row(CSharp, 1, MatchVerdict.Met), Row(Kubernetes, 2, MatchVerdict.NotMet, human: MatchVerdict.Met)) with { Evidence = deleted };
+
+        SummaryContent content = Compose(withRows, [Card(Ayse, AssessedAt.AddDays(1), (CSharp, InterviewFinding.NotMet, "No production service was named."))]);
+
+        content.Blocks.ShouldAllBe(b => b.Evidence == null);
+        content.Glance.Assessment.ShouldBeNull();
+        content.FindingsDiffer.ShouldBeEmpty("a deleted assessment's Met is not a source");
+        content.StillOpen.ShouldContain(Kubernetes.Id);
+    }
+
     [Fact]
     public void AC3_with_no_scorecards_the_glance_says_no_interview_and_the_open_list_is_the_uncertain_rows()
     {
