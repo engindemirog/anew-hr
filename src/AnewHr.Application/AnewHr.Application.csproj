@@ -15,5 +15,6 @@
     <InternalsVisibleTo Include="AnewHr.UnitTests" />
     <InternalsVisibleTo Include="AnewHr.IntegrationTests" />
     <InternalsVisibleTo Include="AnewHr.ArchitectureTests" />
+    <InternalsVisibleTo Include="AnewHr.EngineEvaluation" />
   </ItemGroup>
 </Project>

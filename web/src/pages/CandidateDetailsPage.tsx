@@ -8,6 +8,7 @@ import { AddToPositionDialog } from './AddToPositionDialog';
 import { candidateUrl, formatDate, type CandidateDetails } from './candidateApi';
 import { ConsentBadge, RetentionEndedBadge, StageBadge } from './candidateBadges';
 import { ConsentDialog } from './ConsentDialog';
+import { CvCard } from './CvCard';
 import { BusinessId } from './positionBadges';
 
 type DetailsState = { kind: 'loading' } | { kind: 'loaded'; candidate: CandidateDetails } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
@@ -159,6 +160,7 @@ export function CandidateDetailsPage() {
                 </div>
               </div>
             </section>
+            <CvCard candidateId={candidate.id} businessId={candidate.businessId} />
           </div>
           <section className="card candidate-applications-card" aria-labelledby={applicationsId}>
             <div className="criteria-card-header">

@@ -18,7 +18,8 @@ namespace AnewHr.Application.Common.Engine;
 /// <item>the task's instructions as the system text, the prompt input as one JSON document in the user text, marked as
 /// data apart from the instructions (docs/security.md, Prompt injection), and the answer's JSON schema as the
 /// response format — no sampling options, no assistant prefill;</item>
-/// <item>at most three attempts of at most 120 seconds each; an answer not exactly the task's shape is asked again, an
+/// <item>at most three attempts of at most 120 seconds each; an answer not exactly the task's shape — or, spec 0016, failing its
+/// <see cref="IAnswerCheck{TInput}"/> against the input — is asked again, an
 /// answer stopped at the output limit and a provider failure end the call (the provider adapter has already made its quick retries);</item>
 /// <item>exactly one audit entry for the call, appended in its own unit of work after the call ends, whatever the
 /// outcome: who, when, purpose, provider, model, engine version, outcome, attempts and duration — no prompt, no answer,
@@ -171,7 +172,10 @@ public sealed partial class EngineGateway(
                 return EngineResult<TOutput>.EngineUnavailable(EngineUnavailableReason.InvalidAnswer);
             }
 
-            if (StrictAnswerReader.TryRead(response.Text, out TOutput? answer) && answer is not null)
+            // Spec 0016: an answer type that must also fit its input (coverage, lengths) is checked here, so a failed check
+            // is re-asked exactly as a wrong shape is (BR-05).
+            if (StrictAnswerReader.TryRead(response.Text, out TOutput? answer) && answer is not null
+                && (answer is not IAnswerCheck<TInput> check || check.Satisfies(input)))
             {
                 return EngineResult<TOutput>.Answered(answer, setup.Model, call.EngineVersion);
             }

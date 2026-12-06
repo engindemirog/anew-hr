@@ -1,0 +1,16 @@
+[name]
+Data Engineer
+[e-mail] · [phone] · [link]
+[address]
+[personal detail]
+[personal detail]
+EXPERIENCE
+Lakeside Freight Analytics – Data Engineer (2019 – 2024)
+Built a streaming pipeline in Kafka and Spark that cut report latency by 40%.
+Ran nightly batch loads into PostgreSQL and tuned the slowest queries.
+Harbourline Insurance – Junior Analyst (2016 – 2019)
+Wrote SQL reports for the claims team.
+EDUCATION
+Westbrook Institute of Technology, BSc Computer Science (2012 – 2016)
+SKILLS
+Python, SQL, Airflow, dbt

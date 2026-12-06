@@ -136,10 +136,14 @@ public sealed class PositionInstall : IAsyncDisposable
 
     public User GlobexHiringManager { get; private set; } = null!;
 
-    public static async Task<PositionInstall> CreateAsync(string connectionString, Microsoft.Extensions.Logging.ILoggerProvider? logs = null)
+    /// <param name="configure">Applied to the factory before its first client (spec 0015, fix round 1: <c>UseKestrel</c>).</param>
+    /// <param name="replaceServices">Spec 0016: services replaced in the host (the fake engine provider).</param>
+    public static async Task<PositionInstall> CreateAsync(
+        string connectionString, Microsoft.Extensions.Logging.ILoggerProvider? logs = null, Action<AnewHrApiFactory>? configure = null, Action<Microsoft.Extensions.DependencyInjection.IServiceCollection>? replaceServices = null)
     {
         var clock = new FakeTimeProvider(Start);
-        var factory = new AnewHrApiFactory(connectionString, migrate: true, timeProvider: clock, logs: logs);
+        var factory = new AnewHrApiFactory(connectionString, migrate: true, timeProvider: clock, logs: logs, replaceServices: replaceServices);
+        configure?.Invoke(factory);
         var install = new PositionInstall(factory, new AuthApi(factory.CreateApiClient()), clock);
         await install.Auth.SetupAsync();
         install.AcmeId = await TestTenants.SetupTenantIdAsync(factory);

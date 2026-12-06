@@ -888,5 +888,183 @@
     "decided": "Bu öneri hakkında zaten karar verildi. Güncel önerileri görmek için yeniden yükleyin.",
     "replaced": "Bu önerinin yerini daha yeni öneriler aldı. Onları görmek için yeniden yükleyin.",
     "serverError": "Öneri kabul edilemedi. Lütfen tekrar deneyin."
+  },
+  "match": {
+    "heading": "Kriter eşleşmesi",
+    "loading": "Kriter eşleşmesi yükleniyor…",
+    "loadError": "Kriter eşleşmesi yüklenemedi.",
+    "retry": "Tekrar dene",
+    "notAssessed": "Henüz değerlendirilmedi.",
+    "assess": "Kriterlere göre değerlendir",
+    "again": "Yeniden değerlendir",
+    "running": "Değerlendiriliyor… bu bir iki dakika sürebilir",
+    "paidCall": "Maskelenmiş özgeçmiş metnini ve kriterleri kuruluşunuzun motor sağlayıcısına gönderir. Bu ücretli bir çağrıdır.",
+    "reason": {
+      "Archived": "Başvuru arşivlenmiş.",
+      "RetentionEnded": "Saklama süresi doldu.",
+      "PositionNotOpen": "Pozisyon açık değil.",
+      "NoCriteria": "Pozisyonun kriteri yok.",
+      "NoCv": "Kayıtlı özgeçmiş yok.",
+      "NoText": "Özgeçmişin metni okunamadı."
+    },
+    "refused": {
+      "Archived": "Başvuru arşivlenmiş; değerlendirilmedi.",
+      "RetentionEnded": "Saklama süresi doldu; başvuru değerlendirilmedi.",
+      "PositionNotOpen": "Pozisyon açık değil; başvuru değerlendirilmedi.",
+      "NoCriteria": "Pozisyonun kriteri yok; başvuru değerlendirilmedi.",
+      "NoCv": "Kayıtlı özgeçmiş yok; başvuru değerlendirilmedi.",
+      "NoText": "Özgeçmişin metni okunamadı; başvuru değerlendirilmedi.",
+      "Running": "Bu başvurunun değerlendirmesi zaten sürüyor. Bitmesini bekleyin.",
+      "Changed": "Motor çalışırken özgeçmiş, kriterler ya da başvuru değişti. Hiçbir şey kaydedilmedi. Yeniden yükleyin, sonra tekrar değerlendirin."
+    },
+    "unavailable": {
+      "NotConfigured": "Motor kurulmamış. Motor sağlayıcısını bir Yönetici kurar.",
+      "KeyRejected": "Motor sağlayıcısı isteği reddetti. Motor sağlayıcısını denetlemesini bir Yöneticiden isteyin.",
+      "ModelNotAvailable": "Motor sağlayıcısı isteği reddetti. Motor sağlayıcısını denetlemesini bir Yöneticiden isteyin.",
+      "Unreachable": "Motor sağlayıcısına ulaşılamadı. Hiçbir şey değerlendirilmedi. Daha sonra tekrar deneyin.",
+      "RateLimited": "Motor sağlayıcısı şu anda yoğun. Hiçbir şey değerlendirilmedi. Daha sonra tekrar deneyin.",
+      "TimeLimit": "Motor zamanında yanıt vermedi. Hiçbir şey değerlendirilmedi. Daha sonra tekrar deneyin.",
+      "InvalidAnswer": "Motorun yanıtı kullanılamadı; hiçbir şey değerlendirilmedi. Tekrar deneyin."
+    },
+    "assessError": "Değerlendirme yapılamadı. Hiçbir şey kaydedilmedi. Tekrar deneyin.",
+    "reload": "Yeniden yükle",
+    "result": "Değerlendirildi: {{total}} kriterden {{met}} tanesi karşılanıyor.",
+    "madeBy": "{{model}} ile değerlendirildi · motor {{version}} · {{date}} · {{name}}",
+    "notice": "Motor yalnızca değerlendirir ve açıklar; sıralamaz, elemez, önermez. Son karar bir insanındır.",
+    "score": "{{met}}/{{total}}",
+    "scoreText": "Kriter karşılanıyor — tek bir puan değil; her satırın kanıtı aşağıda. Son karar bir insanındır.",
+    "uncertainCount_one": "{{count}} belirsiz",
+    "uncertainCount_other": "{{count}} belirsiz",
+    "byPerson_one": "{{count}} tanesi insan kararı",
+    "byPerson_other": "{{count}} tanesi insan kararı",
+    "earlierVersion": "Daha eski bir motor sürümüyle yapıldı ({{version}}). Güncel sürümü kullanmak için yeniden değerlendirin.",
+    "evidence": {
+      "CvReplaced": "Bu değerlendirmenin okuduğu özgeçmiş değiştirildi; alıntıları ve açıklamaları silindi. Yeni özgeçmişi okutmak için yeniden değerlendirin.",
+      "CvRemoved": "Bu değerlendirmenin okuduğu özgeçmiş kaldırıldı; alıntıları ve açıklamaları silindi.",
+      "RetentionEnded": "Saklama süresi doldu: hiçbir karar, alıntı ya da açıklama gösterilmez."
+    },
+    "verdict": {
+      "Met": "Karşılıyor",
+      "NotMet": "Karşılamıyor",
+      "Uncertain": "Belirsiz"
+    },
+    "quoted": "“{{text}}”",
+    "sourceCv": "— özgeçmiş",
+    "sourcePage": "— özgeçmiş, sayfa {{page}}",
+    "passageNotFound": "Motorun alıntısı özgeçmişte bulunamadı; bu satır belirsiz gösteriliyor.",
+    "humanLabel": "İnsan kararı:",
+    "humanLine": "— {{note}} · {{name}}, {{date}}",
+    "record": "İnsan kararı kaydet",
+    "recordLabel": "İnsan kararı kaydet: {{criterion}}",
+    "saved": "{{criterion}} için insan kararı kaydedildi.",
+    "againTitle": "Yeniden değerlendirilsin mi?",
+    "againBody": "Bu yeni bir ücretli çağrıdır. Güncel değerlendirmedeki insan kararları onunla kalır, yenisine taşınmaz.",
+    "againConfirm": "Yeniden değerlendir",
+    "dialogTitle": "İnsan kararı kaydet",
+    "dialogCriterion": "Kriter",
+    "dialogEngineVerdict": "Motorun kararı",
+    "dialogVerdict": "Sizin kararınız",
+    "verdictChoice": {
+      "Met": "Karşılıyor",
+      "NotMet": "Karşılamıyor",
+      "Uncertain": "Belirsiz"
+    },
+    "verdictRequired": "Bir karar seçin.",
+    "dialogNote": "Not",
+    "dialogNoteHint": "Neden böyle gördüğünüz. Motorun kararı olduğu gibi kalır; ikisi de saklanır.",
+    "dialogNotePrivacy": "Adayı tanıtan kişisel bilgiler yazmayın.",
+    "noteLength": "{{min}} ile {{max}} karakter arasında yazın.",
+    "dialogRefused": {
+      "changed": "Bu değerlendirme artık en yenisi değil ya da kanıtı silindi. Hiçbir şey kaydedilmedi. Güncel değerlendirmeyi görmek için yeniden yükleyin.",
+      "retentionEnded": "Saklama süresi doldu. Hiçbir şey kaydedilmedi.",
+      "serverError": "Karar kaydedilemedi. Tekrar deneyin."
+    },
+    "saving": "Kaydediliyor…",
+    "save": "Kaydet",
+    "infoVersion": "Motor sürümü",
+    "infoVersionValue": "{{version}} · insan denetiminde",
+    "infoAssessed": "Değerlendirildi"
+  },
+  "cv": {
+    "title": "Özgeçmiş",
+    "loading": "Özgeçmiş bilgileri alınıyor…",
+    "loadError": "Özgeçmiş görüntülenemedi.",
+    "retry": "Tekrar dene",
+    "none": "Henüz özgeçmiş yok",
+    "formats": "PDF veya DOCX, en fazla 5 MB ve 20 sayfa",
+    "upload": "Özgeçmiş yükle",
+    "replace": "Özgeçmişi değiştir",
+    "uploadingShort": "Gönderiliyor…",
+    "uploading": "Gönderiliyor ve okunuyor…",
+    "uploaded": "Özgeçmiş yüklendi.",
+    "replaced": "Özgeçmiş değiştirildi.",
+    "removed": "Özgeçmiş kaldırıldı.",
+    "serverError": "Özgeçmiş kaydedilemedi. Lütfen tekrar deneyin.",
+    "downloadError": "Orijinal dosya indirilemedi. Lütfen tekrar deneyin.",
+    "reload": "Yenile",
+    "format": "Biçim",
+    "formatName": {
+      "Pdf": "PDF",
+      "Docx": "DOCX"
+    },
+    "size": "Boyut",
+    "pages": "Sayfa",
+    "uploadedOn": "Yüklenme",
+    "uploadedValue": "{{date}}, {{name}} tarafından",
+    "text": "Metin",
+    "textState": {
+      "TextRead": "Metin okundu",
+      "NoTextFound": "Metin bulunamadı"
+    },
+    "noTextNotice": "Motor bu özgeçmişi okuyamaz. Metin tabanlı bir PDF veya DOCX yükleyin.",
+    "download": "Orijinali indir",
+    "removeButton": "Kaldır",
+    "retentionEnded": "Saklama süresi doldu — özgeçmiş yalnızca kaldırılabilir",
+    "retentionEndedNoCv": "Saklama süresi doldu — özgeçmiş yüklenemez",
+    "evidence": {
+      "show": "Maskelenmiş kanıt metnini göster",
+      "hide": "Maskelenmiş kanıt metnini gizle",
+      "label": "Maskelenmiş kanıt metni",
+      "loading": "Maskelenmiş metin alınıyor…",
+      "error": "Maskelenmiş metin görüntülenemedi. Lütfen tekrar deneyin.",
+      "page": "Sayfa {{number}}",
+      "risk": "Ad, iletişim bilgileri, bağlantılar, adres ve kişisel bilgiler otomatik olarak değiştirilir. Başka tanımlayıcı ayrıntılar kalabilir — kullanmadan önce kontrol edin."
+    },
+    "remove": {
+      "title": "Özgeçmişi kaldır",
+      "body": "{{businessId}} adayının özgeçmişi kaldırılsın mı? Dosya ve kanıt metni silinir.",
+      "confirm": "Kaldır",
+      "removing": "Kaldırılıyor…",
+      "changed": "Bu özgeçmiş bu arada değiştirildi veya kaldırıldı. Hiçbir şey kaldırılmadı. Güncel özgeçmişi görmek için Yenile’ye basın.",
+      "notFound": "Bu aday artık yok.",
+      "serverError": "Özgeçmiş kaldırılamadı. Lütfen tekrar deneyin."
+    }
+  },
+  "errors": {
+    "cvs": {
+      "empty": "Dosya boş. Bir PDF veya DOCX dosyası seçin.",
+      "too-large": "Dosya 5 MB’tan büyük. Daha küçük bir dosya seçin.",
+      "unsupported-format": "Yalnızca PDF ve DOCX dosyaları yüklenebilir. Bu dosya ikisi de değil.",
+      "macros": "Bu DOCX dosyası makro içeriyor. Makrosuz kaydedip yeniden yükleyin.",
+      "too-many-pages": "PDF 20 sayfadan uzun. Daha kısa bir özgeçmiş yükleyin.",
+      "protected": "PDF parolalı ya da şifreli olduğu için okunmadı. Adaydan korumasız bir kopya isteyip onu yükleyin.",
+      "damaged": "Dosya bozuk ve okunamadı.",
+      "archive-limits": "DOCX dosyası açıldığında çok büyük; okunmadı.",
+      "doctype": "DOCX dosyası bir belge türü bildiriyor; okunmadı.",
+      "too-slow": "Dosyayı okumak çok uzun sürdü. Daha sade bir kopya yükleyin.",
+      "text-too-long": "Dosyada 100.000 karakterden fazla metin var. Daha kısa bir özgeçmiş yükleyin.",
+      "already-exists": "Bu adayın zaten bir özgeçmişi var. Yenile’ye basın, ardından Özgeçmişi değiştir’i kullanın.",
+      "retention-ended": "Saklama süresi doldu: özgeçmiş yalnızca kaldırılabilir.",
+      "changed": "Özgeçmiş bu arada değiştirildi veya kaldırıldı. Hiçbir şey değişmedi. Güncel özgeçmişi görmek için Yenile’ye basın.",
+      "no-text": "Bu özgeçmişte metin bulunamadı; kanıt metni yok.",
+      "unreadable": "Kayıtlı özgeçmiş açılamadı. Lütfen yöneticinize başvurun.",
+      "pdf-limits": "PDF dosyası açıldığında çok büyük; okunmadı."
+    }
+  },
+  "applicationEvidence": {
+    "label": "Kanıt",
+    "TextRead": "Özgeçmiş var — metin okundu · {{date}}",
+    "NoTextFound": "Özgeçmiş var — metin bulunamadı · {{date}}",
+    "None": "Özgeçmiş yok"
   }
 }

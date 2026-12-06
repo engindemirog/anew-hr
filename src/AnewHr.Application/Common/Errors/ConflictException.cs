@@ -117,5 +117,44 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The suggestion belongs to an earlier answer: a newer one replaced it (spec 0014, AC-6).</summary>
     public const string SuggestionReplaced = "criteria-suggestions.replaced";
 
+    /// <summary>The candidate already has a CV: replace it instead (spec 0015, Requirement 2, AC-6).</summary>
+    public const string CvAlreadyExists = "cvs.already-exists";
+
+    /// <summary>The CV the screen showed was replaced or removed meanwhile: nothing is changed (spec 0015, Requirement 6).</summary>
+    public const string CvChanged = "cvs.changed";
+
+    /// <summary>The candidate's retention end has passed: a CV is only removed, never uploaded, replaced, shown or downloaded (spec 0015, Requirement 6).</summary>
+    public const string CvRetentionEnded = "cvs.retention-ended";
+
+    /// <summary>The CV has no masked evidence text: no text was found in it (spec 0015, Requirement 3).</summary>
+    public const string CvNoText = "cvs.no-text";
+
+    /// <summary>The application is archived: it is not assessed (spec 0016, Requirement 3).</summary>
+    public const string MatchArchived = "match.archived";
+
+    /// <summary>The candidate's retention end has passed: no assessment, no evidence shown (spec 0016, Requirements 3 and 6).</summary>
+    public const string MatchRetentionEnded = "match.retention-ended";
+
+    /// <summary>Only an application of an Open position is assessed (spec 0016, Requirement 3).</summary>
+    public const string MatchPositionNotOpen = "match.position-not-open";
+
+    /// <summary>The position has no criteria to assess against (spec 0016, Requirement 3).</summary>
+    public const string MatchNoCriteria = "match.no-criteria";
+
+    /// <summary>The candidate has no CV (spec 0016, Requirement 3).</summary>
+    public const string MatchNoCv = "match.no-cv";
+
+    /// <summary>The candidate's CV has no text to read (spec 0016, Requirement 3).</summary>
+    public const string MatchNoText = "match.no-text";
+
+    /// <summary>An assessment of the application is already running (spec 0016, Requirement 3, AC-4).</summary>
+    public const string MatchRunning = "match.running";
+
+    /// <summary>
+    /// What the request rests on changed meanwhile: the CV, the position or the application changed during the engine call,
+    /// or a human verdict targets an assessment that is no longer the newest or whose evidence was deleted (spec 0016, AC-6).
+    /// </summary>
+    public const string MatchChanged = "match.changed";
+
     public string Code { get; } = code;
 }

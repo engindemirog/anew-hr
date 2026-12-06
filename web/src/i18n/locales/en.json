@@ -888,5 +888,183 @@
     "decided": "This suggestion was already decided. Reload to see the current suggestions.",
     "replaced": "This suggestion was replaced by newer suggestions. Reload to see them.",
     "serverError": "The suggestion could not be accepted. Please try again."
+  },
+  "match": {
+    "heading": "Criteria match",
+    "loading": "Loading the criteria match…",
+    "loadError": "The criteria match could not be loaded.",
+    "retry": "Try again",
+    "notAssessed": "Not assessed yet.",
+    "assess": "Assess against criteria",
+    "again": "Assess again",
+    "running": "Assessing… this can take a minute or two",
+    "paidCall": "Sends the masked CV text and the criteria to your organization’s engine provider. This is a paid call.",
+    "reason": {
+      "Archived": "The application is archived.",
+      "RetentionEnded": "Retention period ended.",
+      "PositionNotOpen": "The position is not open.",
+      "NoCriteria": "The position has no criteria.",
+      "NoCv": "No CV on file.",
+      "NoText": "The CV’s text could not be read."
+    },
+    "refused": {
+      "Archived": "The application is archived, so it was not assessed.",
+      "RetentionEnded": "The retention period has ended, so the application was not assessed.",
+      "PositionNotOpen": "The position is not open, so the application was not assessed.",
+      "NoCriteria": "The position has no criteria, so the application was not assessed.",
+      "NoCv": "There is no CV on file, so the application was not assessed.",
+      "NoText": "The CV’s text could not be read, so the application was not assessed.",
+      "Running": "An assessment of this application is already running. Wait for it to finish.",
+      "Changed": "The CV, the criteria or the application changed while the engine worked. Nothing was stored. Reload, then assess again."
+    },
+    "unavailable": {
+      "NotConfigured": "The engine is not set up. An Administrator sets up the engine provider.",
+      "KeyRejected": "The engine provider refused the request. Ask an Administrator to check the engine provider.",
+      "ModelNotAvailable": "The engine provider refused the request. Ask an Administrator to check the engine provider.",
+      "Unreachable": "The engine provider could not be reached. Nothing was assessed. Try again later.",
+      "RateLimited": "The engine provider is busy right now. Nothing was assessed. Try again later.",
+      "TimeLimit": "The engine took too long to answer. Nothing was assessed. Try again later.",
+      "InvalidAnswer": "The engine’s answer could not be used; nothing was assessed. Try again."
+    },
+    "assessError": "The assessment could not be made. Nothing was stored. Try again.",
+    "reload": "Reload",
+    "result": "Assessed: {{met}} of {{total}} criteria met.",
+    "madeBy": "Assessed by {{model}} · engine {{version}} · {{date}} by {{name}}",
+    "notice": "The engine only assesses and explains; it does not rank, reject or recommend. The final decision is a person’s.",
+    "score": "{{met}}/{{total}}",
+    "scoreText": "Criteria met — not a single score; each row’s evidence is below. The final decision is a person’s.",
+    "uncertainCount_one": "{{count}} uncertain",
+    "uncertainCount_other": "{{count}} uncertain",
+    "byPerson_one": "{{count}} by a person",
+    "byPerson_other": "{{count}} by a person",
+    "earlierVersion": "Made with an earlier engine version ({{version}}). Assess again to use the current one.",
+    "evidence": {
+      "CvReplaced": "The CV this assessment read was replaced, so its passages and explanations were deleted. Assess again to read the new CV.",
+      "CvRemoved": "The CV this assessment read was removed, so its passages and explanations were deleted.",
+      "RetentionEnded": "The retention period has ended: no verdict, passage or explanation is shown."
+    },
+    "verdict": {
+      "Met": "Met",
+      "NotMet": "Not met",
+      "Uncertain": "Uncertain"
+    },
+    "quoted": "“{{text}}”",
+    "sourceCv": "— CV",
+    "sourcePage": "— CV, page {{page}}",
+    "passageNotFound": "The engine’s passage was not found in the CV, so this row is shown as uncertain.",
+    "humanLabel": "Human verdict:",
+    "humanLine": "— {{note}} · {{name}}, {{date}}",
+    "record": "Record human verdict",
+    "recordLabel": "Record human verdict: {{criterion}}",
+    "saved": "Human verdict recorded for {{criterion}}.",
+    "againTitle": "Assess again?",
+    "againBody": "This is a new paid call. Human verdicts on the current assessment stay with it and are not carried over.",
+    "againConfirm": "Assess again",
+    "dialogTitle": "Record human verdict",
+    "dialogCriterion": "Criterion",
+    "dialogEngineVerdict": "Engine’s verdict",
+    "dialogVerdict": "Your verdict",
+    "verdictChoice": {
+      "Met": "Met",
+      "NotMet": "Not met",
+      "Uncertain": "Uncertain"
+    },
+    "verdictRequired": "Choose a verdict.",
+    "dialogNote": "Note",
+    "dialogNoteHint": "Why you see it this way. The engine’s verdict stays as it was; both are kept.",
+    "dialogNotePrivacy": "Do not include personal details that identify the candidate.",
+    "noteLength": "Write between {{min}} and {{max}} characters.",
+    "dialogRefused": {
+      "changed": "This assessment is no longer the newest one, or its evidence was deleted. Nothing was recorded. Reload to see the current assessment.",
+      "retentionEnded": "The retention period has ended. Nothing was recorded.",
+      "serverError": "The verdict could not be recorded. Try again."
+    },
+    "saving": "Saving…",
+    "save": "Save",
+    "infoVersion": "Engine version",
+    "infoVersionValue": "{{version}} · under human review",
+    "infoAssessed": "Assessed"
+  },
+  "cv": {
+    "title": "CV",
+    "loading": "Loading the CV…",
+    "loadError": "The CV could not be loaded.",
+    "retry": "Try again",
+    "none": "No CV yet",
+    "formats": "PDF or DOCX, up to 5 MB and 20 pages",
+    "upload": "Upload CV",
+    "replace": "Replace CV",
+    "uploadingShort": "Uploading…",
+    "uploading": "Uploading and reading…",
+    "uploaded": "CV uploaded.",
+    "replaced": "CV replaced.",
+    "removed": "CV removed.",
+    "serverError": "The CV could not be saved. Please try again.",
+    "downloadError": "The original could not be downloaded. Please try again.",
+    "reload": "Reload",
+    "format": "Format",
+    "formatName": {
+      "Pdf": "PDF",
+      "Docx": "DOCX"
+    },
+    "size": "Size",
+    "pages": "Pages",
+    "uploadedOn": "Uploaded",
+    "uploadedValue": "{{date}} by {{name}}",
+    "text": "Text",
+    "textState": {
+      "TextRead": "Text read",
+      "NoTextFound": "No text found"
+    },
+    "noTextNotice": "The engine cannot read this CV. Upload a text-based PDF or DOCX.",
+    "download": "Download original",
+    "removeButton": "Remove",
+    "retentionEnded": "Retention period ended — the CV can only be removed",
+    "retentionEndedNoCv": "Retention period ended — no CV can be uploaded",
+    "evidence": {
+      "show": "Show masked evidence text",
+      "hide": "Hide masked evidence text",
+      "label": "Masked evidence text",
+      "loading": "Loading the masked text…",
+      "error": "The masked text could not be loaded. Please try again.",
+      "page": "Page {{number}}",
+      "risk": "Name, contact data, links, address and personal details are replaced automatically. Other identifying details may remain — check before use."
+    },
+    "remove": {
+      "title": "Remove CV",
+      "body": "Remove the CV of {{businessId}}? The file and its evidence text are deleted.",
+      "confirm": "Remove",
+      "removing": "Removing…",
+      "changed": "This CV was replaced or removed meanwhile. Nothing was removed. Reload to see the current CV.",
+      "notFound": "This candidate is no longer there.",
+      "serverError": "The CV could not be removed. Please try again."
+    }
+  },
+  "errors": {
+    "cvs": {
+      "empty": "The file is empty. Choose a PDF or DOCX file.",
+      "too-large": "The file is larger than 5 MB. Choose a smaller file.",
+      "unsupported-format": "Only PDF and DOCX files can be uploaded. This file is neither.",
+      "macros": "This DOCX file contains macros. Save it without macros and upload it again.",
+      "too-many-pages": "The PDF has more than 20 pages. Upload a shorter CV.",
+      "protected": "The PDF is password-protected or encrypted and was not read. Ask the candidate for an unprotected copy and upload that.",
+      "damaged": "The file is damaged and could not be read.",
+      "archive-limits": "The DOCX file is too large when unpacked and was not read.",
+      "doctype": "The DOCX file declares a document type and was not read.",
+      "too-slow": "Reading the file took too long. Upload a simpler copy.",
+      "text-too-long": "The file holds more than 100,000 characters of text. Upload a shorter CV.",
+      "already-exists": "This candidate already has a CV. Reload, then use Replace CV.",
+      "retention-ended": "The retention period has ended: the CV can only be removed.",
+      "changed": "The CV was replaced or removed meanwhile. Nothing was changed. Reload to see the current CV.",
+      "no-text": "No text was found in this CV, so there is no evidence text.",
+      "unreadable": "The stored CV could not be opened. Please contact your administrator.",
+      "pdf-limits": "The PDF file is too large when decompressed and was not read."
+    }
+  },
+  "applicationEvidence": {
+    "label": "Evidence",
+    "TextRead": "CV on file — text read · {{date}}",
+    "NoTextFound": "CV on file — no text found · {{date}}",
+    "None": "No CV"
   }
 }

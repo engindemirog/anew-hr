@@ -1,0 +1,61 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "AC-7: row 1's explanation repeats its own accepted passage word for word (in another case and punctuation). The row shows those words anyway, so the answer is valid (Satisfies true).",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "The CV says: built a streaming pipeline in Kafka and Spark that cut report latency.",
+        "passages": [
+          "Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "notMet",
+        "explanation": "About five years of data engineering are listed.",
+        "passages": [
+          "Lakeside Freight Analytics – Data Engineer (2019 – 2024)"
+        ]
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "Python is listed among the skills.",
+        "passages": [
+          "Python, SQL, Airflow, dbt"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "satisfies": true,
+    "rows": [
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "NotMet",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      }
+    ]
+  }
+}

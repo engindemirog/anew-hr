@@ -21,6 +21,14 @@ public static class ApplicationServiceRegistration
         services.AddScoped<Features.Criteria.CriteriaManagement>();
         services.AddScoped<Features.Criteria.Suggestions.CriteriaSuggestionManagement>();
         services.AddScoped<Features.Candidates.CandidateManagement>();
+        services.AddScoped<Features.CandidateCvs.CvAttachment>();
+        services.AddScoped<Features.CandidateCvs.CvReading>();
+        services.AddScoped<Features.CandidateCvs.IMaskedCvTextReader>(provider => provider.GetRequiredService<Features.CandidateCvs.CvReading>());
+        services.AddScoped<Features.MatchAssessments.IAskerLanguage, Features.MatchAssessments.AskerLanguage>();
+        services.AddScoped<Features.MatchAssessments.MatchAssessmentRun>();
+        services.AddScoped<Features.MatchAssessments.MatchHumanVerdicts>();
+        services.AddScoped<Features.MatchAssessments.MatchAssessmentReading>();
+        services.TryAddSingleton(Common.Documents.CvLimits.Default);
         services.AddScoped<Features.Pipeline.ApplicationViews>();
         services.AddScoped<Features.Pipeline.PipelineDecisions>();
         services.AddScoped<Features.EngineProviders.EngineProviderManagement>();
