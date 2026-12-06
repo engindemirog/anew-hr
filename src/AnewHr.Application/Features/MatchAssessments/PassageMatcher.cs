@@ -21,7 +21,9 @@ public sealed record PassageCheck(IReadOnlyList<AcceptedPassage> Accepted, int D
 /// Which of the engine's passages stand (spec 0016, Clarify, Evidence for every verdict; BR-02, BR-03, BR-05). A passage is
 /// accepted only when
 /// <list type="bullet">
-/// <item>it is 10 to 500 characters long as the engine wrote it (code points, as the database counts them);</item>
+/// <item>it is 10 to 500 characters long (code points, as the database counts them) <b>after</b> the normalization used
+/// to compare it — Unicode NFC, every run of white space as one space, surrounding white space trimmed — never on the
+/// engine's raw text, so padding cannot carry a short passage past the lower bound (Known traps);</item>
 /// <item>it is found inside <b>one</b> page of the masked CV text, compared exactly — letter case counts, ordinal — except
 /// that both sides are in Unicode NFC and every run of white space counts as one space (as spec 0014's posting
 /// passages); surrounding white space of the passage is not part of it;</item>
@@ -29,7 +31,10 @@ public sealed record PassageCheck(IReadOnlyList<AcceptedPassage> Accepted, int D
 /// </list>
 /// Anything else is dropped, counted, never repaired and never shown. An accepted passage is kept as it stands in the CV
 /// (the CV's own white space and characters), with the page it was found on — the product works out the source, never the
-/// engine. Pure: no I/O, no clock.
+/// engine. The shown slice is the CV's text spanning the bounded passage: its characters other than white space are
+/// exactly the passage's (so at most 500 of them), and it differs only by the CV's own runs of white space, which the card
+/// renders collapsed. No further cap is applied, so the shown words stay exactly as in the CV (AC-1). Pure: no I/O, no
+/// clock.
 /// </summary>
 public static class PassageMatcher
 {
@@ -62,13 +67,14 @@ public static class PassageMatcher
 
     private static AcceptedPassage? Find(string? passage, Indexed[] pages, bool pagesNumbered)
     {
-        if (passage is null || passage.EnumerateRunes().Count() is < MinLength or > MaxLength)
+        if (passage is null)
         {
             return null;
         }
 
+        // The bound is measured on what is compared and shown: the passage in NFC, white-space runs as one space, trimmed.
         string needle = PostingPassage.Normalize(Composed(passage)).Trim(' ');
-        if (needle.Length == 0)
+        if (needle.EnumerateRunes().Count() is < MinLength or > MaxLength)
         {
             return null;
         }

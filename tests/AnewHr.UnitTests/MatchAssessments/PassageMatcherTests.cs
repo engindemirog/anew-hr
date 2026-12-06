@@ -70,6 +70,43 @@ public sealed class PassageMatcherTests
         check.Dropped.ShouldBe(2);
     }
 
+    [Theory]
+    [InlineData("    .NET    ")] // 12 characters raw, 4 once trimmed
+    [InlineData("a         ")] // 10 characters raw, 1 once trimmed
+    [InlineData("C#\n\n\n\n\n\n\nand")] // 12 characters raw, 6 once collapsed
+    public void AC2_the_length_bound_applies_to_the_collapsed_trimmed_passage_not_the_raw_answer(string passage)
+    {
+        PassageCheck check = Check(passage);
+
+        check.Accepted.ShouldBeEmpty();
+        check.Dropped.ShouldBe(1);
+    }
+
+    [Fact]
+    public void AC2_a_10_and_a_500_character_passage_with_padding_are_accepted()
+    {
+        string longPage = string.Concat(Enumerable.Repeat("abcdefghij", 60));
+        CvSection[] pages = [new(1, longPage)];
+
+        PassageCheck check = PassageMatcher.Check(["   " + longPage[..10] + "\n\n", "\n  " + longPage[..500] + "   "], pages, pagesNumbered: true);
+
+        check.Accepted.Select(a => a.Text.Length).ShouldBe([10, 500]);
+        check.Dropped.ShouldBe(0);
+    }
+
+    [Fact]
+    public void AC2_the_shown_passage_is_the_CV_s_own_text_for_the_bounded_passage_and_differs_from_it_only_in_white_space()
+    {
+        string tenWords = "alpha beta gamma delta epsilon zeta eta theta iota kappa";
+        string asInCv = tenWords.Replace(" ", "\n\n\n", StringComparison.Ordinal);
+
+        AcceptedPassage shown = PassageMatcher.Check([tenWords], [new CvSection(1, "x " + asInCv + " y")], pagesNumbered: true)
+            .Accepted.ShouldHaveSingleItem();
+
+        shown.Text.ShouldBe(asInCv);
+        shown.Text.Where(c => !char.IsWhiteSpace(c)).ShouldBe(tenWords.Where(c => !char.IsWhiteSpace(c)));
+    }
+
     [Fact]
     public void AC2_lengths_count_code_points_not_UTF16_units()
     {
