@@ -16,8 +16,13 @@ public sealed class CandidateChangeRecord : ITenantOwned
     {
     }
 
-    public CandidateChangeRecord(Guid id, Guid tenantId, Guid actorUserId, Guid candidateId, CandidateChangeKind kind, DateTimeOffset at, ConsentStatus? oldConsentStatus, ConsentStatus newConsentStatus)
+    public CandidateChangeRecord(Guid id, Guid tenantId, Guid actorUserId, Guid candidateId, CandidateChangeKind kind, DateTimeOffset at, ConsentStatus? oldConsentStatus, ConsentStatus newConsentStatus, Guid? importEntryId = null)
     {
+        if (importEntryId is not null && kind != CandidateChangeKind.Created)
+        {
+            throw new ArgumentException("Only a creation names the import that made it.", nameof(importEntryId));
+        }
+
         Id = id;
         TenantId = tenantId;
         ActorUserId = actorUserId;
@@ -26,6 +31,7 @@ public sealed class CandidateChangeRecord : ITenantOwned
         At = at;
         OldConsentStatus = oldConsentStatus;
         NewConsentStatus = newConsentStatus;
+        ImportEntryId = importEntryId;
     }
 
     public Guid Id { get; }
@@ -44,4 +50,10 @@ public sealed class CandidateChangeRecord : ITenantOwned
     public ConsentStatus? OldConsentStatus { get; }
 
     public ConsentStatus NewConsentStatus { get; }
+
+    /// <summary>
+    /// The audit log entry of the import that created it (spec 0022, Clarify, Recorded): set only on
+    /// <see cref="CandidateChangeKind.Created"/> of an imported candidate; empty for one recorded by hand.
+    /// </summary>
+    public Guid? ImportEntryId { get; }
 }

@@ -27,7 +27,7 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
     /// suggestion answers, suggestions and decisions, spec 0015's CV records, and spec 0016's assessments, rows, human verdicts
     /// and notes (its evidence table is ordinary: it is deleted with the CV it came from), and spec 0018's runs, suggestions,
     /// decisions, kit questions, removals, scorecards, findings and notes (its suggestion texts table is ordinary, as 0016's evidence),
-    /// and spec 0021's export details.
+    /// and spec 0021's export details, and spec 0022's import details.
     /// </summary>
     private static readonly string[] AppendOnlyTables =
     [
@@ -37,7 +37,7 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         "match_assessments", "match_assessment_rows", "match_human_verdicts", "match_human_verdict_notes",
         "interview_question_runs", "interview_question_suggestions", "interview_question_decisions", "interview_kit_questions",
         "interview_kit_question_removals", "interview_scorecards", "interview_scorecard_findings", "interview_scorecard_notes",
-        "audit_export_details",
+        "audit_export_details", "audit_import_details",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -90,8 +90,8 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
 
     /// <summary>
     /// One row in every append-only table, each added by the application identity through the product's context;
-    /// the audit log holds three (an application decision, the engine set-up change the engine details belong to, and
-    /// the export the export details belong to — spec 0021).
+    /// the audit log holds four (an application decision, the engine set-up change the engine details belong to, the
+    /// export the export details belong to — spec 0021 — and the import the import details belong to — spec 0022).
     /// </summary>
     private static async Task SeedEveryAppendOnlyTableAsync(PersistenceBed bed)
     {
@@ -120,6 +120,10 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         // Spec 0021: one export of the open position with its counts.
         AuditLogEntry exportEntry = AuditLogEntry.ForExport(Guid.CreateVersion7(), admin.TenantId, admin.Id, open.Id, Now);
         await bed.StoreAsync(exportEntry, new AuditExportDetail(exportEntry, 1, 0));
+
+        // Spec 0022: one import into the open position with its count.
+        AuditLogEntry importEntry = AuditLogEntry.ForImport(Guid.CreateVersion7(), admin.TenantId, admin.Id, open.Id, Now);
+        await bed.StoreAsync(importEntry, new AuditImportDetail(importEntry, 1));
 
         // Spec 0014: one answer with one suggestion (on the draft: "Soon." is its posting) and one decision on it.
         CriteriaSuggestionRun run = CriteriaSuggestionRun.FromAnswer(
@@ -219,7 +223,7 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         // Reading: each table's row is there for the application identity.
         foreach (string table in AppendOnlyTables)
         {
-            (await TestIdentities.ReadAsync(connectionString, $"SELECT count(*) FROM {table}")).ShouldBe([table == "audit_log_entries" ? "3" : "1"], table);
+            (await TestIdentities.ReadAsync(connectionString, $"SELECT count(*) FROM {table}")).ShouldBe([table == "audit_log_entries" ? "4" : "1"], table);
         }
 
         string[] Rewrites(string table) => [$"UPDATE {table} SET tenant_id = tenant_id", $"DELETE FROM {table}", $"TRUNCATE {table} CASCADE"];

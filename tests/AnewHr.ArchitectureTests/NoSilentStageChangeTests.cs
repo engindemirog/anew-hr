@@ -2,6 +2,7 @@ using System.Reflection;
 using AnewHr.Application.Common.Engine;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Security;
+using AnewHr.Application.Features.Candidates.Commands.ImportCandidates;
 using AnewHr.Application.Features.EngineProviders;
 using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Application.Features.MatchAssessments.Queries.CompareApplications;
@@ -82,7 +83,9 @@ public sealed class NoSilentStageChangeTests
     public void Only_the_write_path_appends_to_the_audit_log_and_the_port_only_appends()
     {
         typeof(IAuditLog).GetMethods().Select(m => (m.Name, Parameters: string.Join(',', m.GetParameters().Select(p => p.ParameterType.Name)))).ShouldBe(
-            [(nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditExportDetail")],
+            [
+                (nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditExportDetail"),
+                (nameof(IAuditLog.Append), "AuditLogEntry,AuditImportDetail")],
             ignoreOrder: true);
 
         // A decision on an application is appended by the pipeline's write path alone (spec 0011, unchanged).
@@ -95,12 +98,17 @@ public sealed class NoSilentStageChangeTests
         // An export of a position's applications by the export's handler alone (plan 0021, A-3).
         AppendCallers(typeof(AuditExportDetail)).ShouldBe([typeof(ExportPositionApplicationsCommandHandler).FullName!]);
 
+        // An import of candidates by the import's handler alone (plan 0022, A-2).
+        AppendCallers(typeof(AuditImportDetail)).ShouldBe([typeof(ImportCandidatesCommandHandler).FullName!]);
+
         Architecture.Types
             .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Application", StringComparison.Ordinal))
             .Where(t => t.FullName != typeof(IAuditLog).FullName && t.Dependencies.Any(d => d.Target.FullName == typeof(IAuditLog).FullName))
             .Select(t => t.FullName.Split('+')[0])
             .Distinct()
-            .ShouldBe(new[] { typeof(PipelineDecisions), typeof(EngineGateway), typeof(EngineProviderManagement), typeof(ExportPositionApplicationsCommandHandler) }.Select(t => t.FullName!), ignoreOrder: true);
+            .ShouldBe(
+                new[] { typeof(PipelineDecisions), typeof(EngineGateway), typeof(EngineProviderManagement), typeof(ExportPositionApplicationsCommandHandler), typeof(ImportCandidatesCommandHandler) }.Select(t => t.FullName!),
+                ignoreOrder: true);
     }
 
     [Fact]
@@ -109,6 +117,7 @@ public sealed class NoSilentStageChangeTests
         AppendCallers(typeof(AuditRationale), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedDecisionWriter"]);
         AppendCallers(typeof(AuditEngineDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedEngineWriter"]);
         AppendCallers(typeof(AuditExportDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedExportWriter"]);
+        AppendCallers(typeof(AuditImportDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedImportWriter"]);
     }
 
     [Fact]
@@ -189,5 +198,22 @@ public sealed class NoSilentStageChangeTests
     {
         SummaryReaches("AnewHr.ArchitectureTests.Planted.Summaries").ShouldBe(
             ["PlantedSummaryWriter -> IAuditLog", "PlantedSummaryWriter -> IEngineGateway", "PlantedSummaryWriter -> IKitSuggestionSealer", "PlantedSummaryWriter -> SuggestionsAsync"]);
+    }
+
+    /// <summary>
+    /// Spec 0022, AC-7 and S1 (Clarify, Into which position and stage): an import creates applications in Screening only, the
+    /// initial state of <see cref="JobApplication.Create"/> — nothing of the candidates feature calls a stage change, reaches
+    /// the pipeline's write path or its repository, or asks the engine. The planted stage changer and writer prove the scans.
+    /// </summary>
+    [Fact]
+    public void S0022_the_import_changes_no_stage_reaches_no_write_path_and_asks_no_engine()
+    {
+        const string candidates = "AnewHr.Application.Features.Candidates";
+        Architecture.Types.Count(t => t.FullName.StartsWith(candidates + ".Commands.ImportCandidates", StringComparison.Ordinal)).ShouldBeGreaterThan(1, "the scan sees the import");
+        StageChangers(candidates).ShouldBeEmpty();
+        ComparisonWrites(typeof(ImportCandidatesCommandHandler), typeof(ImportCandidatesCommand))
+            .ShouldBe(["ImportCandidatesCommandHandler -> IAuditLog", "ImportCandidatesCommandHandler -> IUnitOfWork"], "its own entry and its own transaction, nothing else of the list");
+        AppendCallers(typeof(AuditRationale)).ShouldNotContain(n => n.StartsWith(candidates, StringComparison.Ordinal));
+        AppendCallers(typeof(AuditEngineDetail)).ShouldNotContain(n => n.StartsWith(candidates, StringComparison.Ordinal));
     }
 }

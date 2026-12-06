@@ -3,7 +3,7 @@ namespace AnewHr.Domain.Audit;
 /// <summary>
 /// What an audit log entry records (spec 0011, BR-08). The three application decisions (spec 0011) and, since spec
 /// 0013, an engine call and the four changes of an engine provider set-up. Since spec 0021, an export of a position's
-/// applications. Unmasks append their own (backlog B-59). Stored by name.
+/// applications; since spec 0022, an import of candidates into a position. Unmasks append their own (backlog B-59). Stored by name.
 /// </summary>
 public enum AuditAction
 {
@@ -16,6 +16,7 @@ public enum AuditAction
     EngineKeyReplaced,
     EngineProviderRemoved,
     ApplicationsExported,
+    CandidatesImported,
 }
 
 public static class AuditActions
@@ -34,4 +35,11 @@ public static class AuditActions
 
     /// <summary>An export of a position's applications (spec 0021): an entry with a position and an <see cref="AuditExportDetail"/>.</summary>
     public static bool IsExport(this AuditAction action) => action is AuditAction.ApplicationsExported;
+
+
+    /// <summary>An import of candidates from a CSV file (spec 0022): an entry with a position and an <see cref="AuditImportDetail"/>.</summary>
+    public static bool IsImport(this AuditAction action) => action is AuditAction.CandidatesImported;
+
+    /// <summary>The entries about a position and nothing of an application: an export (spec 0021) or an import (spec 0022).</summary>
+    public static bool IsPositionAction(this AuditAction action) => action.IsExport() || action.IsImport();
 }

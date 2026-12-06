@@ -7,6 +7,7 @@ import { LockIcon } from '../shell/icons';
 import type { ApplicationStage } from './candidateApi';
 import { StageBadge } from './candidateBadges';
 import { ExportCsvDialog } from './ExportCsvDialog';
+import { ImportCsvDialog } from './ImportCsvDialog';
 import { MoveSeveralDialog } from './MoveSeveralDialog';
 import { ArchiveReasonBadge } from './pipelineBadges';
 import { pipelineUrl, STAGES, type PipelineCard, type PositionPipeline } from './pipelineApi';
@@ -20,7 +21,8 @@ type PipelineState = { kind: 'loading' } | { kind: 'loaded'; pipeline: PositionP
  * notice strip. Every card opens its Application screen, where decisions are made with a rationale; no drag and
  * drop. The server answers the same masked board to HR and to the position's Hiring Manager. Spec 0020: HR moves
  * several applications of a column one step forward from the column head's Move several. Spec 0021: HR exports the
- * board's applications, masked, as a CSV file from the toolbar's Export CSV.
+ * board's applications, masked, as a CSV file from the toolbar's Export CSV. Spec 0022: HR imports applicants of an
+ * Open position from a CSV file with the toolbar's Import CSV; the board then reloads and the status line counts them.
  */
 export function PipelinePage({ role }: { role: Role }) {
   const { t, i18n } = useTranslation();
@@ -34,6 +36,7 @@ export function PipelinePage({ role }: { role: Role }) {
   const [positions, setPositions] = useState<PositionListItem[]>([]);
   const [movingFrom, setMovingFrom] = useState<ApplicationStage>();
   const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   // A bulk move's result is kept with the position it is for, as the answer is: another position never shows it (review round 1, L-2).
   const [result, setResult] = useState<{ for: string; text: string }>();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -93,6 +96,8 @@ export function PipelinePage({ role }: { role: Role }) {
   const draft = pipeline?.positionStatus === 'Draft';
   // Spec 0021: the dialog gives focus back to this button when it closes (spec 0005's dialog returns it to its opener).
   const canExport = canMove && !draft && (pipeline?.applications.length ?? 0) > 0;
+  // Spec 0022: HR only, Open positions only, also on an empty board.
+  const canImport = canMove && pipeline?.positionStatus === 'Open';
   const choices = pipeline && !positions.some((p) => p.id === pipeline.positionId)
     ? [{ id: pipeline.positionId, businessId: pipeline.positionBusinessId, title: pipeline.positionTitle }, ...positions]
     : positions;
@@ -137,7 +142,7 @@ export function PipelinePage({ role }: { role: Role }) {
       )}
       {pipeline && !draft && (
         <>
-          {(choices.length > 0 || pipeline.applications.length >= 2 || canExport) && (
+          {(choices.length > 0 || pipeline.applications.length >= 2 || canExport || canImport) && (
             <div className="pipeline-toolbar">
               {choices.length > 0 && (
                 <label htmlFor={pickerId} className="picker-pill">
@@ -168,6 +173,19 @@ export function PipelinePage({ role }: { role: Role }) {
                   }}
                 >
                   {t('export.open')}
+                </button>
+              )}
+              {/* Spec 0022: after Export CSV; the dialog gives focus back to this button when it closes. */}
+              {canImport && (
+                <button
+                  type="button"
+                  className="button-secondary pipeline-import"
+                  onClick={() => {
+                    setResult(undefined);
+                    setImporting(true);
+                  }}
+                >
+                  {t('import.open')}
                 </button>
               )}
             </div>
@@ -267,6 +285,18 @@ export function PipelinePage({ role }: { role: Role }) {
             const counted = t('export.done', { count: rows });
             setResult({ for: id, text: leftOut > 0 ? `${counted} ${t('export.leftOut', { count: leftOut })}` : counted });
             setExporting(false);
+          }}
+        />
+      )}
+      {importing && pipeline && (
+        <ImportCsvDialog
+          positionId={pipeline.positionId}
+          positionBusinessId={pipeline.positionBusinessId}
+          onClose={() => setImporting(false)}
+          onDone={(created) => {
+            setResult({ for: id, text: t('import.done', { count: created }) });
+            setImporting(false);
+            setAttempt((value) => value + 1);
           }}
         />
       )}

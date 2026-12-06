@@ -116,6 +116,21 @@ public sealed partial class AuditLogEntry : ITenantOwned
         return new AuditLogEntry(id, tenantId, actorUserId, AuditAction.ApplicationsExported, at.ToUniversalTime(), null, null, null, positionId, null, null, null, null, null);
     }
 
+    /// <summary>
+    /// The entry for an import of candidates from a CSV file (spec 0022, Clarify, Recorded): who, when and which position
+    /// only — no application, candidate, stage, file name or value; the count goes into its <see cref="AuditImportDetail"/>,
+    /// and each created candidate's and application's record of change names this entry.
+    /// </summary>
+    public static AuditLogEntry ForImport(Guid id, Guid tenantId, Guid actorUserId, Guid positionId, DateTimeOffset at)
+    {
+        if (positionId == Guid.Empty)
+        {
+            throw new ArgumentException("An import entry names its position.", nameof(positionId));
+        }
+
+        return new AuditLogEntry(id, tenantId, actorUserId, AuditAction.CandidatesImported, at.ToUniversalTime(), null, null, null, positionId, null, null, null, null, null);
+    }
+
     public Guid Id { get; }
 
     /// <summary>The order of writing, given by the database (an identity column): later entries have larger numbers.</summary>
@@ -129,7 +144,7 @@ public sealed partial class AuditLogEntry : ITenantOwned
 
     public DateTimeOffset At { get; }
 
-    /// <summary>Set for an application decision; empty for an engine entry (spec 0013) and an export entry (spec 0021).</summary>
+    /// <summary>Set for an application decision; empty for an engine entry (spec 0013), an export (spec 0021) and an import entry (spec 0022).</summary>
     public Guid? ApplicationId { get; }
 
     public Guid? CandidateId { get; }
@@ -137,7 +152,7 @@ public sealed partial class AuditLogEntry : ITenantOwned
     /// <summary><c>A-NNNN</c>: the candidate as logs and the audit log name them (docs/security.md, Logs).</summary>
     public string? CandidateBusinessId { get; }
 
-    /// <summary>Set for an application decision and for an export entry (spec 0021); empty for an engine entry.</summary>
+    /// <summary>Set for an application decision, an export entry (spec 0021) and an import entry (spec 0022); empty for an engine entry.</summary>
     public Guid? PositionId { get; }
 
     public ApplicationStage? FromStage { get; }

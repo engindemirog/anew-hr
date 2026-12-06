@@ -1,6 +1,7 @@
 using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.Applications;
+using AnewHr.Application.Features.Candidates.Import;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 
@@ -12,7 +13,7 @@ namespace AnewHr.UnitTests.Support;
 /// its numbers back and drops what was not saved, as with PostgreSQL. Positions come from <paramref name="positions"/>.
 /// </summary>
 public sealed class InMemoryCandidateStore(InMemoryPositionStore positions)
-    : ICandidateRepository, ICandidateNumberAllocator, ICandidateChangeLog, IApplicationRepository, IApplicationChangeLog, IUnitOfWork
+    : ICandidateRepository, ICandidateNumberAllocator, ICandidateChangeLog, IApplicationRepository, IApplicationChangeLog, IAuditLog, IUnitOfWork
 {
     private readonly List<object> _pending = [];
     private readonly Dictionary<Guid, uint> _versions = [];
@@ -58,6 +59,58 @@ public sealed class InMemoryCandidateStore(InMemoryPositionStore positions)
         Task.FromResult<IReadOnlyList<Candidate>>(Candidates.OrderByDescending(c => c.Number).Take(ICandidateRepository.ListLimit).ToList());
 
     public uint VersionOf(Candidate candidate) => _loadedVersions.TryGetValue(candidate.Id, out uint loaded) ? loaded : _versions[candidate.Id];
+
+    public Task<bool> CreatedByImportAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        Task.FromResult(CandidateRecords.Exists(r => r.CandidateId == candidateId && r.Kind == CandidateChangeKind.Created && r.ImportEntryId is not null));
+
+    public void Add(JobApplication application) => _pending.Add(application);
+
+    public Task<int> CountForPositionAsync(Guid positionId, CancellationToken cancellationToken)
+    {
+        Calls.Add($"count:{positionId}");
+        return Task.FromResult(Applications.Count(a => a.PositionId == positionId));
+    }
+
+    public Task<int> ReserveAsync(Guid tenantId, int count, CancellationToken cancellationToken)
+    {
+        Calls.Add($"reserve:{count}");
+        int first = Counters.GetValueOrDefault(tenantId) + 1;
+        Counters[tenantId] = first + count - 1;
+        return Task.FromResult(first);
+    }
+
+    /// <summary>As the database: e-mail by the one key rule (<see cref="EmailKey"/>), phone by its digits, saved candidates only.</summary>
+    public Task<(IReadOnlySet<string> EmailKeys, IReadOnlySet<string> PhoneDigits)> MatchContactsAsync(IReadOnlyCollection<string> emailKeys, IReadOnlyCollection<string> phoneDigits, CancellationToken cancellationToken)
+    {
+        Calls.Add("match");
+        IReadOnlySet<string> emails = Candidates.Where(c => c.Email is not null).Select(c => EmailKey.Of(c.Email!)).Where(emailKeys.Contains).ToHashSet();
+        IReadOnlySet<string> phones = Candidates.Where(c => c.Phone is not null).Select(c => string.Concat(c.Phone!.Where(char.IsAsciiDigit))).Where(phoneDigits.Contains).ToHashSet();
+        return Task.FromResult((emails, phones));
+    }
+
+    /// <summary>The saved import entries with their counts (spec 0022).</summary>
+    public List<(AuditLogEntry Entry, AuditImportDetail Detail)> Imports { get; } = [];
+
+    /// <summary>Set to make the next save fail as a database error would (spec 0022, AC-5: nothing is left).</summary>
+    public Exception? FailOnNextSave { get; set; }
+
+    public void Append(AuditLogEntry entry, AuditRationale? rationale) => throw new InvalidOperationException("The candidate store records imports only.");
+
+    public void Append(AuditLogEntry entry, AuditEngineDetail detail) => throw new InvalidOperationException("The candidate store records imports only.");
+
+    public void Append(AuditLogEntry entry, AuditExportDetail detail) => throw new InvalidOperationException("The candidate store records imports only.");
+
+    /// <summary>As the database-backed log: import details belong to their own import entry (spec 0022).</summary>
+    public void Append(AuditLogEntry entry, AuditImportDetail detail)
+    {
+        if (!entry.Action.IsImport() || detail.AuditEntryId != entry.Id)
+        {
+            throw new ArgumentException("Import details belong to their own import entry.", nameof(detail));
+        }
+
+        Calls.Add("append-import");
+        _pending.Add((entry, detail));
+    }
 
     public Task<int> NextAsync(Guid tenantId, CancellationToken cancellationToken)
     {
@@ -143,6 +196,13 @@ public sealed class InMemoryCandidateStore(InMemoryPositionStore positions)
             throw new ConflictException(ConflictException.Concurrent);
         }
 
+        if (FailOnNextSave is { } failure)
+        {
+            FailOnNextSave = null;
+            _pending.Clear();
+            throw failure;
+        }
+
         Calls.Add("save");
         foreach (Guid loaded in _loadedVersions.Keys)
         {
@@ -171,6 +231,9 @@ public sealed class InMemoryCandidateStore(InMemoryPositionStore positions)
                     break;
                 case ApplicationChangeRecord r:
                     ApplicationRecords.Add(r);
+                    break;
+                case ValueTuple<AuditLogEntry, AuditImportDetail> import:
+                    Imports.Add(import);
                     break;
             }
         }

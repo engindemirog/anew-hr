@@ -28,4 +28,21 @@ internal sealed class CandidateNumberAllocator(AnewHrDbContext context) : ICandi
             """).ToListAsync(cancellationToken);
         return next.Single();
     }
+
+    public async Task<int> ReserveAsync(Guid tenantId, int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Candidate numbers are only taken inside the creating transaction.");
+        }
+
+        List<int> first = await context.Database.SqlQuery<int>($"""
+            INSERT INTO candidate_number_counters (tenant_id, last_number)
+            VALUES ({tenantId}, {count})
+            ON CONFLICT (tenant_id) DO UPDATE SET last_number = candidate_number_counters.last_number + {count}
+            RETURNING last_number - {count} + 1 AS "Value"
+            """).ToListAsync(cancellationToken);
+        return first.Single();
+    }
 }
