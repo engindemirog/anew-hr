@@ -106,6 +106,29 @@ public sealed class MatchPersistenceTests(PostgresFixture postgres) : IClassFixt
         (await bed.ReadAsync(c => c.MatchAssessmentEvidence.Select(e => e.Sealed).SingleAsync(Ct))).ShouldBe(new byte[] { 9, 9, 9 });
     }
 
+    [Theory]
+    [InlineData("match_assessments")]
+    [InlineData("match_assessment_rows")]
+    [InlineData("match_human_verdicts")]
+    [InlineData("match_human_verdict_notes")]
+    public async Task AC9_the_owner_identity_is_refused_UPDATE_and_DELETE_on_every_append_only_match_table_by_its_trigger(string table)
+    {
+        // VERIFY round 1, Info-2 (break B8): the trigger itself refuses, not only the trigger-name catalogue check.
+        string connectionString = postgres.NewInstallation();
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(connectionString);
+        await SeedAsync(bed);
+        string owner = TestIdentities.OwnerOf(connectionString);
+
+        foreach (string statement in new[] { $"UPDATE {table} SET tenant_id = tenant_id", $"DELETE FROM {table}" })
+        {
+            PostgresException refused = await Should.ThrowAsync<PostgresException>(() => TestIdentities.ExecuteAsync(owner, statement));
+            (refused.SqlState, refused.MessageText).ShouldBe((PostgresErrorCodes.InsufficientPrivilege, $"{table} is append-only"), statement);
+        }
+
+        string count = "SELECT count(*)::int AS \"Value\" FROM " + table;
+        (await bed.ReadAsync(c => c.Database.SqlQueryRaw<int>(count).SingleAsync(Ct))).ShouldBe(1);
+    }
+
     [Fact]
     public async Task AC6_the_newest_human_verdict_of_each_row_is_read_with_its_note()
     {
