@@ -7,6 +7,7 @@ using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Application.Features.MatchAssessments.Queries.CompareApplications;
 using AnewHr.Application.Features.Pipeline;
 using AnewHr.Application.Features.Pipeline.Commands.ArchiveApplication;
+using AnewHr.Application.Features.Pipeline.Commands.ExportPositionApplications;
 using AnewHr.Application.Features.Pipeline.Commands.MoveApplication;
 using AnewHr.Application.Features.Pipeline.Commands.MoveApplications;
 using AnewHr.Application.Features.Pipeline.Commands.RestoreApplication;
@@ -91,15 +92,15 @@ public sealed class NoSilentStageChangeTests
         AppendCallers(typeof(AuditEngineDetail)).ShouldBe(
             new[] { typeof(EngineGateway), typeof(EngineProviderManagement) }.Select(t => t.FullName!).Order());
 
-        // An export of a position's applications by the export's handler alone (plan 0021, A-3); none yet before step 4.
-        AppendCallers(typeof(AuditExportDetail)).ShouldBeEmpty();
+        // An export of a position's applications by the export's handler alone (plan 0021, A-3).
+        AppendCallers(typeof(AuditExportDetail)).ShouldBe([typeof(ExportPositionApplicationsCommandHandler).FullName!]);
 
         Architecture.Types
             .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Application", StringComparison.Ordinal))
             .Where(t => t.FullName != typeof(IAuditLog).FullName && t.Dependencies.Any(d => d.Target.FullName == typeof(IAuditLog).FullName))
             .Select(t => t.FullName.Split('+')[0])
             .Distinct()
-            .ShouldBe(new[] { typeof(PipelineDecisions), typeof(EngineGateway), typeof(EngineProviderManagement) }.Select(t => t.FullName!), ignoreOrder: true);
+            .ShouldBe(new[] { typeof(PipelineDecisions), typeof(EngineGateway), typeof(EngineProviderManagement), typeof(ExportPositionApplicationsCommandHandler) }.Select(t => t.FullName!), ignoreOrder: true);
     }
 
     [Fact]

@@ -1028,6 +1028,37 @@
     "hideLabel": "Kanıtı gizle: {{criterion}}, #{{businessId}}",
     "engineLine": "Motor:"
   },
+  "export": {
+    "open": "CSV olarak dışa aktar",
+    "title": "Başvuruları CSV olarak dışa aktar",
+    "holds": "Dosya bu pozisyonun başvurularını maskeli listeler: iş kimliği, aşama, durum, arşivleme nedeni ve tarihler. Ad, iletişim bilgisi, özgeçmiş metni, gerekçe, not veya motor sonucu içermez.",
+    "retention": "Saklama süresi dolmuş adayların başvuruları dosyaya alınmaz.",
+    "notice": "ANEW HR dışındaki bir dosya artık erişim kurallarına ve saklama sürelerine tabi değildir. Dışa aktarımınız denetim loguna kaydedilir.",
+    "separator": "Ayırıcı",
+    "comma": "Virgül (,)",
+    "semicolon": "Noktalı virgül (;) — Türkçe ayarlı tablo uygulamaları için",
+    "submit": "Dışa aktar",
+    "exporting": "Dışa aktarılıyor…",
+    "error": "Dışa aktarma tamamlanamadı. Hiçbir dosya indirilmedi.",
+    "noPermission": "Bu başvuruları dışa aktarma yetkiniz yok.",
+    "done_one": "{{count}} başvuru dışa aktarıldı.",
+    "done_other": "{{count}} başvuru dışa aktarıldı.",
+    "leftOut_one": "Saklama süresi dolduğu için {{count}} başvuru dosyaya alınmadı.",
+    "leftOut_other": "Saklama süresi dolduğu için {{count}} başvuru dosyaya alınmadı.",
+    "file": {
+      "position": "Pozisyon",
+      "positionTitle": "Pozisyon başlığı",
+      "application": "Başvuru",
+      "stage": "Aşama",
+      "status": "Durum",
+      "archiveReason": "Arşivleme nedeni",
+      "appliedOn": "Başvuru tarihi (UTC)",
+      "inStageSince": "Aşamaya giriş tarihi (UTC)",
+      "archivedOn": "Arşivlenme tarihi (UTC)",
+      "active": "Etkin",
+      "archived": "Arşivlendi"
+    }
+  },
   "kit": {
     "heading": "Mülakat kiti",
     "headingCount_one": "Mülakat kiti · {{count}} soru",
