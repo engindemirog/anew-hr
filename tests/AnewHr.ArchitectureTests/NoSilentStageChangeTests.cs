@@ -1,6 +1,7 @@
 using System.Reflection;
 using AnewHr.Application.Common.Engine;
 using AnewHr.Application.Common.Persistence;
+using AnewHr.Application.Common.Security;
 using AnewHr.Application.Features.EngineProviders;
 using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Application.Features.MatchAssessments.Queries.CompareApplications;
@@ -137,5 +138,49 @@ public sealed class NoSilentStageChangeTests
     {
         ComparisonWrites(typeof(AnewHr.ArchitectureTests.Planted.Comparisons.PlantedComparisonWriter)).ShouldBe(
             ["PlantedComparisonWriter -> IAuditLog", "PlantedComparisonWriter -> IEngineGateway", "PlantedComparisonWriter -> PipelineDecisions"]);
+    }
+
+    /// <summary>
+    /// Spec 0019, AC-4 and AC-6 (plan amendment A-2): what the candidate summary must never reach — the engine, the audit log,
+    /// the pipeline's write path, a unit of work, the matrix's repository (it reads the card through spec 0016's reading),
+    /// the evidence or suggestion sealers and the prompt-only opened row.
+    /// </summary>
+    private static readonly Type[] SummaryForbidden =
+    [
+        typeof(IEngineGateway), typeof(IAuditLog), typeof(PipelineDecisions), typeof(IUnitOfWork), typeof(IMatchAssessmentRepository), typeof(IPipelineRepository),
+        typeof(IMatchEvidenceSealer), typeof(IKitSuggestionSealer), typeof(OpenedMatchRow),
+    ];
+
+    /// <summary>The only kit reads the summary makes: the questions not removed and the shown scorecards (spec 0018's rules).</summary>
+    private static readonly string[] SummaryKitReads = [nameof(IInterviewKitRepository.KitQuestionsAsync), nameof(IInterviewKitRepository.ShownScorecardsAsync)];
+
+    /// <summary>Forbidden types the namespace's types depend on, and kit repository members other than the two reads they call.</summary>
+    internal static IReadOnlyList<string> SummaryReaches(string inNamespace) =>
+        [.. Architecture.Types
+            .Where(t => t.FullName.StartsWith(inNamespace, StringComparison.Ordinal))
+            .SelectMany(t => t.Dependencies
+                .Where(d => SummaryForbidden.Any(f => f.FullName == d.Target.FullName))
+                .Select(d => $"{t.FullName.Split('+')[0].Split('.')[^1]} -> {d.Target.FullName.Split('.')[^1]}")
+                .Concat(t.Dependencies.OfType<MethodCallDependency>()
+                    .Where(d => d.TargetMember.DeclaringType.FullName == typeof(IInterviewKitRepository).FullName && !SummaryKitReads.Contains(d.TargetMember.Name.Split('(')[0]))
+                    .Select(d => $"{t.FullName.Split('+')[0].Split('.')[^1]} -> {d.TargetMember.Name.Split('(')[0]}")))
+            .Distinct()
+            .Order()];
+
+    [Fact]
+    public void S0019_the_candidate_summary_writes_nothing_asks_no_engine_and_reads_only_the_shown_kit()
+    {
+        const string summaries = "AnewHr.Application.Features.CandidateSummaries";
+        Architecture.Types.Count(t => t.FullName.StartsWith(summaries, StringComparison.Ordinal)).ShouldBeGreaterThan(3, "the scan sees the feature");
+        SummaryReaches(summaries).ShouldBeEmpty();
+        StageChangers(summaries).ShouldBeEmpty();
+        AppendCallers(typeof(AuditRationale)).ShouldNotContain(n => n.StartsWith(summaries, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Self_test_a_planted_summary_that_asks_the_engine_audits_opens_suggestions_and_reads_them_is_found()
+    {
+        SummaryReaches("AnewHr.ArchitectureTests.Planted.Summaries").ShouldBe(
+            ["PlantedSummaryWriter -> IAuditLog", "PlantedSummaryWriter -> IEngineGateway", "PlantedSummaryWriter -> IKitSuggestionSealer", "PlantedSummaryWriter -> SuggestionsAsync"]);
     }
 }

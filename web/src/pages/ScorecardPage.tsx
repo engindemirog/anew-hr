@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth } from '../auth/useAuth';
 import { Dialog } from '../shell/Dialog';
@@ -21,6 +21,7 @@ import {
   type ScorecardView,
 } from './kitApi';
 import { MaskedScreeningBadge } from './pipelineBadges';
+import { FROM_SUMMARY, summaryPath } from './summaryApi';
 import { VerdictPill } from './verdictBadges';
 
 type Load<T> = { kind: 'loading' } | { kind: 'loaded'; value: T } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
@@ -78,11 +79,18 @@ export function ScorecardPage({ applicationId, scorecardId }: { applicationId: s
   const state: Load<unknown> = scorecardId ? card : kit;
   const businessId = scorecardId ? (card.kind === 'loaded' ? card.value.candidateBusinessId : undefined) : kit.kind === 'loaded' ? kit.value.candidateBusinessId : undefined;
   const view = kit.kind === 'loaded' ? kit.value : undefined;
+  // Spec 0019 (plan amendment A-7): a scorecard opened from the Candidate summary returns there.
+  const location = useLocation();
+  const fromSummary = (location.state as typeof FROM_SUMMARY | null)?.from === FROM_SUMMARY.from;
 
   return (
     <section aria-labelledby="scorecard-heading" className="page scorecard-page">
       <p className="back-link">
-        <Link to={`/applications/${encodeURIComponent(applicationId)}`}>{t('scorecard.back')}</Link>
+        {fromSummary ? (
+          <Link to={summaryPath(applicationId)}>{t('summary.backFromScorecard')}</Link>
+        ) : (
+          <Link to={`/applications/${encodeURIComponent(applicationId)}`}>{t('scorecard.back')}</Link>
+        )}
       </p>
       <div className="application-heading-line">
         <h2 id="scorecard-heading" tabIndex={-1} className="position-heading">

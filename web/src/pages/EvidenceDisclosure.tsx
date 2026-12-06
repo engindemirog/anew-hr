@@ -7,15 +7,18 @@ interface EvidenceDisclosureProps {
   cell: ComparisonCell;
   criterion: string;
   businessId: string;
+  /** False where the host already shows "Engine: …" beside the verdict (the Candidate summary block, spec 0019); default true. */
+  engineLine?: boolean;
 }
 
 /**
  * A cell's **Show evidence** (spec 0017, Cells): closed by default; open, it shows exactly what the application's Criteria
  * match card shows for the row — the passages quoted as written with "— CV, page n" / "— CV", the explanation, the
  * passage-not-found line, the engine's verdict when a person's differs, and the person's verdict with note, author and
- * time. Nothing is fetched: the words came with the comparison. Focus stays on the button when it toggles.
+ * time. Nothing is fetched: the words came with the comparison. Focus stays on the button when it toggles. A host that
+ * shows the engine's verdict itself passes `engineLine={false}`, so the line is not shown twice.
  */
-export function EvidenceDisclosure({ cell, criterion, businessId }: EvidenceDisclosureProps) {
+export function EvidenceDisclosure({ cell, criterion, businessId, engineLine = true }: EvidenceDisclosureProps) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -44,7 +47,7 @@ export function EvidenceDisclosure({ cell, criterion, businessId }: EvidenceDisc
             ))}
             <p className="match-explanation">{row.explanation}</p>
             {row.passageNotFound && <p className="match-not-found">{t('match.passageNotFound')}</p>}
-            {cell.byPerson && row.verdict !== cell.verdict && (
+            {engineLine && cell.byPerson && row.verdict !== cell.verdict && (
               <p className="comparison-engine">
                 <span className="match-human-label">{t('comparison.engineLine')}</span> <VerdictPill verdict={row.verdict} />
               </p>

@@ -540,6 +540,23 @@
   rank, weight or order member (`ComparisonNoRankingTests`, planted), columns in the order the applications were added.
   Every answer is `no-store`. **Residual:** reading evidence is not recorded (who read whose evidence is an open
   KVKK access-log decision, backlog B-116), as for the Application screen.
+- **Candidate summary (spec 0019, S1, S2, S5; S3, S4 touched):** `GET applications/{id}/candidate-summary` composes one
+  application's recorded evidence (`CandidateSummaryReading` → the pure `SummaryComposer`). **A pure read:** the matrix
+  through `MatchAssessmentReading.ViewOfAsync` (the card's own code; cells as the comparison's `ComparisonCells.Of`), the
+  kit through `IInterviewKitRepository.KitQuestionsAsync` and `ShownScorecardsAsync` only — never the suggestion reads, the
+  kit-suggestion sealer or `OpenedMatchRow`, so no engine prompt is built and no engine text other than the card's
+  accepted passages and explanations is shown. No engine call, no write, no audit entry: `NoSilentStageChangeTests`
+  (S0019, planted) proves the summary never reaches the gateway, the audit log, a unit of work, the pipeline's write path
+  or those kit members. **Who:** HR Specialists and HR Managers, and the position's Hiring Manager on own positions — the
+  same answer for every allowed role (no per-reader member); Administrators and Employees get 403 before any lookup
+  (`CandidateSummaryRolesTests`); another position's Hiring Manager, another organization or an unknown id get 404 with no
+  body data. **Masking:** business ids only; the only names are staff authors (a human verdict's author, interviewers);
+  `MaskedViewTests` and raw-body / log-capture tests (no passage, question, note or identity in logs). **Evidence after
+  deletion or the retention end:** a CV replaced or removed leaves no verdict or passage (the state is said); from the day
+  after the candidate's retention end only the head (business ids, stage, position) is read and shown. **Not a ranking
+  (BR-01):** no score, rank, weight, order, recommendation, fit or tally member (`ComparisonNoRankingTests`, summary stems,
+  planted). Every answer is `no-store`. **Residual:** reading the summary is not recorded (backlog B-116); no print or
+  export (B-125); what a person saw when deciding is not stored (B-128).
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as

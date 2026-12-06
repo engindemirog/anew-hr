@@ -17,6 +17,7 @@ import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 import type { Finding, InterviewKitView, KitCriterion, KitQuestion, KitSuggestion, ScorecardView } from '../pages/kitApi';
 import { noteLength, VERDICTS, type MatchAssessmentDetails, type MatchAssessmentView, type MatchRow, type Verdict } from '../pages/matchApi';
 import type { ComparisonCell, ComparisonColumn, ComparisonCriterion, ComparisonView } from '../pages/comparisonApi';
+import type { CandidateSummary, SummaryBlock, SummaryFinding, SummaryInterview } from '../pages/summaryApi';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
 export const sam: CurrentUser = { fullName: 'Sam Staff', email: 'sam@acme.test', role: 'Employee', organizationName: 'Acme' };
@@ -1162,6 +1163,101 @@ export function comparisonOrganization({
           columns: ordered.map((a) => aColumn(a, columns[a.id])),
         };
         return HttpResponse.json(view);
+      }),
+    ],
+  };
+}
+
+// Spec 0019: the candidate summary of an application.
+
+/** Hilal's and Sena's findings; any field can be overridden. */
+export const aFinding = (overrides: Partial<SummaryFinding> = {}): SummaryFinding => ({
+  scorecardId: 'sc-hilal',
+  interviewer: 'Hilal Hiring',
+  interviewDate: '2026-12-04',
+  finding: 'NotMet',
+  note: 'Could not name a production service they owned.',
+  beforeAssessment: false,
+  ...overrides,
+});
+
+/**
+ * The usual blocks over {@link MATCH_ROWS}: C# met by the engine with Hilal's Not met (findings differ); Kubernetes uncertain
+ * with a kit question and only Still unclear / Not covered findings (still open); React not met by the engine, met by a
+ * person, no finding (neither).
+ */
+export const SUMMARY_BLOCKS: SummaryBlock[] = [
+  {
+    criterionId: 'c-1',
+    text: MATCH_ROWS[0].criterionText,
+    type: 'Required',
+    evidence: cellsOf([MATCH_ROWS[0]])[0],
+    stillOpen: false,
+    findingsDiffer: true,
+    questions: [],
+    findings: [aFinding(), aFinding({ scorecardId: 'sc-sena', interviewer: 'Sena Specialist', interviewDate: '2026-12-03', finding: 'Met', note: 'Named two services and their daily load.' })],
+  },
+  {
+    criterionId: 'c-2',
+    text: MATCH_ROWS[1].criterionText,
+    type: 'Required',
+    evidence: cellsOf([MATCH_ROWS[1]])[0],
+    stillOpen: true,
+    findingsDiffer: false,
+    questions: [{ id: 'q-1', question: 'Which clusters did you run in production, and how large were they?', listenFor: 'Names the cluster size, the upgrades and an incident.' }],
+    findings: [aFinding({ finding: 'StillUnclear', note: null }), aFinding({ scorecardId: 'sc-sena', interviewer: 'Sena Specialist', interviewDate: '2026-12-03', finding: 'NotCovered', note: null })],
+  },
+  {
+    criterionId: 'c-3',
+    text: MATCH_ROWS[2].criterionText,
+    type: 'Preferred',
+    evidence: cellsOf([{ ...MATCH_ROWS[2], humanVerdict: { verdict: 'Met', note: 'Built the team’s admin screens in React.', actorName: 'Mert Manager', at: '2026-12-05T09:45:00Z' } }])[0],
+    stillOpen: false,
+    findingsDiffer: false,
+    questions: [],
+    findings: [],
+  },
+];
+
+export const SUMMARY_INTERVIEWS: SummaryInterview[] = [
+  { scorecardId: 'sc-hilal', interviewer: 'Hilal Hiring', interviewDate: '2026-12-04', submittedAt: '2026-12-04T15:00:00Z', met: 0, notMet: 1, stillUnclear: 1, notCovered: 1, beforeAssessment: false },
+  { scorecardId: 'sc-sena', interviewer: 'Sena Specialist', interviewDate: '2026-12-03', submittedAt: '2026-12-03T15:00:00Z', met: 1, notMet: 0, stillUnclear: 0, notCovered: 2, beforeAssessment: false },
+];
+
+/** The usual summary of app-1 (A-0001): assessed, two interviews, one criterion still open, one with differing findings. */
+export function aSummary(overrides: Partial<CandidateSummary> = {}): CandidateSummary {
+  return {
+    applicationId: 'app-1',
+    candidateBusinessId: 'A-0001',
+    stage: 'Interview',
+    archived: false,
+    positionId: 'p-1',
+    positionBusinessId: 'POZ-2026-001',
+    positionTitle: 'Backend Developer',
+    positionStatus: 'Open',
+    preparedAt: '2026-12-05T10:00:00Z',
+    state: 'Shown',
+    glance: { evidence: 'Assessed', earlierEngineVersion: false, assessment: { met: 2, total: 3, uncertain: 1, byPerson: 1 }, interviews: 2, latestInterview: '2026-12-04' },
+    stillOpen: ['c-2'],
+    findingsDiffer: ['c-1'],
+    blocks: SUMMARY_BLOCKS,
+    interviews: SUMMARY_INTERVIEWS,
+    ...overrides,
+  };
+}
+
+/** The summary API (spec 0019): each application's summary as given, or a response (a refusal); unknown ids are not found. */
+export function summaryOrganization({ summaries = { 'app-1': aSummary() } as Record<string, CandidateSummary | Response | (() => Response)> } = {}) {
+  const requests: string[] = [];
+  return {
+    requests,
+    handlers: [
+      http.get(`${APPLICATIONS_URL}/:id/candidate-summary`, ({ params }) => {
+        requests.push(String(params.id));
+        const given = summaries[String(params.id)];
+        if (!given) return problem(404, 'not-found');
+        if (typeof given === 'function') return given();
+        return given instanceof Response ? given : HttpResponse.json(given);
       }),
     ],
   };
