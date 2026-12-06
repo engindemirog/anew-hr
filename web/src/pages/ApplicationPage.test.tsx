@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../auth/useAuth';
-import { ada, anApplication, hilal, meReturns, mert, pipelineOrganization, problem, sam, sena, sessionContinues } from '../test/handlers';
+import { ada, anApplication, assessedView, hilal, matchOrganization, meReturns, mert, pipelineOrganization, problem, sam, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -28,6 +28,17 @@ afterEach(() => {
 });
 
 describe('Application (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
+  it('adds the engine version and the assessment date to the assessment information once assessed (spec 0016)', async () => {
+    const match = matchOrganization({ view: assessedView() });
+    show({ extra: match.handlers });
+
+    await waitFor(() => expect(info().querySelectorAll('.profile-item')).toHaveLength(7));
+    expect(Array.from(info().querySelectorAll('.profile-item'), (item) => item.textContent).slice(5)).toEqual([
+      'Engine version1.4.0/match-1 · under human review',
+      'AssessedDec 5, 2026',
+    ]);
+  });
+
   it('shows the masked heading with its pills, the way back to the pipeline, and the assessment information', async () => {
     show({ application: anApplication({ stage: 'Interview' }) });
 
@@ -41,6 +52,7 @@ describe('Application (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
       'Mask stateMasked — name, age, gender, photo hidden',
       'StageInterview',
       'Applied onDec 1, 2026',
+      'EvidenceNo CV',
     ]);
     expect(document.querySelector('.topbar-title')).toHaveTextContent('Hiring pipeline');
   });
@@ -176,6 +188,38 @@ describe('Application (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(screen.getByText('Saklama süresi doldu — başvuru yalnızca arşivlenebilir')).toBeInTheDocument();
     expect(screen.getByText('Ön değerlendirme aşamasına eklendi')).toBeInTheDocument();
     expect(rawKeysIn(container)).toEqual([]);
+    expect(missingKeys).toEqual([]);
+  });
+});
+
+describe('Application: the Evidence row (spec 0015, AC-7)', () => {
+  const evidenceOf = (name: string, label: string) =>
+    Array.from(screen.getByRole('region', { name }).querySelectorAll('.profile-item')).find((item) => item.querySelector('dt')?.textContent === label)?.querySelector('dd');
+
+  it.each([
+    [sena, 'TextRead', '2026-12-04T10:00:00Z', 'CV on file — text read · Dec 4, 2026'],
+    [hilal, 'TextRead', '2026-12-04T10:00:00Z', 'CV on file — text read · Dec 4, 2026'],
+    [sena, 'NoTextFound', '2026-12-03T10:00:00Z', 'CV on file — no text found · Dec 3, 2026'],
+    [hilal, 'NoTextFound', '2026-12-03T10:00:00Z', 'CV on file — no text found · Dec 3, 2026'],
+    [sena, 'None', null, 'No CV'],
+    [hilal, 'None', null, 'No CV'],
+  ] as const)('shows %o the evidence state %s with its date', async (user, evidence, at, text) => {
+    show({ user, application: anApplication({ evidence, evidenceUploadedAt: at }) });
+
+    await screen.findByRole('heading', { name: 'Application #A-0001 · [Masked profile]' });
+    expect(evidenceOf('Assessment information', 'Evidence')).toHaveTextContent(text);
+  });
+
+  it.each([
+    ['TextRead', '2026-12-04T10:00:00Z', 'Özgeçmiş var — metin okundu · 4 Ara 2026'],
+    ['NoTextFound', '2026-12-03T10:00:00Z', 'Özgeçmiş var — metin bulunamadı · 3 Ara 2026'],
+    ['None', null, 'Özgeçmiş yok'],
+  ] as const)('shows %s in Turkish', async (evidence, at, text) => {
+    const { i18n, missingKeys } = show({ application: anApplication({ evidence, evidenceUploadedAt: at }) });
+    await i18n.changeLanguage('tr');
+
+    await screen.findByRole('heading', { name: 'Başvuru #A-0001 · [Maskeli profil]' });
+    expect(evidenceOf('Değerlendirme bilgisi', 'Kanıt')).toHaveTextContent(text);
     expect(missingKeys).toEqual([]);
   });
 });

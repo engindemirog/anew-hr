@@ -1,4 +1,5 @@
 using AnewHr.Domain.Audit;
+using AnewHr.Domain.CandidateEngine;
 using AnewHr.Domain.Engine;
 using AnewHr.Domain.Identity;
 using AnewHr.Domain.Recruiting;
@@ -23,13 +24,15 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
 
     /// <summary>
     /// The five change-record tables (specs 0005–0010), spec 0011's audit log, spec 0013's engine details and spec 0014's
-    /// suggestion answers, suggestions and decisions.
+    /// suggestion answers, suggestions and decisions, spec 0015's CV records, and spec 0016's assessments, rows, human verdicts
+    /// and notes (its evidence table is ordinary: it is deleted with the CV it came from).
     /// </summary>
     private static readonly string[] AppendOnlyTables =
     [
         "user_change_records", "position_change_records", "criterion_change_records", "candidate_change_records",
         "application_change_records", "audit_log_entries", "audit_rationales", "audit_engine_details",
-        "criteria_suggestion_runs", "criteria_suggestions", "criteria_suggestion_decisions",
+        "criteria_suggestion_runs", "criteria_suggestions", "criteria_suggestion_decisions", "candidate_cv_records",
+        "match_assessments", "match_assessment_rows", "match_human_verdicts", "match_human_verdict_notes",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -113,6 +116,19 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
             Guid.CreateVersion7(), draft, admin.Id, Now, "claude-opus-5-5", "1.0.0/criteria-suggestion-1", [new SuggestedCriterion("Starts soon", CriterionType.Preferred, "Interview", "Soon.")], Guid.CreateVersion7);
         await bed.StoreAsync(run);
         await bed.StoreAsync(SuggestionDecision.Dismiss(run.Suggestions.Single(), admin.Id, Now));
+
+        // Spec 0015: one CV record (the record holds no file and no text; the CV row itself is an ordinary table).
+        await bed.StoreAsync(new CandidateCvRecord(
+            Guid.CreateVersion7(), admin.TenantId, admin.Id, candidate.Id, Guid.CreateVersion7(), CandidateCvRecordKind.Uploaded, CvArrival.Upload, CvFormat.Pdf, CvTextState.TextRead, Now));
+
+        // Spec 0016: one assessment with one row (no words: those are sealed in the ordinary evidence table), one human
+        // verdict on it and its note.
+        var assessment = MatchAssessment.Create(Guid.CreateVersion7(), admin.TenantId, application.Id, Guid.CreateVersion7(), 1, "claude-opus-5-5", "1.0.0/match-1", "en", admin.Id, Now);
+        Guid criterionId = draft.Criteria.Single().Id;
+        assessment.AddRow(criterionId, MatchVerdict.Met, 1, 0);
+        await bed.StoreAsync(assessment);
+        var verdict = new HumanVerdict(Guid.CreateVersion7(), admin.TenantId, assessment.Id, criterionId, MatchVerdict.Uncertain, admin.Id, Now);
+        await bed.StoreAsync(verdict, new HumanVerdictNote(verdict.Id, admin.TenantId, "Note written by a person."));
     }
 
     [Fact]

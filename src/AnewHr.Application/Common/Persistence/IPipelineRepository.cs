@@ -54,4 +54,7 @@ public interface IPipelineRepository
 
     /// <summary>The application's history, oldest first: its "added" record, then its audit log entries in the order written.</summary>
     Task<IReadOnlyList<StoredHistoryLine>> ListHistoryAsync(Guid applicationId, CancellationToken cancellationToken);
+
+    /// <summary>The candidate's CV evidence state and upload time (spec 0015, Requirement 8): read from the CV row's metadata only, never its sealed parts.</summary>
+    Task<(CvEvidenceState State, DateTimeOffset? UploadedAt)> EvidenceAsync(Guid candidateId, CancellationToken cancellationToken);
 }

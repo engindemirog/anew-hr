@@ -1,0 +1,30 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "Two rows for three criteria: read, but it does not cover the criteria and is asked again.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "Built a Kafka and Spark streaming pipeline.",
+        "passages": [
+          "Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."
+        ]
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "Python is listed among the skills.",
+        "passages": [
+          "Python, SQL, Airflow, dbt"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": false,
+    "satisfies": false
+  }
+}

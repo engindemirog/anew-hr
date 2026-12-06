@@ -76,6 +76,10 @@ public sealed class CandidateApi(AuthApi api, PositionInstall install)
     public Task<Candidate> StoredAsync(Guid id) =>
         TestTenants.QueryAsync(install.Factory, c => c.Candidates.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.Id == id, TestContext.Current.CancellationToken));
 
+    /// <summary>Spec 0015: the one stored candidate of that name.</summary>
+    public Task<Candidate> StoredByNameAsync(string fullName) =>
+        TestTenants.QueryAsync(install.Factory, c => c.Candidates.IgnoreQueryFilters().AsNoTracking().SingleAsync(x => x.FullName == fullName, TestContext.Current.CancellationToken));
+
     public Task<List<JobApplication>> ApplicationsAsync() =>
         TestTenants.QueryAsync(install.Factory, c => c.Applications.IgnoreQueryFilters().AsNoTracking().OrderBy(a => a.AppliedAt).ToListAsync(TestContext.Current.CancellationToken));
 

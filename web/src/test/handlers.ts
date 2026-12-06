@@ -11,8 +11,10 @@ import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus
 import { APPLICATIONS_URL, nextStage, previousStage, rationaleLength, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
 import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
+import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
 import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
+import { noteLength, VERDICTS, type MatchAssessmentDetails, type MatchAssessmentView, type MatchRow, type Verdict } from '../pages/matchApi';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
 export const sam: CurrentUser = { fullName: 'Sam Staff', email: 'sam@acme.test', role: 'Employee', organizationName: 'Acme' };
@@ -381,8 +383,9 @@ export function aMaskedApplication(overrides: Partial<MaskedApplication> = {}): 
  * checks the position (from `positions`) is Open and not applied to already. Tests that need another
  * refusal put their own handler in front.
  */
-export function candidateOrganization({ candidates = [aCandidate()], positions = [] as PositionDetails[] } = {}) {
+export function candidateOrganization({ candidates = [aCandidate()], positions = [] as PositionDetails[], cvs = {} as Record<string, CvView> } = {}) {
   let rows = candidates.map((c) => ({ ...c, applications: [...c.applications] }));
+  const files: Record<string, CvView> = { ...cvs };
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   const find = (id: unknown) => rows.find((c) => c.id === id);
   const replace = (next: CandidateDetails) => {
@@ -392,7 +395,9 @@ export function candidateOrganization({ candidates = [aCandidate()], positions =
   return {
     rows: () => rows,
     requests,
+    cvs: () => files,
     handlers: [
+      ...cvHandlers(files, (id) => find(id), requests),
       http.get(CANDIDATES_URL, () =>
         HttpResponse.json({
           candidates: rows.map(({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded }) => ({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded })),
@@ -440,6 +445,104 @@ export function candidateOrganization({ candidates = [aCandidate()], positions =
   };
 }
 
+// Spec 0015: a candidate's CV.
+
+/** A CV on file as its card receives it; any field can be overridden. */
+export function aCv(overrides: Partial<CvView> = {}): CvView {
+  return {
+    cvId: 'cv-1',
+    format: 'Pdf',
+    sizeBytes: 250_880,
+    pageCount: 2,
+    uploadedAt: '2026-12-04T10:00:00Z',
+    uploadedByName: 'Sena Specialist',
+    textState: 'TextRead',
+    ...overrides,
+  };
+}
+
+/** The masked evidence text of a two-page PDF: markers, line breaks and markup as written. */
+export const anEvidenceText = (cvId = 'cv-1'): CvEvidenceText => ({
+  cvId,
+  format: 'Pdf',
+  sections: [
+    { number: 1, text: '[name] [name]\nKıdemli Muhasebe Uzmanı\n[e-mail] · [phone]' },
+    { number: 2, text: 'Beceriler: SAP FI, <b>IFRS</b>\nDiller: İngilizce (C1)' },
+  ],
+});
+
+/**
+ * The CV endpoints over `files` (candidate id → CV): one CV per candidate, replace and remove only of the CV shown,
+ * nothing but removal after the retention end. A new file is a PDF of two pages read, or a DOCX by its name.
+ */
+function cvHandlers(files: Record<string, CvView>, find: (id: unknown) => CandidateDetails | undefined, requests: Array<{ method: string; path: string; body: unknown }>) {
+  let next = Object.keys(files).length + 1;
+  const answer = (candidate: CandidateDetails): CandidateCv => {
+    const cv = files[candidate.id];
+    return { candidateId: candidate.id, retentionEnded: candidate.retentionEnded, cvId: cv?.cvId ?? null, cv: cv && !candidate.retentionEnded ? cv : null };
+  };
+  const stored = async (request: Request): Promise<CvView> => {
+    // Read as text: the test runtime's multipart parser does not take jsdom's File (test/formDataFetch.ts).
+    const body = await request.text();
+    const name = /name="file"; filename="([^"]*)"/.exec(body)?.[1] ?? '';
+    const content = body.slice(body.indexOf('\r\n\r\n') + 4, body.lastIndexOf('\r\n--'));
+    const docx = name.endsWith('.docx');
+    const file = { size: new TextEncoder().encode(content).length };
+    return aCv({ cvId: `cv-${++next}`, format: docx ? 'Docx' : 'Pdf', pageCount: docx ? null : 2, sizeBytes: file.size, uploadedAt: '2026-12-05T09:00:00Z' });
+  };
+  return [
+    http.get(`${CANDIDATES_URL}/:id/cv`, ({ params }) => {
+      const candidate = find(params.id);
+      return candidate ? HttpResponse.json(answer(candidate)) : problem(404, 'not-found');
+    }),
+    http.post(`${CANDIDATES_URL}/:id/cv`, async ({ params, request }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/cv`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (files[candidate.id]) return problem(409, 'cvs.already-exists');
+      files[candidate.id] = await stored(request);
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.post(`${CANDIDATES_URL}/:id/cv/:cvId/replace`, async ({ params, request }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/cv/${String(params.cvId)}/replace`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (files[candidate.id]?.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      files[candidate.id] = await stored(request);
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.delete(`${CANDIDATES_URL}/:id/cv/:cvId`, ({ params }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'DELETE', path: `${CANDIDATES_URL}/${String(params.id)}/cv/${String(params.cvId)}`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (files[candidate.id]?.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      delete files[candidate.id];
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.get(`${CANDIDATES_URL}/:id/cv/:cvId/evidence-text`, ({ params }) => {
+      const candidate = find(params.id);
+      const cv = candidate && files[candidate.id];
+      if (!candidate || !cv) return problem(404, 'not-found');
+      if (cv.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (cv.textState === 'NoTextFound') return problem(409, 'cvs.no-text');
+      return HttpResponse.json(anEvidenceText(cv.cvId));
+    }),
+    http.get(`${CANDIDATES_URL}/:id/cv/:cvId/original`, ({ params }) => {
+      const candidate = find(params.id);
+      const cv = candidate && files[candidate.id];
+      if (!candidate || !cv) return problem(404, 'not-found');
+      if (cv.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      const name = `${candidate.businessId}-cv.${cv.format === 'Pdf' ? 'pdf' : 'docx'}`;
+      return new HttpResponse('%PDF-1.4 synthetic', {
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename=${name}; filename*=UTF-8''${name}` },
+      });
+    }),
+  ];
+}
+
 // Spec 0011: the pipeline and its decisions.
 
 /** An application as its Application screen receives it (masked); any field can be overridden. */
@@ -460,6 +563,8 @@ export function anApplication(overrides: Partial<ApplicationDetails> = {}): Appl
     retentionEnded: false,
     version: 11,
     history: [{ at: '2026-12-01T09:00:00Z', actorName: 'Sena Specialist', action: 'Added', fromStage: null, toStage: 'Screening', archiveReason: null, rationale: null }],
+    evidence: 'None',
+    evidenceUploadedAt: null,
     ...overrides,
   };
 }
@@ -531,6 +636,11 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
       http.get(`${APPLICATIONS_URL}/:id`, ({ params }) => {
         const row = find(params.id);
         return row ? HttpResponse.json(row) : problem(404, 'not-found');
+      }),
+      // Spec 0016: an application nobody assessed yet, unless a test brings its own match handlers first.
+      http.get(`${APPLICATIONS_URL}/:id/match-assessment`, ({ params }) => {
+        const row = find(params.id);
+        return row ? HttpResponse.json(notAssessed(row.id, row.candidateBusinessId)) : problem(404, 'not-found');
       }),
       http.post(`${APPLICATIONS_URL}/:id/moves`, async ({ params, request }) => {
         const { row, body, refused } = await decide(params, request, 'moves');
@@ -638,3 +748,117 @@ export function engineOrganization(initial?: Partial<EngineProviderSetup>) {
     ],
   };
 }
+
+// Spec 0016: the match matrix of an application.
+
+/** An application nobody has assessed, with the reason a new assessment cannot be asked now, if any. */
+export const notAssessed = (applicationId = 'app-1', candidateBusinessId = 'A-0001', unavailable: MatchAssessmentView['unavailable'] = null): MatchAssessmentView => ({
+  applicationId,
+  candidateBusinessId,
+  unavailable,
+  assessment: null,
+});
+
+/** A row of Screen 1, met on a page-2 passage by default; any field can be overridden. */
+export function aMatchRow(overrides: Partial<MatchRow> = {}): MatchRow {
+  return {
+    criterionId: 'c-1',
+    place: 1,
+    criterionText: '5+ years of backend development in C#',
+    criterionType: 'Required',
+    verdict: 'Met',
+    passageNotFound: false,
+    explanation: 'Six years of backend work in C# are listed.',
+    passages: [{ text: 'Backend developer, C# and .NET (2018 – 2024)', page: 2 }],
+    humanVerdict: null,
+    ...overrides,
+  };
+}
+
+/** The usual rows: met, uncertain (no passage found), not met. */
+export const MATCH_ROWS: MatchRow[] = [
+  aMatchRow(),
+  aMatchRow({ criterionId: 'c-2', place: 2, criterionText: 'Kubernetes in production', verdict: 'Uncertain', passageNotFound: true, explanation: 'A container platform is named without a project.', passages: [] }),
+  aMatchRow({ criterionId: 'c-3', place: 3, criterionText: 'React experience', criterionType: 'Preferred', verdict: 'NotMet', explanation: 'Only server-side work is listed.', passages: [{ text: 'Front end: none', page: 1 }] }),
+];
+
+const summaryOf = (rows: MatchRow[]) => {
+  const shown = rows.map((r) => r.humanVerdict?.verdict ?? r.verdict);
+  return { met: shown.filter((v) => v === 'Met').length, total: rows.length, uncertain: shown.filter((v) => v === 'Uncertain').length, byPerson: rows.filter((r) => r.humanVerdict).length };
+};
+
+/** An assessment as the card receives it; the summary follows the rows unless given. */
+export function anAssessment(overrides: Partial<MatchAssessmentDetails> = {}): MatchAssessmentDetails {
+  const rows = overrides.rows ?? MATCH_ROWS;
+  return {
+    id: 'ma-1',
+    model: 'claude-opus-5-5',
+    engineVersion: '1.4.0/match-1',
+    earlierEngineVersion: false,
+    assessedAt: '2026-12-05T09:30:00Z',
+    assessedBy: 'Sena Specialist',
+    evidence: 'Present',
+    summary: summaryOf(rows),
+    rows,
+    ...overrides,
+  };
+}
+
+export const assessedView = (assessment: MatchAssessmentDetails = anAssessment(), unavailable: MatchAssessmentView['unavailable'] = null): MatchAssessmentView => ({
+  ...notAssessed('app-1', 'A-0001', unavailable),
+  assessment,
+});
+
+/**
+ * The match API of one application (spec 0016): the read answers the current view; each assessment request takes the
+ * next scripted answer (a view to show, or a response such as a refusal), else assesses with {@link anAssessment}; a
+ * human verdict is checked as the server checks it (verdict, note 10–1000 characters, newest assessment) and recorded
+ * on its row. Every request is recorded.
+ */
+export function matchOrganization({ view = notAssessed(), script = [] as Array<MatchAssessmentView | Response | (() => Promise<Response>)> } = {}) {
+  let current = view;
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  return {
+    get view() {
+      return current;
+    },
+    script,
+    requests,
+    handlers: [
+      http.get(`${APPLICATIONS_URL}/:id/match-assessment`, ({ request }) => {
+        requests.push({ method: 'GET', url: new URL(request.url).pathname, body: null });
+        return HttpResponse.json(current);
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/match-assessments`, async ({ request }) => {
+        requests.push({ method: 'POST', url: new URL(request.url).pathname, body: await request.json() });
+        const next = script.shift() ?? assessedView(anAssessment({ id: `ma-${requests.length}` }));
+        if (typeof next === 'function') return next();
+        if (next instanceof Response) return next;
+        current = next;
+        return HttpResponse.json(current);
+      }),
+      http.post('/api/v1/match-assessments/:assessmentId/criteria/:criterionId/human-verdicts', async ({ params, request }) => {
+        const body = (await request.json()) as { verdict: unknown; note: unknown };
+        requests.push({ method: 'POST', url: new URL(request.url).pathname, body });
+        const errors: Record<string, string[]> = {};
+        if (!VERDICTS.includes(body.verdict as Verdict)) errors.verdict = ['match.verdict-required'];
+        const length = typeof body.note === 'string' ? noteLength(body.note) : 0;
+        if (length < 10 || length > 1000) errors.note = ['match.note-length'];
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        const assessment = current.assessment;
+        if (!assessment || assessment.id !== params.assessmentId || assessment.evidence !== 'Present') return problem(409, 'match.changed');
+        const rows = assessment.rows.map((row) =>
+          row.criterionId === params.criterionId
+            ? { ...row, humanVerdict: { verdict: body.verdict as Verdict, note: String(body.note).trim(), actorName: 'Mert Manager', at: '2026-12-05T10:00:00Z' } }
+            : row,
+        );
+        current = { ...current, assessment: { ...assessment, rows, summary: summaryOf(rows) } };
+        return HttpResponse.json(current);
+      }),
+    ],
+  };
+}
+
+/** A 503 engine-unavailable answer with its reason (spec 0014). */
+export const engineUnavailable = (reason: string) =>
+  HttpResponse.json({ status: 503, title: 'engine-unavailable', code: 'engine-unavailable', reason }, { status: 503 });

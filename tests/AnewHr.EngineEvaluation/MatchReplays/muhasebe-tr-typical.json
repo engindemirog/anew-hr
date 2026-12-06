@@ -1,0 +1,61 @@
+{
+  "cv": "muhasebe-tr.txt",
+  "criteria": 3,
+  "description": "Türkçe: üç kriter de birebir alıntıyla karşılanıyor; üçüncüsü 2. sayfada.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "2017–2024 arasında muhasebe uzmanı olarak çalışmış.",
+        "passages": [
+          "Kuzey Lojistik A.Ş. – Muhasebe Uzmanı (2017 – 2024)"
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "met",
+        "explanation": "e-Defter ve e-Fatura süreçlerini yönetmiş.",
+        "passages": [
+          "Aylık KDV ve muhtasar beyannamelerini hazırladım; e-Defter ve e-Fatura süreçlerini yönettim."
+        ]
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "Yetkinliklerde ileri düzey Excel yazıyor.",
+        "passages": [
+          "SAP FI, İleri düzey Excel, IFRS, Vergi mevzuatı"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "satisfies": true,
+    "rows": [
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "Met",
+        "pages": [
+          2
+        ],
+        "dropped": 0
+      }
+    ]
+  }
+}
