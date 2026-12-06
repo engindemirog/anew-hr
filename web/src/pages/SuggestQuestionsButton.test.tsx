@@ -145,7 +145,7 @@ describe('Suggest interview questions (spec 0018, AC-4, AC-5, AC-10)', () => {
     });
 
     await user.click(await suggestButton());
-    await waitFor(() => expect(status()).toHaveTextContent('The engine suggested no usable question. 2 suggestions were set aside because they touched a protected characteristic.'));
+    await waitFor(() => expect(status()).toHaveTextContent('The engine suggested no usable question. 2 questions were set aside because they may touch a protected characteristic.'));
   });
 
   it('asks the replace confirmation first while suggestions are undecided; cancelling sends nothing', async () => {

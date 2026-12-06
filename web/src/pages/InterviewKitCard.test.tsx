@@ -136,7 +136,7 @@ describe('Interview kit card (spec 0018, AC-10)', () => {
   });
 
   it.each([
-    [{ setAsideByRules: 2, setAsideProtected: 1 }, ['2 suggestions were set aside by the rules.', '1 suggestion was set aside because it touched a protected characteristic.']],
+    [{ setAsideByRules: 2, setAsideProtected: 1 }, ['2 suggestions were set aside by the rules.', '1 question was set aside because it may touch a protected characteristic.']],
     [{ fromEarlierAssessment: true }, ['Suggested from an earlier assessment.']],
     [{ kept: 0, undecided: 0 }, ['The engine suggested no usable question.']],
     [{ kept: 2, undecided: 0 }, ['All suggestions reviewed.']],
@@ -147,6 +147,20 @@ describe('Interview kit card (spec 0018, AC-10)', () => {
     const region = await card();
     await waitFor(() => expect(region.querySelector('.kit-run')).not.toBeNull());
     for (const line of lines) expect(region.querySelector('.kit-run')).toHaveTextContent(line);
+  });
+
+  it.each([
+    ['en', 1, '1 question was set aside because it may touch a protected characteristic.'],
+    ['en', 2, '2 questions were set aside because they may touch a protected characteristic.'],
+    ['tr', 1, '1 soru korunan bir özelliğe değinebileceği için ayrıldı.'],
+    ['tr', 2, '2 soru korunan bir özelliğe değinebileceği için ayrıldı.'],
+  ] as const)('says the protected set-aside line as the spec does (%s, %i; VERIFY r1 F-4)', async (language, count, line) => {
+    const base = aKit({ suggestions: [SUGGESTION] });
+    const { i18n } = show(sena, { kit: { ...base, run: { ...base.run!, setAsideProtected: count } } });
+    const region = await card();
+    await i18n.changeLanguage(language);
+
+    await waitFor(() => expect(Array.from(region.querySelectorAll('.kit-run .kit-meta'), (p) => p.textContent)).toContain(line));
   });
 
   it('shows the Hiring Manager the kit read-only: no suggest button, no suggestion, no Add, Accept or Remove; Record scorecard stays', async () => {
@@ -231,7 +245,7 @@ describe('Interview kit card (spec 0018, AC-10)', () => {
     expect(within(region).getByRole('button', { name: '‘Kubernetes in production’ için 1. soruyu kaldır' })).toBeInTheDocument();
     expect(region).toHaveTextContent('Dinlenecek: Names the cluster size, the upgrades and an incident.');
     expect(region).toHaveTextContent('Ekleyen: Mert Manager');
-    expect(region).toHaveTextContent('1 öneri korunan bir özelliğe değindiği için ayrıldı.');
+    expect(region).toHaveTextContent('1 soru korunan bir özelliğe değinebileceği için ayrıldı.');
     expect(region.querySelector('.kit-notice')).toHaveTextContent('Motor yalnızca önerir.');
     expect(within(region).getByRole('region', { name: 'Değerlendirme formları' })).toHaveTextContent('1 karşılıyor · 0 karşılamıyor · 1 hâlâ belirsiz · 1 konuşulmadı');
     expect(screen.getByRole('button', { name: 'Mülakat sorusu öner (1 belirsiz)' })).toHaveAccessibleDescription(
