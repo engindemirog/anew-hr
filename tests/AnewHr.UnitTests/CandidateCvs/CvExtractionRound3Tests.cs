@@ -85,6 +85,23 @@ public sealed class CvExtractionRound3Tests
     }
 
     [Fact]
+    public void AC2_R4F2_a_predictor_in_an_indirect_decode_parms_is_accepted_within_a_bounded_allocation()
+    {
+        // Fix round 5 (VERIFY R4-F2): PdfPig 0.1.16 does not apply a /DecodeParms given as an indirect object, and the
+        // guard reads the parameters with PdfPig's own resolver, so the two agree: the file is read without the predictor
+        // and memory stays flat. A PdfPig upgrade that starts resolving it must still meet the guard's bound.
+        byte[] pdf = HostilePdf.WithStream(
+            HostilePdf.Zlib(Encoding.ASCII.GetBytes(Text)), "/Filter /FlateDecode /DecodeParms 6 0 R", "\n", "<< /Predictor 12 /Columns 200000000 >>");
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        CvExtraction read = Extract(pdf);
+        (GC.GetAllocatedBytesForCurrentThread() - before).ShouldBeLessThan(AllocationCeiling);
+
+        read.Format.ShouldBe(CvFormat.Pdf);
+        read.PageCount.ShouldBe(1);
+    }
+
+    [Fact]
     public void AC2_M1_a_ccitt_content_stream_is_refused_before_pdfpig_allocates_its_bitmap()
     {
         byte[] pdf = CcittPdf();

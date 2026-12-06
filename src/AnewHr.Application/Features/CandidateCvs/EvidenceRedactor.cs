@@ -24,7 +24,8 @@ public sealed record CvIdentity(string FullName, string? Email, string? Phone)
 /// lines after them (a sidebar, a label column beside a value column, a label at the bottom of a page), every line under a
 /// personal-details, contact or references heading until the next listed heading or a line made only of heading words
 /// (never a guess that a line looks like a heading: fix round 4, R-06; a line saying references are given on request
-/// stays), at most 12 lines, a full date standing alone in the
+/// stays) — a personal-details or contact block at most 12 lines, a references block to the end of the text (fix round
+/// 5) — a full date standing alone in the
 /// CV's header, and an address (a labelled address, a street word with its name and number, a postcode beside a
 /// city);</item>
 /// <item>sentences: a plain statement of family or birth status;</item>
@@ -56,8 +57,20 @@ public static partial class EvidenceRedactor
     /// <summary>The CV header (before the first section heading) is at most this many non-empty lines.</summary>
     private const int HeaderLines = 15;
 
-    /// <summary>A personal-details, contact or references block (after its heading) is at most this many non-empty lines.</summary>
+    /// <summary>
+    /// A personal-details or contact block (after its heading) is at most this many non-empty lines; its values carry their
+    /// own labels or shapes, masked past the cap by those rules. A references block has no cap (fix round 5, review round 5
+    /// L-2, VERIFY R4-F1: a fourth referee, or the tail of a third of five lines, was kept after the 12th line): a referee's
+    /// name has no shape a rule could find, so the block runs to the next listed heading, a line made only of heading
+    /// words, or the end of the text.
+    /// </summary>
     private const int BlockLines = 12;
+
+    /// <summary>Headings whose block is third parties' data (folded keys of <see cref="PersonalHeadings"/>): uncapped.</summary>
+    internal static readonly HashSet<string> ReferencesHeadings = new(StringComparer.Ordinal)
+    {
+        "referanslar", "referans", "referanslarim", "references", "referees",
+    };
 
     /// <summary>A label followed by its value without a separator counts on a line or table cell of at most this many words.</summary>
     private const int ShortLineWords = 4;
@@ -425,7 +438,7 @@ public static partial class EvidenceRedactor
             if (personalHeading || IsListed(SectionHeadings, key) || (blocks.PersonalLeft > 0 && IsHeadingWordsLine(lines[i], bare)))
             {
                 blocks.HeaderLeft = 0;
-                blocks.PersonalLeft = personalHeading ? BlockLines : 0;
+                blocks.PersonalLeft = !personalHeading ? 0 : IsListed(ReferencesHeadings, key) ? int.MaxValue : BlockLines;
                 blocks.PendingValues = 0;
                 continue;
             }
@@ -483,13 +496,20 @@ public static partial class EvidenceRedactor
 
     /// <summary>
     /// The key a line is looked up by in the heading lists: the bare folded line (case folded incl. Turkish, no bullet, no
-    /// trailing colon) with every hyphen, dash, slash or underscore read as a space and white space made single spaces.
+    /// trailing colon) with every hyphen, dash, slash or underscore read as a space, an <c>&amp;</c> given spaces on both
+    /// sides (fix round 5, review round 5 I-4: <i>Courses&amp;Seminars</i>), and white space made single spaces.
     /// </summary>
     private static string HeadingKey(string bare)
     {
-        var key = new StringBuilder(bare.Length);
+        var key = new StringBuilder(bare.Length + 8);
         foreach (char c in bare)
         {
+            if (c == '&')
+            {
+                key.Append(" & ");
+                continue;
+            }
+
             key.Append(c is '-' or '–' or '—' or '/' or '_' ? ' ' : c);
         }
 

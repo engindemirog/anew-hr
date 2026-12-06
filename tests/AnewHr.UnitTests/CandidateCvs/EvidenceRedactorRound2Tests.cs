@@ -229,6 +229,8 @@ public sealed class EvidenceRedactorRound2Tests
         { "100,000 spaces between letters", "x" + new string(' ', 100_000) + "y" },
         { "a label and 100,000 spaces", "Gender" + new string(' ', 100_000) + "x" },
         { "100,000 letters before an at sign", new string('a', 100_000) + "@" },
+        { "a disability label, its rate word and 100,000 spaces (fix round 5, review I-1)", "Engellilik oranı" + new string(' ', 100_000) + "x" },
+        { "a visa label, a year and 100,000 spaces (fix round 5, review I-1)", "Vize 2026" + new string(' ', 100_000) + "x" },
     };
 
     [Theory]
