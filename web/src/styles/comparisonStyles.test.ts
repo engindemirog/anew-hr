@@ -13,7 +13,16 @@ const rulesOf = (selector: string) =>
     .map(({ declarations }) => declarations)
     .join('\n');
 
-const LITERAL_COLOUR = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i;
+const tokens = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
+
+/** A custom property's rem value, from the tokens or from a rule's declarations. */
+const remOf = (source: string, name: string) => {
+  const found = new RegExp(`${name}:\\s*([\\d.]+)rem`).exec(source);
+  if (!found) throw new Error(`${name} is not given in rem`);
+  return Number(found[1]);
+};
+
+const LITERAL_COLOUR =/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i;
 
 describe('Comparison styles (spec 0017, User experience, AC-7)', () => {
   const ownRules = rules.filter(({ selectors }) => /\.(comparison-|pipeline-compare)/.test(selectors));
@@ -42,5 +51,32 @@ describe('Comparison styles (spec 0017, User experience, AC-7)', () => {
     expect(rulesOf('.comparison-cell')).toMatch(/overflow-wrap:\s*anywhere/);
     expect(rulesOf('.comparison-card-item')).toMatch(/overflow-wrap:\s*anywhere/);
     expect(rulesOf('.comparison-criterion-text')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  // Fix round 1, M-1: the spec's Clarify ("At most four") says four candidate columns and the criterion column fit
+  // 1024–1440 px side by side; at 768–1023 px four may scroll inside the region. The content area is the viewport less
+  // the sidebar and the main area's padding on both sides, less the region's 1 px border on each side.
+  describe('fits four candidates beside the criterion column from 1024 px (Clarify, "At most four"; fix round 1, M-1)', () => {
+    const table = rulesOf('.comparison-table');
+    const mainPadding = /padding:\s*var\((--[a-z0-9-]+)\)/.exec(rulesOf('.app-main'))?.[1] ?? '--missing';
+    const contentAt = (viewportPx: number) => viewportPx / 16 - remOf(tokens, '--sidebar-width') - 2 * remOf(tokens, mainPadding) - 2 / 16;
+    const columns = () => ({ criterion: remOf(table, '--comparison-criterion-width'), candidate: remOf(table, '--comparison-candidate-min') });
+
+    it('takes its minimum width from the two column widths and the column count', () => {
+      expect(table).toMatch(/min-width:\s*calc\(var\(--comparison-criterion-width\) \+ var\(--comparison-columns, 4\) \* var\(--comparison-candidate-min\)\)/);
+      expect(rulesOf('.comparison-table th.comparison-criterion')).toMatch(/width:\s*var\(--comparison-criterion-width\)/);
+    });
+
+    it('needs no sideways scroll for four at 1024 px, and scrolls inside its region at 768 px', () => {
+      const { criterion, candidate } = columns();
+      expect(criterion + 4 * candidate).toBeLessThanOrEqual(contentAt(1024));
+      expect(criterion + 4 * candidate).toBeGreaterThan(contentAt(768));
+    });
+
+    it('leaves room in a candidate cell for the widest verdict pill (KARŞILAMIYOR, 114 px in Chrome)', () => {
+      const inline = /padding:\s*var\(--space-\d\)\s+var\((--space-\d)\)/.exec(rulesOf('.comparison-table td'))?.[1];
+      expect(inline).toBeDefined();
+      expect(columns().candidate - 2 * remOf(tokens, inline ?? '--missing')).toBeGreaterThanOrEqual(114 / 16);
+    });
   });
 });

@@ -3159,10 +3159,15 @@ a.button-secondary:hover {
   box-shadow: var(--shadow-card);
 }
 
+/* Four candidates beside the criterion column fit the content area from 1024 px (Clarify, "At most four": 10.5rem +
+   4 × 8.5rem = 44.5rem within 1024 px less the 15rem sidebar, the main area's 2 × 2rem padding and the region's border);
+   narrower, the table scrolls inside its region. A candidate cell keeps room for the widest pill, KARŞILAMIYOR
+   (fix round 1, M-1). */
 .comparison-table {
+  --comparison-criterion-width: 10.5rem;
+  --comparison-candidate-min: 8.5rem;
   width: 100%;
-  /* The criterion column and about 11rem per candidate; narrower, the table scrolls inside its region. */
-  min-width: calc(14rem + var(--comparison-columns, 4) * 11rem);
+  min-width: calc(var(--comparison-criterion-width) + var(--comparison-columns, 4) * var(--comparison-candidate-min));
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -3177,7 +3182,7 @@ a.button-secondary:hover {
 
 .comparison-table th,
 .comparison-table td {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-2);
   border-top: 1px solid var(--color-border);
   color: var(--color-text);
   text-align: left;
@@ -3190,7 +3195,8 @@ a.button-secondary:hover {
   position: sticky;
   left: 0;
   z-index: 1;
-  width: 14rem;
+  width: var(--comparison-criterion-width);
+  padding-inline: var(--space-3);
   border-right: 1px solid var(--color-border);
   background: var(--color-surface);
 }
@@ -3234,6 +3240,13 @@ a.button-secondary:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
+}
+
+/* The stage pill in a column head at the badge's small size, so the longest stage ("Ön değerlendirme") stays one pill
+   in a 1024 px column (fix round 1, M-1). */
+.comparison-head .stage-badge {
+  padding-inline: var(--space-2);
+  font-size: var(--text-xs);
 }
 
 /* Spec 0016's summary in each head, in Screen 1's violet — the same weight in every column, never a total across them. */
