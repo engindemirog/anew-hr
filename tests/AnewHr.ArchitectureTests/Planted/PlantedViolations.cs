@@ -223,3 +223,23 @@ namespace AnewHr.ArchitectureTests.Planted.MatchWriters
         public void Override(AnewHr.Domain.CandidateEngine.HumanVerdict verdict, AnewHr.Domain.CandidateEngine.HumanVerdictNote note) => repository.AddHumanVerdict(verdict, note);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.InterviewKitPrompt
+{
+    // Spec 0018, AC-3: an opened row made outside the matrix's reading, and its words turned into prompt text elsewhere.
+    public sealed class PlantedRowMaker
+    {
+        public AnewHr.Application.Features.MatchAssessments.OpenedMatchRow Make(string explanation) =>
+            new(new AnewHr.Application.Features.MatchAssessments.MatchCriterion(Guid.Empty, "c", AnewHr.Domain.Recruiting.CriterionType.Required, "n"), 1,
+                AnewHr.Domain.CandidateEngine.MatchVerdict.Uncertain, null, new AnewHr.Application.Features.MatchAssessments.MatchEvidence(explanation, []));
+    }
+
+    public sealed class PlantedExplanationQuote
+    {
+        public AnewHr.Application.Common.Engine.PromptText Quote(AnewHr.Application.Features.MatchAssessments.OpenedMatchRow row) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMatchExplanation(row);
+
+        public IReadOnlyList<AnewHr.Application.Common.Engine.PromptText> Passages(AnewHr.Application.Features.MatchAssessments.OpenedMatchRow row) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMatchPassages(row);
+    }
+}
