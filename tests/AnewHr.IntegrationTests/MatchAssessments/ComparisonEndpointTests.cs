@@ -221,10 +221,16 @@ public sealed partial class ComparisonEndpointTests(PostgresFixture postgres) : 
         Guid elsewhere = (await comparison.ApplicationAsync(sena, otherPosition, 2, cv: false)).Application;
         await install.AssessedAsync(sena, a, ComparisonApi.Typical);
 
+        // Fix round 1, L-1: another organization's application named on the own position, beside an own one.
+        string gizem = await install.TokenAsync("gizem@globex.test");
+        (Guid globexPosition, _) = await comparison.PositionAsync(gizem, install.Positions.GlobexHiringManager.Id);
+        Guid foreign = (await comparison.ApplicationAsync(gizem, globexPosition, 3, cv: false)).Application;
+
         ApiResult[] answers =
         [
             await comparison.CompareAsync(sena, position, a, Guid.NewGuid()),
             await comparison.CompareAsync(sena, position, a, elsewhere),
+            await comparison.CompareAsync(sena, position, a, foreign),
             await comparison.CompareRawAsync(sena, position, a.ToString(), "A-0001"),
             await comparison.CompareAsync(sena, Guid.NewGuid(), a, b),
             await comparison.CompareAsync(sena, otherPosition, a, b),
