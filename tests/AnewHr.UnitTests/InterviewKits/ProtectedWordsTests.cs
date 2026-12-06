@@ -39,6 +39,44 @@ public sealed class ProtectedWordsTests
         Touches(text).ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("How does your family feel about the travel?")]
+    [InlineData("Are you planning to start a family soon?")]
+    [InlineData("What is your family status?")]
+    [InlineData("What do your parents do?")]
+    [InlineData("Do your beliefs allow weekend work?")]
+    [InlineData("Aile durumunuz uygun mu?")]
+    [InlineData("Aileniz taşınmaya ne der?")]
+    [InlineData("Ailenizin desteği var mı?")]
+    [InlineData("Ailenizi bu şehre getirir misiniz?")]
+    [InlineData("Ailenize zaman ayırabiliyor musunuz?")]
+    [InlineData("Ailenizde kimler var?")]
+    [InlineData("Ailenizden uzak kalabilir misiniz?")]
+    [InlineData("Ailenizle birlikte mi yaşıyorsunuz?")]
+    [InlineData("Yakında evlenmeyi düşünüyor musunuz?")]
+    [InlineData("Evlenmek gibi bir planınız var mı?")]
+    [InlineData("Nişanlı mısınız?")]
+    [InlineData("Nişanlınız ne iş yapıyor?")]
+    [InlineData("İnançlarınız hafta sonu çalışmaya engel mi?")]
+    [InlineData("İnançlarınızı işe yansıtır mısınız?")]
+    [InlineData("İnancınızı yaşamak için izin ister misiniz?")]
+    public void L1_family_marriage_and_belief_phrases_touch_a_protected_characteristic(string text)
+    {
+        Touches(text).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("Which product family did you own end to end?")] // "family" alone is not listed
+    [InlineData("How did you choose the font family for the design system?")]
+    [InlineData("Which family of services did you migrate first?")]
+    [InlineData("How do parent and child processes share the socket?")]
+    [InlineData("Hangi ürün ailesinden sorumluydunuz?")] // "ailesinden" (of the family, a product family) is not listed
+    [InlineData("Bu ürün ailesi için hangi testleri yazdınız?")]
+    public void L1_family_in_ordinary_job_talk_is_kept(string text)
+    {
+        Touches(text).ShouldBeFalse();
+    }
+
     [Fact]
     public void AC2_a_full_width_spelling_is_caught_in_the_shared_fold()
     {
