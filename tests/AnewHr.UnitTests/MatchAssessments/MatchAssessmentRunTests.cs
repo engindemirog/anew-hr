@@ -163,6 +163,7 @@ public sealed class MatchAssessmentRunTests
     [InlineData(EngineUnavailableReason.ModelNotAvailable, EngineOutcome.ModelNotAvailable)]
     [InlineData(EngineUnavailableReason.Unreachable, EngineOutcome.Unreachable)]
     [InlineData(EngineUnavailableReason.RateLimited, EngineOutcome.RateLimited)]
+    [InlineData(EngineUnavailableReason.TimeLimit, EngineOutcome.TimeLimit)]
     public async Task AC5_an_unavailable_engine_stores_nothing_keeps_the_earlier_assessment_and_appends_one_entry(EngineUnavailableReason reason, EngineOutcome outcome)
     {
         var bed = new MatchTestBed();
@@ -176,6 +177,29 @@ public sealed class MatchAssessmentRunTests
         (await bed.Store.NewestAsync(bed.ApplicationId, MatchTestBed.Ct))!.Id.ShouldBe(earlier);
         bed.Engine.Store.Entries.Count.ShouldBe(2);
         bed.Engine.Store.Entries[1].Detail.Outcome.ShouldBe(outcome);
+        bed.Store.Claims.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AC5_an_attempt_past_the_gateway_s_120_seconds_is_time_limit_stores_nothing_and_releases_the_claim()
+    {
+        var bed = new MatchTestBed();
+        Guid earlier = await bed.AssessAsync();
+        bed.Engine.Provider.Hang();
+
+        Task<Guid> running = bed.Run.AssessAsync(bed.ApplicationId, MatchTestBed.Ct);
+        for (int wait = 0; bed.Engine.Provider.Requests.Count < 2 && wait < 500; wait++)
+        {
+            await Task.Delay(10, MatchTestBed.Ct); // until the hanging attempt has started its 120-second limit
+        }
+
+        running.IsCompleted.ShouldBeFalse();
+        bed.Engine.Time.Advance(EngineGateway.AttemptLimit);
+        EngineUnavailableException refused = await Should.ThrowAsync<EngineUnavailableException>(() => running);
+
+        refused.Reason.ShouldBe(EngineUnavailableReason.TimeLimit);
+        bed.Store.Assessments.ShouldHaveSingleItem().Assessment.Id.ShouldBe(earlier);
+        bed.Engine.Store.Entries[1].Detail.Outcome.ShouldBe(EngineOutcome.TimeLimit);
         bed.Store.Claims.ShouldBeEmpty();
     }
 

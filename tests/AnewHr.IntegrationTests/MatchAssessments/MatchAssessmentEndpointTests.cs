@@ -236,6 +236,7 @@ public sealed class MatchAssessmentEndpointTests(PostgresFixture postgres) : ICl
     [InlineData(EngineUnavailableReason.RateLimited)]
     [InlineData(EngineUnavailableReason.KeyRejected)]
     [InlineData(EngineUnavailableReason.Unreachable)]
+    [InlineData(EngineUnavailableReason.TimeLimit)]
     public async Task AC5_an_engine_with_no_answer_stores_nothing_keeps_the_earlier_assessment_and_records_the_call(EngineUnavailableReason reason)
     {
         await using MatchInstall install = await MatchInstall.CreateAsync(postgres.NewInstallation());
