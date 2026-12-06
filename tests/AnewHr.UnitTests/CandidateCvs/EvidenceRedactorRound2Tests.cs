@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using AnewHr.Application.Common.Documents;
@@ -6,6 +5,7 @@ using AnewHr.Application.Common.Errors;
 using AnewHr.Application.Features.CandidateCvs;
 using AnewHr.Infrastructure.Documents;
 using AnewHr.UnitTests.CandidateCvs.Fixtures;
+using AnewHr.UnitTests.Support;
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
@@ -221,28 +221,41 @@ public sealed class EvidenceRedactorRound2Tests
 
     // ---- M-3: linear time, under a time limit ----
 
-    public static TheoryData<string, string> AdversarialLines => new()
+    // Each adversarial line, built at a length: n characters of its repeated part.
+    private static readonly Dictionary<string, Func<int, string>> Adversarial = new()
     {
-        { "50,000 digit-space pairs ending in a letter", string.Concat(Enumerable.Repeat("1 ", 50_000)) + "x" },
-        { "50,000 digit-space pairs, digits on the next line", string.Concat(Enumerable.Repeat("1 ", 50_000)) + "1\n2 x" },
-        { "100,000 random capitals", new string([.. Enumerable.Range(0, 100_000).Select(i => (char)('A' + (i * 7919 % 26)))]) },
-        { "100,000 spaces between letters", "x" + new string(' ', 100_000) + "y" },
-        { "a label and 100,000 spaces", "Gender" + new string(' ', 100_000) + "x" },
-        { "100,000 letters before an at sign", new string('a', 100_000) + "@" },
-        { "a disability label, its rate word and 100,000 spaces (fix round 5, review I-1)", "Engellilik oranı" + new string(' ', 100_000) + "x" },
-        { "a visa label, a year and 100,000 spaces (fix round 5, review I-1)", "Vize 2026" + new string(' ', 100_000) + "x" },
+        ["digit-space pairs ending in a letter"] = n => string.Concat(Enumerable.Repeat("1 ", n / 2)) + "x",
+        ["digit-space pairs, digits on the next line"] = n => string.Concat(Enumerable.Repeat("1 ", n / 2)) + "1\n2 x",
+        ["random capitals"] = n => new string([.. Enumerable.Range(0, n).Select(i => (char)('A' + (i * 7919 % 26)))]),
+        ["spaces between letters"] = n => "x" + new string(' ', n) + "y",
+        ["a label and spaces"] = n => "Gender" + new string(' ', n) + "x",
+        ["letters before an at sign"] = n => new string('a', n) + "@",
+        ["a disability label, its rate word and spaces (fix round 5, review I-1; B-141)"] = n => "Engellilik oranı" + new string(' ', n) + "x",
+        ["a visa label, a year and spaces (fix round 5, review I-1)"] = n => "Vize 2026" + new string(' ', n) + "x",
     };
 
+    public static TheoryData<string> AdversarialLines => [.. Adversarial.Keys];
+
+    // Linear means four times the line takes about four times as long; a rule that backtracks over a run of white space
+    // takes about sixteen times (B-141: the disability line measured 13.8 ms at 25,000 spaces and 212.7 ms at 100,000,
+    // and on a loaded runner crossed the 1 s match limit, refused as too slow). The ratio of the fastest runs is the
+    // bound, so a loaded machine does not fail it, and each line must still be masked, not refused. Both lengths are past
+    // the large-object threshold (85,000 bytes), so the garbage collector treats them alike.
+    // Measured before the first fix: 100,000 capitals 50.6 s, 100,000 spaces 5.3 s (docs: plan 0015, fix round 2).
     [Theory]
     [MemberData(nameof(AdversarialLines))]
-    public void AC2_M3_an_adversarial_line_is_masked_in_linear_time(string name, string line)
+    public void AC2_M3_an_adversarial_line_is_masked_in_linear_time(string name)
     {
-        Stopwatch watch = Stopwatch.StartNew();
-        Mask(line);
-        watch.Stop();
+        string large = Adversarial[name](200_000);
+        string small = Adversarial[name](50_000);
 
-        // Measured before the fix: 100,000 capitals 50.6 s, 100,000 spaces 5.3 s (docs: plan 0015, fix round 2).
-        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(2), name);
+        (Mask(small), Mask(large)).ShouldBe((small, large), name);
+        (TimeSpan smallTime, TimeSpan largeTime) = Timing.FastestInTurn(() => Mask(small), () => Mask(large));
+
+        double ratio = largeTime / smallTime;
+        string measured = $"{name}: 50,000 {smallTime.TotalMilliseconds:F1} ms, 200,000 {largeTime.TotalMilliseconds:F1} ms, ×{ratio:F1}";
+        largeTime.ShouldBeLessThan(TimeSpan.FromSeconds(5), measured);
+        ratio.ShouldBeLessThan(8, measured);
     }
 
     [Fact]
@@ -261,6 +274,56 @@ public sealed class EvidenceRedactorRound2Tests
         {
             pattern.MatchTimeout.ShouldNotBe(Regex.InfiniteMatchTimeout, pattern.ToString());
         }
+    }
+
+    // B-141: two white-space quantifiers next to each other (\s*, an optional separator, \s* again) let a pattern try
+    // every split of a long run of white space, so one match was quadratic, or worse with a third. Every pattern, alone,
+    // on a run of 100,000 spaces or tabs: led by nothing, by a rate word (the disability rule) or by a blood group
+    // letter, and ended by a letter that fails it. A run four times as long may take at most eight times as long; a
+    // pattern done in under 5 ms at 100,000 characters cannot be quadratic (that is billions of steps).
+    [Fact]
+    public void AC2_M3_every_pattern_of_the_redactor_is_linear_on_a_run_of_white_space()
+    {
+        Type redactor = typeof(EvidenceRedactor);
+        const BindingFlags all = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+        (string Name, Regex Pattern)[] patterns =
+        [
+            .. redactor.GetMethods(all).Where(m => m.ReturnType == typeof(Regex) && m.GetParameters().Length == 0).Select(m => (m.Name, (Regex)m.Invoke(null, null)!)),
+            .. redactor.GetFields(all).Where(f => f.FieldType == typeof(Regex)).Select(f => (f.Name, (Regex)f.GetValue(null)!)),
+        ];
+        string[] leads = ["", "orani", "a"];
+        char[] blanks = [' ', '\t'];
+        List<string> slow = [];
+
+        foreach ((string name, Regex pattern) in patterns)
+        {
+            foreach (string lead in leads)
+            {
+                foreach (char blank in blanks)
+                {
+                    string small = lead + new string(blank, 25_000) + "x";
+                    string large = lead + new string(blank, 100_000) + "x";
+                    (TimeSpan smallTime, TimeSpan largeTime) = (TimeSpan.Zero, TimeSpan.Zero);
+                    try
+                    {
+                        (smallTime, largeTime) = Timing.FastestInTurn(() => pattern.IsMatch(small), () => pattern.IsMatch(large));
+                    }
+                    catch (RegexMatchTimeoutException)
+                    {
+                        slow.Add($"{name} [{lead}] + {(blank == ' ' ? "spaces" : "tabs")}: past its 1 s match limit");
+                        continue;
+                    }
+
+                    if (largeTime >= TimeSpan.FromMilliseconds(5) && largeTime / smallTime >= 8)
+                    {
+                        slow.Add($"{name} [{lead}] + {(blank == ' ' ? "spaces" : "tabs")}: 25,000 {smallTime.TotalMilliseconds:F1} ms, 100,000 {largeTime.TotalMilliseconds:F1} ms");
+                    }
+                }
+            }
+        }
+
+        patterns.Length.ShouldBeGreaterThan(20);
+        slow.ShouldBeEmpty();
     }
 
     [Fact]
