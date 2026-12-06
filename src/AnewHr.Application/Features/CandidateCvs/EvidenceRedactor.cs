@@ -22,7 +22,8 @@ public sealed record CvIdentity(string FullName, string? Email, string? Phone)
 /// <item>whole lines: a line with a personal detail (a label followed by a separator, or by a value-shaped tail when the
 /// label is also an ordinary word such as <i>Health</i> or <i>Sağlık</i>), labels alone on their lines and as many value
 /// lines after them (a sidebar, a label column beside a value column, a label at the bottom of a page), every line under a
-/// personal-details, contact or references heading until the next heading-like line, a full date standing alone in the
+/// personal-details, contact or references heading until the next known heading or heading-like line (not an institution or a
+/// label line; a line saying references are given on request stays), a full date standing alone in the
 /// CV's header, and an address (a labelled address, a street word with its name and number, a postcode beside a
 /// city);</item>
 /// <item>sentences: a plain statement of family or birth status;</item>
@@ -224,17 +225,33 @@ public static partial class EvidenceRedactor
     private const string Months = "ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|january|february|march|april|may|june|july|august|september|october|november|december|sept|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec";
 
     /// <summary>
-    /// A value of a personal detail at the start of a tail (folded): a number or date, a yes / no / none, a state of
-    /// service or health, a gender, a marital status, a religion, a nationality, a visa kind, a blood group, a pronoun set.
+    /// A value of a personal detail at the start of a tail (folded), for any label: a yes / no / none, a state of service or
+    /// health, a gender, a marital status, a religion, a nationality, a visa kind, a blood group, a pronoun set. A number,
+    /// a year, a range or a date is a value only for <see cref="DateLabels"/> (fix round 3, review L-1).
     /// </summary>
     [GeneratedRegex(
-        @"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:\d|(?:" + Months + @"|evet|hayir|yes|no|none|n/a|yok|var|muaf|tecilli|tecil|yapildi|yapilmadi|tamamlandi|tamamlanmadi|bitti|completed|complete|exempt|deferred|done|served|not specified|not applicable|belirtilmedi|belirtmek istemiyorum|prefer not to say|iyi|good|excellent|healthy|saglikli|ekte|attached|available|mevcut|bekar|evli|married|single|divorced|bosanmis|dul|widowed|male|female|man|woman|kadin|erkek|bay|bayan|non-binary|nonbinary|diger|other|islam|muslim|musluman|christian|hristiyan|jewish|yahudi|atheist|ateist|agnostic|agnostik|turkish|turk|t\.c\.|tc|british|irish|american|german|french|dutch|spanish|italian|polish|indian|syrian|non-smoker|nonsmoker|occasionally|icmiyorum|kullanmiyorum|kullanmaz|h-?1b|tier\s?\d|skilled worker|blue card|mavi kart|green card|work permit|calisma izni|citizen)(?![\p{L}\p{N}])|(?:ab|a|b|0|o)\s*(?:rh)?\s*[+\-](?![\p{L}\p{N}])|(?:he|she|they)/(?:him|her|them))",
+        @"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:(?:evet|hayir|yes|no|none|n/a|yok|var|muaf|tecilli|tecil|yapildi|yapilmadi|tamamlandi|tamamlanmadi|bitti|completed|complete|exempt|deferred|done|served|not specified|not applicable|belirtilmedi|belirtmek istemiyorum|prefer not to say|iyi|good|excellent|healthy|saglikli|ekte|attached|available|mevcut|bekar|evli|married|single|divorced|bosanmis|dul|widowed|male|female|man|woman|kadin|erkek|bay|bayan|non-binary|nonbinary|diger|other|islam|muslim|musluman|christian|hristiyan|jewish|yahudi|atheist|ateist|agnostic|agnostik|turkish|turk|t\.c\.|tc|british|irish|american|german|french|dutch|spanish|italian|polish|indian|syrian|non-smoker|nonsmoker|occasionally|icmiyorum|kullanmiyorum|kullanmaz|h-?1b|tier\s?\d|skilled worker|blue card|mavi kart|green card|work permit|calisma izni|citizen)(?![\p{L}\p{N}])|(?:ab|a|b|0|o)\s*(?:rh)?\s*[+\-](?![\p{L}\p{N}])|(?:he|she|they)/(?:him|her|them))",
         Options,
         MatchTimeoutMilliseconds)]
     private static partial Regex ValueTailPattern();
 
-    /// <summary>A driving licence's value: its class (<c>B</c>, <c>A2</c>, <c>CE</c>) or <c>full</c> / <c>clean</c>.</summary>
-    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:full|clean|class|sinif|a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)(?![\p{L}\p{N}])", Options, MatchTimeoutMilliseconds)]
+    /// <summary>A number, a year, a range or a date at the start of a tail (folded): <c>34</c>, <c>1991</c>, <c>2014 – 2015</c>, <c>March 1990</c>.</summary>
+    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:\d|(?:" + Months + @")\.?(?![\p{L}\p{N}]))", Options, MatchTimeoutMilliseconds)]
+    private static partial Regex DateTailPattern();
+
+    /// <summary>
+    /// The ambiguous labels whose value is a number or a date (birth, age, military service): a year or a range after
+    /// <i>Visa</i>, <i>Health</i>, <i>Photo</i> or <i>Licence</i> is a project's or a job's period, not a personal detail
+    /// (fix round 3, review L-1: <i>Visa 2019 – 2022</i>, <i>Health 2020 Programme lead</i>).
+    /// </summary>
+    private static readonly HashSet<string> DateLabels = new(StringComparer.Ordinal) { "born", "age", "dogum", "yas", "yasi", "askerlik", "military" };
+
+    /// <summary>
+    /// A driving licence's value standing as one (fix round 3, review L-1): <c>Full UK</c>, <c>clean</c>, <c>Class B</c>,
+    /// <c>B sınıfı</c>, or classes (<c>B</c>, <c>A2</c>, <c>B, CE</c>) ending the tail or followed by a separator — so
+    /// <i>Licence A2 English level</i> (a language level) stays.
+    /// </summary>
+    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:(?:full|clean)(?![\p{L}\p{N}])|class[ \t]+(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)(?![\p{L}\p{N}])|(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)(?:[ \t]*[,/&+][ \t]*(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)){0,6}(?:[ \t]+sinifi?(?![\p{L}\p{N}])|[ \t]*(?:$|[,.;:()|·\t])))", Options, MatchTimeoutMilliseconds)]
     private static partial Regex LicenceTailPattern();
 
     /// <summary>A gender's one-letter value: <c>F</c>, <c>M</c>, <c>K</c> (kadın), <c>E</c> (erkek).</summary>
@@ -243,6 +260,7 @@ public static partial class EvidenceRedactor
 
     private static bool IsValueFor(string label, string tail) =>
         ValueTailPattern().IsMatch(tail)
+        || (DateLabels.Contains(label) && DateTailPattern().IsMatch(tail))
         || (LicenceLabels.Contains(label) && LicenceTailPattern().IsMatch(tail))
         || (GenderLabels.Contains(label) && GenderTailPattern().IsMatch(tail));
 
@@ -270,7 +288,14 @@ public static partial class EvidenceRedactor
         "career history", "education", "skills", "technical skills", "core skills", "languages", "certifications",
         "certificates", "courses", "projects", "summary", "profile", "professional summary", "about me", "objective",
         "career objective", "interests", "hobbies", "awards", "volunteering",
+
+        // Headings of words that are not heading words alone (fix round 3, review M-2).
+        "additional information", "research", "research experience", "community involvement", "open source",
+        "open source contributions", "ek bilgiler", "acik kaynak", "acik kaynak katkilari", "acik kaynak projeleri",
     };
+
+    /// <summary>Words a heading joins its heading words with (folded): not counted either way.</summary>
+    private static readonly HashSet<string> HeadingConnectors = new(StringComparer.Ordinal) { "and", "of", "the", "ve", "ile" };
 
     /// <summary>Headings whose whole block is personal data: personal details, contact, references (third parties).</summary>
     private static readonly HashSet<string> PersonalHeadings = new(StringComparer.Ordinal)
@@ -283,20 +308,24 @@ public static partial class EvidenceRedactor
 
     /// <summary>
     /// Words that make a short line a section heading the lists above do not know (folded), so a personal block ends there
-    /// (fix round 2, VERIFY R2-F1: <i>Open-source contributions</i>).
+    /// (fix round 2, VERIFY R2-F1: <i>Open-source contributions</i>). Never a word that also forms an institution's name
+    /// (fix round 3, review M-2: <i>Orta Doğu Teknik Üniversitesi</i>, <i>Open University</i> and the label line <i>Work
+    /// permit</i> ended a references or personal block, and the referee or value after them was kept): <i>teknik</i>,
+    /// <i>open</i>, <i>work</i>, <i>community</i>, <i>research</i>, <i>açık</i>, <i>kaynak</i>, <i>ek</i>, <i>bilgiler</i>,
+    /// <i>additional</i> and <i>information</i> are not heading words; the headings they form are listed whole.
     /// </summary>
     private static readonly HashSet<string> HeadingWords = new(StringComparer.Ordinal)
     {
-        "experience", "work", "employment", "history", "career", "education", "training", "skills", "competencies",
-        "languages", "certifications", "certificates", "courses", "projects", "project", "contributions", "open", "source",
+        "experience", "employment", "history", "career", "education", "training", "skills", "competencies",
+        "languages", "certifications", "certificates", "courses", "projects", "project", "contributions", "source",
         "publications", "papers", "talks", "conferences", "presentations", "awards", "honours", "honors", "achievements",
         "accomplishments", "volunteering", "volunteer", "activities", "interests", "hobbies", "memberships", "affiliations",
-        "research", "teaching", "leadership", "summary", "profile", "objective", "portfolio", "patents", "tools",
-        "technologies", "highlights", "additional", "information", "community",
+        "teaching", "leadership", "summary", "profile", "objective", "portfolio", "patents", "tools",
+        "technologies", "highlights",
         "deneyim", "deneyimi", "deneyimler", "tecrube", "egitim", "egitimler", "beceriler", "yetenekler", "yetkinlikler",
         "diller", "sertifikalar", "kurslar", "projeler", "katkilar", "calismalar", "yayinlar", "konferanslar", "sunumlar",
         "oduller", "basarilar", "gonullu", "faaliyetler", "etkinlikler", "hobiler", "uyelikler", "arastirma", "ozet",
-        "profil", "hakkimda", "teknik", "mesleki", "kariyer", "ek", "bilgiler", "acik", "kaynak",
+        "profil", "hakkimda", "mesleki", "kariyer",
     };
 
     /// <summary>Where the reading is, across the sections of one CV: in the header, in a personal block, after labels.</summary>
@@ -320,6 +349,11 @@ public static partial class EvidenceRedactor
             string folded = Fold(lines[i]).Text;
             string bare = Bare(folded);
             if (bare.Length == 0)
+            {
+                continue;
+            }
+
+            if (OnRequestPattern().IsMatch(bare))
             {
                 continue;
             }
@@ -385,25 +419,42 @@ public static partial class EvidenceRedactor
     }
 
     /// <summary>
-    /// A short line that reads as a section heading: one to five words of letters (a hyphen or <c>&amp;</c> allowed), no
-    /// digits or separators, starting with a capital, holding a heading word and no label, value or statement — so a
-    /// referee's name or a value line inside a personal block does not end it.
+    /// A short line that reads as a section heading: not a label line (checked first: <i>Work permit</i> is a label, fix
+    /// round 3, review M-2), one to five words of letters (a hyphen or <c>&amp;</c> allowed), no digits or separators,
+    /// starting with a capital, at least half of its words (connectors aside) heading words, and no label, value or
+    /// statement — so a referee's name, an institution or a value line inside a personal block does not end it.
     /// </summary>
     private static bool IsHeadingLike(string original, string bare)
     {
+        if (IsLabelLine(bare))
+        {
+            return false;
+        }
+
         string text = original.Trim().TrimEnd(':', '：').Trim();
         if (text.Length == 0 || !char.IsUpper(text[0]) || text.Any(c => !(char.IsLetter(c) || c is ' ' or '-' or '&' or '\'' or '’')))
         {
             return false;
         }
 
-        string[] words = bare.Split([' ', '-', '&'], StringSplitOptions.RemoveEmptyEntries);
+        string[] words = [.. bare.Split([' ', '-', '&'], StringSplitOptions.RemoveEmptyEntries).Where(w => !HeadingConnectors.Contains(w))];
         return words.Length is >= 1 and <= 5
-            && words.Any(HeadingWords.Contains)
+            && 2 * words.Count(HeadingWords.Contains) >= words.Length
             && !words.Any(w => Labels.Contains(w, StringComparer.Ordinal))
-            && !words.Any(w => ValueTailPattern().IsMatch(w))
+            && !words.Any(w => ValueTailPattern().IsMatch(w) || DateTailPattern().IsMatch(w))
             && !StatementPattern().IsMatch(bare);
     }
+
+    /// <summary>A line starting with a label (alone, before a separator, or before its value): never a heading.</summary>
+    private static bool IsLabelLine(string bare) =>
+        Labels.Contains(bare, StringComparer.Ordinal) || LabelWithSeparator.IsMatch(bare) || LabelThenValue.IsMatch(bare) || SpacedLabelAtStart.IsMatch(bare);
+
+    /// <summary>
+    /// A line saying references are given on request (folded, the whole line): not a personal detail, kept also inside a
+    /// references block (fix round 3, VERIFY R3-F3).
+    /// </summary>
+    [GeneratedRegex(@"^(?:(?:references|referees|referanslar|referanslarim|referans)[ \t]+)?(?:(?:are|will be)[ \t]+)?(?:(?:available|furnished|provided|supplied)[ \t]+(?:on|upon)[ \t]+request|(?:istenildiginde|istendiginde|talep[ \t]+halinde|talep[ \t]+edildiginde|istek[ \t]+uzerine)[ \t]+(?:sunulacaktir|verilecektir|sunulabilir|verilebilir|iletilecektir|paylasilacaktir))[ \t]*\.?$", Options, MatchTimeoutMilliseconds)]
+    private static partial Regex OnRequestPattern();
 
     private static bool IsPersonalDetailLine(string folded)
     {

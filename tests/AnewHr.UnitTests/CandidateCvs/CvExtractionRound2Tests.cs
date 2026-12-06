@@ -195,7 +195,7 @@ public sealed class CvExtractionRound2Tests
         Extract(linked).TextState.ShouldBe(CvTextState.TextRead);
     }
 
-    private static string Ascii85(byte[] data)
+    internal static string Ascii85(byte[] data)
     {
         var text = new StringBuilder(data.Length * 5 / 4 + 8);
         for (int i = 0; i < data.Length; i += 4)

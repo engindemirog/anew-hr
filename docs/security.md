@@ -216,9 +216,20 @@
   (at most 10,000 stream keywords, each one's input bounded) and a token pass — comments, literal and hex
   strings, names with their escapes decoded — refuses dictionaries and arrays nested deeper than 100 as
   `cvs.damaged`. PdfPig then decodes only through a guard (`PdfDecodeGuard`, its `FilterProvider`):
-  Flate is inflated and counted before PdfPig inflates it, every other filter's output is counted after
-  it (ASCII85 or hex around a bomb, a filter named through an indirect object), the whole reading at most
-  4 × 50 MB; LZW, run-length and filter names PdfPig does not know are `cvs.damaged`. Every encrypted
+  Flate is inflated and counted before PdfPig inflates it, ASCII85 and hex output is counted after the
+  decode (ASCII85 or hex around a bomb, a filter named through an indirect object), the whole reading at
+  most 4 × 50 MB. Counting output alone does not bound memory: PdfPig allocates from a stream's
+  `/DecodeParms` before any output exists (fix round 3, review M-1: a 681-byte file made it allocate
+  564 MB for a Flate predictor's rows, a 646-byte file 364 MB for a CCITT bitmap of `/Columns` ×
+  `/Rows`; a predictor row of 0 bytes made it loop forever). So the parameters are bounded before the
+  decode: a Flate predictor's row, read as PdfPig reads it, must hold 1 byte to 64 KB and fit three
+  times in what is left of the budget (`cvs.pdf-limits`), and Flate's output beyond what it inflated
+  (the last row's padding) is counted too; LZW and run-length (expansion not measured), the image codecs
+  CCITT, JBIG2, DCT and JPX (the text path never decodes an image: pictures stay undecoded, so a scanned
+  page is still *No text found*), and filter names PdfPig does not know are `cvs.damaged` when PdfPig
+  decodes them. Every hostile shape of review rounds 1–3 is asserted refused within 100 MB allocated on
+  the reading's thread, and a test lists every filter PdfPig ships with its decision, so an upgrade that
+  adds one fails until it is decided. Every encrypted
   PDF is refused as `cvs.protected` — a user password, and an owner password with only usage
   restrictions too (spec 0015 Revision 1: an encrypted stream cannot be measured before decryption); the
   message tells HR to ask the candidate for an unprotected copy. A failure of the scan itself is
@@ -265,8 +276,8 @@
     `Licence`, …) counts without a colon only before a value-shaped tail (a number or date, yes / no / none,
     a state of service or health, a gender, a marital status, a religion, a nationality, a visa kind, a
     blood group, a licence class, a pronoun set) or, alone on its line, before such a value or another
-    label; a personal block ends at any heading-like line (`Open-source contributions`, `GÖNÜLLÜ
-    ÇALIŞMALAR VE KATKILAR`); a family or birth statement masks its sentence only; an address needs its
+    label; a personal block ends at a known heading or a heading-like line (`Open-source contributions`,
+    `GÖNÜLLÜ ÇALIŞMALAR VE KATKILAR`); a family or birth statement masks its sentence only; an address needs its
     shape (a Turkish street word, an abbreviation after a capitalized name or number, a door or flat
     number, a house number before a street's name and street word, a postcode beside a city at the end of
     a segment — not `road map`, `St. Andrews`, `Daire Başkanlığı` or `ISO 27001`); `née` is a whole word
@@ -277,14 +288,33 @@
     split by a line break inside a DOCX paragraph. Every pattern runs in linear time with a 1 s match
     timeout (measured: 100,000 capitals took 50.9 s before, 66 ms after) and masking runs under the
     reading's 10 s deadline; past either the file is `cvs.too-slow`.
-    **Accepted over-masking:** only a recorded name part inside an employer's or other name (an employer
-    named like the surname becomes `[name] Otomotiv`). **Residual risk (not caught by rules; the screen says
+    **Accepted over-masking:** a recorded name part inside an employer's or other name (an employer
+    named like the surname becomes `[name] Otomotiv`); a section after a personal or references block
+    whose heading is neither listed nor made mostly of heading words (`Volunteer work`) is masked up to
+    the block's 12 lines; and a line in a personal block holding a label stays masked even when it reads as
+    a heading. A year or range after `Visa`, `Health`, `Photo` or `Licence` without a colon is no longer
+    over-masked; with a colon it is (`Visa: 2019 – 2022`). **Residual risk (not caught by rules; the screen says
     so):** identity and protected characteristics in free prose beyond the listed statements (`bir çocuk
     sahibiyim`, `I moved here with my wife`, health or religion told in a sentence), nicknames, referees'
     names in prose or in a table without a references or personal-details heading, an unlabelled
     city, a birth date outside the header and away from its label, an ambiguous label before a value the
-    lists do not know (`Health: fine` is caught by its colon, `Health fine` is not), and a handle after a
-    platform's name with only a space when it is capitalized or an ordinary word. Spec 0016's engine instructions must forbid using
+    lists do not know (`Health: fine` is caught by its colon, `Health fine` is not), a visa, health, photo or licence detail given only as a year or range without a colon (`Vize 2025 sonuna kadar`; fix round 3), and a handle after a
+    platform's name with only a space when it is capitalized or an ordinary word.
+    **Fix round 3 (review M-2, L-1; VERIFY R3-F3).** A personal or references block ends only at a known
+    section or personal heading, or at a line that is visibly a heading: starting with a capital or in
+    capitals, one to five words of letters, at least half of them heading words, and not a label line
+    (checked first). Words that also form an institution's name are not heading words (`teknik`, `open`,
+    `work`, `community`, `research`, `açık`, `kaynak`, `ek`, `bilgiler`, `additional`,
+    `information`); the headings they form are listed whole (`Additional information`, `Ek bilgiler`,
+    `Research`, `Open source`). So `Orta Doğu Teknik Üniversitesi` and `Open University` under a
+    references heading, and `Work permit` in a personal block, no longer end the block (round 2 had let the
+    referee or value after them through). A number, a year, a range or a date is a value only of a label
+    about birth, age or military service (`Born 1991`, `Askerlik 2014 – 2015`); after `Visa`, `Health`,
+    `Photo` or `Licence` it is a project's or job's period and stays (`Visa 2019 – 2022`, `Health 2020
+    Programme lead`); a licence's class counts only standing as one (`Licence B`, `Class B`, `B sınıfı`,
+    `Full UK`; `Licence A2 English level` stays). A line saying references are given on request
+    (`Available on request.`, `İstenildiğinde sunulacaktır.`) stays, also inside a references block.
+    Spec 0016's engine instructions must forbid using
     protected characteristics; model-assisted redaction stays backlog B-3 and HR's manual marks B-97.
     `RedactionVersion` stays 1: nothing has shipped, so no stored masked text was made by the earlier rules.
 - **Prompt injection:** CV text enters the prompt as delimited *data*, separated from

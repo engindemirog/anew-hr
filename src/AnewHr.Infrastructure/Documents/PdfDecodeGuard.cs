@@ -3,6 +3,7 @@ using AnewHr.Application.Common.Documents;
 using AnewHr.Application.Common.Errors;
 using UglyToad.PdfPig.Filters;
 using UglyToad.PdfPig.Tokens;
+using UglyToad.PdfPig.Util;
 
 namespace AnewHr.Infrastructure.Documents;
 
@@ -11,12 +12,25 @@ namespace AnewHr.Infrastructure.Documents;
 /// names itself — escapes, indirect objects, arrays — and asks this provider, so what the pre-scan (<see cref="PdfStreamScan"/>)
 /// cannot see from the bytes is decided here. Flate is inflated and counted before PdfPig inflates it (one decode at most
 /// <see cref="CvLimits.MaxPdfInflatedBytes"/>, the whole reading at most four times that: PdfPig may decode a stream again);
-/// every other filter's output is counted after it. LZW and run-length, whose expansion is not measured, are refused, and
-/// so is a filter PdfPig does not know. The first refusal is kept, since PdfPig may swallow an exception thrown inside a
+/// ASCII85 and hex output is counted after the decode. But PdfPig allocates from a stream's <c>/DecodeParms</c> before
+/// any output exists (fix round 3, review M-1: a 681-byte file made it allocate 564 MB for a Flate predictor row, a
+/// 646-byte file 364 MB for a CCITT bitmap), so parameters are bounded before the decode: a Flate predictor's row
+/// (<c>/Columns</c> × <c>/Colors</c> × <c>/BitsPerComponent</c>, read as PdfPig reads them) must hold between one byte
+/// and <see cref="MaxPredictorRowBytes"/> and fit the budget left (a row of no bytes made PdfPig loop forever), and Flate's
+/// output beyond what it inflated (the last row's padding) is counted too. LZW and run-length (expansion not measured),
+/// CCITT, JBIG2, DCT and JPX (image codecs: the text path decodes content streams, fonts and object streams, never an
+/// image — an image is decoded only when asked for) are refused as <c>cvs.damaged</c> when PdfPig decodes them, and so is
+/// a filter PdfPig does not know. The first refusal is kept, since PdfPig may swallow an exception thrown inside a
 /// decode; the reader asks <see cref="Refusal"/> after opening and after every page.
 /// </summary>
 internal sealed class PdfDecodeGuard : IFilterProvider
 {
+    /// <summary>
+    /// The longest Flate predictor row decoded (64 KB: 16,384 RGBA pixels; a cross-reference stream's row is a few bytes).
+    /// PdfPig holds two rows and pads the output to a whole row, all before any output is counted.
+    /// </summary>
+    internal const long MaxPredictorRowBytes = 64 * 1024;
+
     private readonly State _state;
     private readonly Lookup _filters;
 
@@ -33,18 +47,21 @@ internal sealed class PdfDecodeGuard : IFilterProvider
     {
         var guard = new State(limits);
         var filters = new Dictionary<string, IFilter>(StringComparer.Ordinal);
-        IFilter flate = new FlateFilter(), ascii85 = new Ascii85Filter(), hex = new AsciiHexDecodeFilter(), fax = new CcittFaxDecodeFilter();
-        IFilter dct = new DctDecodeFilter(), jbig2 = new Jbig2DecodeFilter(), jpx = new JpxDecodeFilter();
+        IFilter flate = new FlateFilter(), ascii85 = new Ascii85Filter(), hex = new AsciiHexDecodeFilter();
         foreach ((string[] names, IFilter filter) in new (string[], IFilter)[]
         {
             (["FlateDecode", "Fl"], new Counted(guard, flate, inflateFirst: true)),
             (["ASCII85Decode", "A85"], new Counted(guard, ascii85, inflateFirst: false)),
             (["ASCIIHexDecode", "AHx"], new Counted(guard, hex, inflateFirst: false)),
-            (["CCITTFaxDecode", "CCF"], new Counted(guard, fax, inflateFirst: false)),
-            (["DCTDecode", "DCT"], dct),
-            (["JBIG2Decode"], jbig2),
-            (["JPXDecode"], jpx),
-            (["LZWDecode", "LZW", "RunLengthDecode", "RL"], new Refused(guard)),
+            (["LZWDecode", "LZW", "RunLengthDecode", "RL"], new Refused(guard, isSupported: true)),
+
+            // Image codecs: PdfPig's CCITT filter allocates /Columns × /Rows before reading a byte (review M-1 of round 3);
+            // DCT, JBIG2 and JPX are not supported by PdfPig (it would throw). An image keeps its codec's IsSupported, so a
+            // picture's lazy bytes stay as PdfPig made them; none is decoded on the text path.
+            (["CCITTFaxDecode", "CCF"], new Refused(guard, isSupported: true)),
+            (["DCTDecode", "DCT"], new Refused(guard, isSupported: false)),
+            (["JBIG2Decode"], new Refused(guard, isSupported: false)),
+            (["JPXDecode"], new Refused(guard, isSupported: false)),
         })
         {
             foreach (string name in names)
@@ -93,6 +110,9 @@ internal sealed class PdfDecodeGuard : IFilterProvider
 
         public CvLimits Limits { get; } = limits;
 
+        /// <summary>What the reading may still decode.</summary>
+        public long Left => _left;
+
         public string? Refusal { get; private set; }
 
         public FileRefusedException Refuse(string code)
@@ -111,7 +131,10 @@ internal sealed class PdfDecodeGuard : IFilterProvider
         }
     }
 
-    /// <summary>A filter whose output counts against the guard; Flate is inflated into nothing first, under the limit.</summary>
+    /// <summary>
+    /// A filter whose output counts against the guard; Flate's parameters are bounded and its data inflated into nothing
+    /// first, under the limit, and what its predictor adds is counted after.
+    /// </summary>
     private sealed class Counted(State guard, IFilter inner, bool inflateFirst) : IFilter
     {
         public bool IsSupported => inner.IsSupported;
@@ -123,19 +146,39 @@ internal sealed class PdfDecodeGuard : IFilterProvider
                 throw new FileRefusedException(refusal);
             }
 
+            long inflated = 0;
             if (inflateFirst)
             {
-                long inflated = Inflated(input, guard.Limits.MaxPdfInflatedBytes);
+                BoundPredictor(DecodeParameterResolver.GetFilterParameters(streamDictionary, filterIndex));
+                inflated = Inflated(input, guard.Limits.MaxPdfInflatedBytes);
                 guard.Spend(inflated);
             }
 
             Memory<byte> output = inner.Decode(input, streamDictionary, filterProvider, filterIndex);
-            if (!inflateFirst)
+            guard.Spend(Math.Max(0, output.Length - inflated));
+            return output;
+        }
+
+        /// <summary>
+        /// A Flate predictor's row as PdfPig sizes it (<c>FlateFilter</c>: a predictor over 1 wraps the output in rows of
+        /// (<c>/Columns</c> × min(<c>/Colors</c>, 32) × <c>/BitsPerComponent</c> + 7) / 8 bytes), refused before PdfPig
+        /// allocates it when it is empty, past <see cref="MaxPredictorRowBytes"/>, or past what is left to decode.
+        /// </summary>
+        private void BoundPredictor(DictionaryToken parameters)
+        {
+            if (parameters.GetIntOrDefault(NameToken.Predictor, -1) <= 1)
             {
-                guard.Spend(output.Length);
+                return;
             }
 
-            return output;
+            long colors = Math.Min(parameters.GetIntOrDefault(NameToken.Colors, 1), 32);
+            long bitsPerComponent = parameters.GetIntOrDefault(NameToken.BitsPerComponent, 8);
+            long columns = parameters.GetIntOrDefault(NameToken.Columns, 1);
+            long row = ((columns * colors * bitsPerComponent) + 7) / 8;
+            if (colors < 1 || bitsPerComponent < 1 || columns < 1 || row < 1 || row > MaxPredictorRowBytes || 3 * row > guard.Left)
+            {
+                throw guard.Refuse(FileRefusedException.PdfLimits);
+            }
         }
 
         /// <summary>How many bytes the data inflates to, as PdfPig reads Flate (two header bytes skipped), stopping past the limit.</summary>
@@ -171,10 +214,13 @@ internal sealed class PdfDecodeGuard : IFilterProvider
         }
     }
 
-    /// <summary>LZW and run-length: refused (their expansion is not measured; a CV does not need them).</summary>
-    private sealed class Refused(State guard) : IFilter
+    /// <summary>
+    /// LZW and run-length (their expansion is not measured), and the image codecs (never a CV's text): refused when PdfPig
+    /// decodes them. <paramref name="isSupported"/> is what PdfPig's own filter says, so an image's bytes stay lazy as before.
+    /// </summary>
+    private sealed class Refused(State guard, bool isSupported) : IFilter
     {
-        public bool IsSupported => true;
+        public bool IsSupported => isSupported;
 
         public Memory<byte> Decode(Memory<byte> input, DictionaryToken streamDictionary, IFilterProvider filterProvider, int filterIndex) =>
             throw guard.Refuse(FileRefusedException.Damaged);

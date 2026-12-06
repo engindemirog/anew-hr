@@ -21,7 +21,10 @@ public sealed class FileRefusedException(string code) : Exception(code)
     /// <summary>A PDF over 20 pages.</summary>
     public const string TooManyPages = "cvs.too-many-pages";
 
-    /// <summary>A PDF that needs a password to open.</summary>
+    /// <summary>
+    /// An encrypted PDF: one that needs a password to open, and one with only usage restrictions (an owner password) too —
+    /// spec 0015 Revision 1: an encrypted stream cannot be measured before it is decrypted.
+    /// </summary>
     public const string Protected = "cvs.protected";
 
     /// <summary>A damaged or truncated file.</summary>

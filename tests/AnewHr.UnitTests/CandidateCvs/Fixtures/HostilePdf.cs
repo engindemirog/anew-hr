@@ -33,6 +33,10 @@ public static class HostilePdf
     public static byte[] WithImage(byte[] flateImage) =>
         Build(Encoding.ASCII.GetBytes("BT /F1 10 Tf 40 800 Td (A synthetic page with one picture on it and words) Tj ET q 100 0 0 100 50 50 cm /Im1 Do Q"), filter: string.Empty, pageEntry: null, image: flateImage);
 
+    /// <summary>A page drawing one image XObject with the given dictionary entries (fix round 3: an image filter on the text path).</summary>
+    public static byte[] WithImage(byte[] data, string imageEntries) =>
+        Build("q 595 0 0 842 0 0 cm /Im1 Do Q"u8.ToArray(), filter: string.Empty, pageEntry: null, image: data, imageEntries: imageEntries);
+
     public static byte[] WithPageEntry(string value) =>
         Build(Encoding.ASCII.GetBytes("BT /F1 10 Tf 40 800 Td (A synthetic page whose dictionary nests an entry) Tj ET"), filter: string.Empty, pageEntry: value, image: null);
 
@@ -44,7 +48,7 @@ public static class HostilePdf
     public static byte[] WithStream(byte[] content, string dictionary, string lineEnd = "\n", params string[] extraObjects) =>
         Build(content, dictionary, pageEntry: null, image: null, lineEnd, extraObjects);
 
-    private static byte[] Build(byte[] content, string filter, string? pageEntry, byte[]? image, string lineEnd = "\n", IReadOnlyList<string>? extraObjects = null)
+    private static byte[] Build(byte[] content, string filter, string? pageEntry, byte[]? image, string lineEnd = "\n", IReadOnlyList<string>? extraObjects = null, string imageEntries = "/Width 4096 /Height 4096 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode")
     {
         string resources = image is null ? "/Font << /F1 5 0 R >>" : "/Font << /F1 5 0 R >> /XObject << /Im1 6 0 R >>";
         var objects = new List<byte[]>
@@ -57,7 +61,7 @@ public static class HostilePdf
         };
         if (image is not null)
         {
-            objects.Add(Join(Ascii($"<< /Type /XObject /Subtype /Image /Width 4096 /Height 4096 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length {image.Length} >>\nstream\n"), image, Ascii("\nendstream")));
+            objects.Add(Join(Ascii($"<< /Type /XObject /Subtype /Image {imageEntries} /Length {image.Length} >>\nstream\n"), image, Ascii("\nendstream")));
         }
 
         foreach (string extra in extraObjects ?? [])
