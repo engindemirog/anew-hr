@@ -84,6 +84,17 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
   conditions, criteria revision and CV id → release. Human verdicts: `MatchHumanVerdicts` only. The gateway
   gained an answer check (`IAnswerCheck<TInput>`): an answer type that must also fit its input (coverage,
   lengths) is re-asked like a wrong shape (BR-05).
+- **The interview kit lives in CandidateEngine** (spec 0018): `Domain/CandidateEngine` (`InterviewQuestionRun`,
+  `InterviewQuestionSuggestion`, `InterviewQuestionSuggestionText`, `InterviewQuestionDecision`, `InterviewKitQuestion`,
+  `InterviewKitQuestionRemoval`, `InterviewScorecard`, `ScorecardFinding`, `ScorecardNote`) and
+  `Application/Features/InterviewKits`; all tables append-only except `interview_question_suggestion_texts` (sealed
+  words, never updated, `ON DELETE CASCADE` from `candidate_cvs`) and `interview_question_claims` (the "already
+  running" claim, 8-minute takeover). It reuses the matrix's read port (`IMatchSubjectReader`) and reads the matrix
+  only through `MatchAssessmentReading.OpenNewestAsync`. **Write paths:** `SuggestQuestionsFlow` (conditions → claim →
+  gateway outside any transaction → filter → seal → short transaction holding the application and the current CV and
+  re-checking archive, retention, status, newest assessment and CV → release); `InterviewKitEditing` (decisions and kit
+  changes) and `InterviewScorecards`, each under the application's row lock (`FOR NO KEY UPDATE`). Nothing changes a
+  stage (A4).
 - **CVs live in Recruiting** (spec 0015): `Features/CandidateCvs`, tables `candidate_cvs` (one current CV
   per candidate, unique `(tenant_id, candidate_id)`) and `candidate_cv_records` (append-only). Reading a
   file is `ICvTextExtractor` (`Infrastructure/Documents`, PdfPig and the BCL); sealing is `ICvSealer`

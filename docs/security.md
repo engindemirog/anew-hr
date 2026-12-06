@@ -21,7 +21,8 @@
   off in effect (codes can no longer be checked), so back it up like the database itself. Since
   spec 0015 it also seals every stored CV (a subkey derived with HKDF, info `cv-documents`): losing
   it loses every stored CV and its evidence text for good. Spec 0016 seals the match matrix's quoted passages and
-  explanations with a second subkey (info `match-evidence`, bound to tenant, assessment and criterion).
+  explanations with a second subkey (info `match-evidence`, bound to tenant, assessment and criterion). Spec
+  0018 seals interview question suggestions with a third (info `kit-suggestion`, bound to tenant, answer and suggestion).
 - **Database identities (spec 0012, ADR-0003).** The product uses two PostgreSQL logins:
   - the **application identity** (`ConnectionStrings:AnewHr`, e.g. `anewhr_app`) — the only one the
     serving product connects as. It owns nothing, is no superuser, cannot create roles or databases,
@@ -423,6 +424,23 @@
   and decide suggestions; another organization's position or suggestion is not found, and each
   organization's request uses its own set-up only. Posting text, suggestions and edited criteria are
   never logged (`ToString` overrides on every carrier).
+- **Third caller: interview questions (spec 0018).** Its prompt input is, per criterion a person sees as
+  `Uncertain` on the newest assessment, the criterion (number, text, type, note), the row's explanation and its
+  accepted passages — made only from the opened row type `MatchAssessmentReading` alone constructs (prompt source
+  `MatchExplanation`; the passages stay `MaskedCvEvidence`) — and the question language tag. No other row, no
+  masked CV page, no human-verdict note, no candidate, business id, application or position is sent. The
+  instructions forbid asking about, referring to or hinting at a protected characteristic (named in the task) and
+  copying five or more CV words outside the criterion's passages, and say the engine only suggests. **The server
+  checks every suggestion and refuses rather than interprets:** an ambiguous or invisible character, a line break
+  or a length outside the rules, five consecutive masked-CV words outside that criterion's passages
+  (`ExplanationQuoteCheck`), a repeat or a fourth per criterion sets it aside by the rules; a listed
+  protected-characteristic word or phrase (English and Turkish, whole words in the shared fold, words of the
+  criterion's own text and note excepted) sets it aside on its own count. Set-aside text is never stored or shown.
+  Kept suggestions are sealed (`kit-suggestion`) and deleted with the CV upload the assessment read (`ON DELETE
+  CASCADE`); decisions, kit questions and scorecards stay (the kit is the organization's own text). Only HR asks,
+  decides and changes the kit; the position's Hiring Manager reads the kit (never a suggestion) and records their own
+  scorecard; another position's Hiring Manager and another organization do not find it. Questions, listen-for lines
+  and notes are never logged.
 - **Second caller: the match matrix (spec 0016).** Its prompt input is the CV's **masked** evidence text by
   page (never the original file, never the unmasked text), the position's criteria (number, text, type,
   note) and the asker's language tag; no candidate, business id, application, position title or posting is
