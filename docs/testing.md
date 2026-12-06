@@ -266,3 +266,11 @@ obvious gets an ADR.
   `end_turn` well within the 16,000-token limit at medium effort. A `max_tokens` stop ends the call at once as
   *Engine unavailable* (invalid answer, one attempt on the audit entry, no re-ask); if it happens, lowering the
   effort or raising the limit with streaming is decided with these figures (B-88).
+- **Manual real-key check of the match matrix** (spec 0016; not automated, never in CI, never with a key in the
+  repository or the chat): on a local installation with a real key set up, open an Open position with three or
+  four criteria, add a synthetic candidate (no real person) with a synthetic CV (for example spec 0015's
+  `SyntheticCvs.EnglishPdf`) and press **Assess against criteria** on the application. Expected: one row per
+  criterion in order; every Met / Not met with a passage that is a sentence of the masked CV text and its page;
+  absent facts *Uncertain*; explanations in the asker's language; nothing about age, gender, nationality or
+  family; an audit entry with purpose *Match assessment*, outcome *Succeeded*. Repeat in Turkish with a
+  Turkish CV and the user's language set to Turkish. Record duration and stop reason as for the converter.

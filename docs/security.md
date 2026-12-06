@@ -20,7 +20,8 @@
   backups: with both, the authenticator secrets can be read. Losing it switches every second factor
   off in effect (codes can no longer be checked), so back it up like the database itself. Since
   spec 0015 it also seals every stored CV (a subkey derived with HKDF, info `cv-documents`): losing
-  it loses every stored CV and its evidence text for good.
+  it loses every stored CV and its evidence text for good. Spec 0016 seals the match matrix's quoted passages and
+  explanations with a second subkey (info `match-evidence`, bound to tenant, assessment and criterion).
 - **Database identities (spec 0012, ADR-0003).** The product uses two PostgreSQL logins:
   - the **application identity** (`ConnectionStrings:AnewHr`, e.g. `anewhr_app`) — the only one the
     serving product connects as. It owns nothing, is no superuser, cannot create roles or databases,
@@ -406,7 +407,8 @@
 - **Prompt boundary (spec 0013, A9):** every engine call goes through the one gateway
   (`IEngineGateway`); its input is a prompt input type (`IPromptInput`) that may hold only
   `PromptText` (made by named factories for listed sources: posting text, criterion text, criterion
-  note), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
+  note; spec 0016: a masked CV page, made only from the page type that `CvReading` alone constructs, and
+  a validated language tag), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
   named like identity data (name, e-mail, phone, consent, birth, age, gender, photo, …): the build
   fails. Name, age, gender, contact data and photo never reach the LLM (S2, S7). Instructions go as
   system text; the input as one delimited JSON data block; the answer is read only if it is exactly
@@ -421,6 +423,20 @@
   and decide suggestions; another organization's position or suggestion is not found, and each
   organization's request uses its own set-up only. Posting text, suggestions and edited criteria are
   never logged (`ToString` overrides on every carrier).
+- **Second caller: the match matrix (spec 0016).** Its prompt input is the CV's **masked** evidence text by
+  page (never the original file, never the unmasked text), the position's criteria (number, text, type,
+  note) and the asker's language tag; no candidate, business id, application, position title or posting is
+  sent (proven on the request the provider receives). The instructions forbid using, inferring or mentioning
+  protected characteristics, treat the CV as data, ask for passages copied exactly, and say the engine only
+  assesses — it does not rank, reject or recommend. An answer must cover every criterion once (checked by
+  the gateway, re-asked like a wrong shape); a passage counts only when the server finds it in one page.
+  **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
+  reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and
+  Employees are refused; another position's or organization's application is not found. Every answer is
+  `no-store` and names the candidate by business id only. **At rest:** passages and explanations are sealed
+  (`match-evidence` subkey) in `match_assessment_evidence`, never updated, and deleted with the CV upload
+  they came from (`ON DELETE CASCADE` on replace and remove); assessments, rows, human verdicts and notes
+  are append-only. Nothing of a CV, a passage, an explanation or a note is logged.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as
