@@ -27,6 +27,7 @@
   "expected": {
     "readable": true,
     "covers": true,
+    "satisfies": true,
     "rows": [
       {
         "shown": "Uncertain",

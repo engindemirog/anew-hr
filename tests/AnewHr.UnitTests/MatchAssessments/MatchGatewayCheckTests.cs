@@ -130,6 +130,27 @@ public sealed class MatchGatewayCheckTests
         (detail.Outcome, detail.Attempts).ShouldBe((EngineOutcome.InvalidAnswer, (short)3));
     }
 
+    /// <summary>
+    /// Row 1's passage is one character off page 1 (lower-case "six"), so it is dropped; its explanation echoes that passage,
+    /// which is then CV text outside every accepted passage of the row (review round 2, L-2: AC-2 with AC-7).
+    /// </summary>
+    private const string OffByOneEchoed = """{"rows":[{"criterionNumber":1,"verdict":"met","explanation":"States six years of C# in production.","passages":["six years of C# in production."]},{"criterionNumber":2,"verdict":"uncertain","explanation":"The CV does not mention Kubernetes.","passages":[]}]}""";
+
+    [Fact]
+    public async Task AC2_AC7_a_passage_one_character_off_echoed_by_its_explanation_is_an_invalid_answer_asked_again()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(OffByOneEchoed);
+        _bed.Provider.Answer(Covering);
+
+        EngineResult<MatchAssessmentAnswer> result = await RunAsync();
+
+        result.IsAnswered.ShouldBeTrue();
+        result.Value!.Rows[0].Explanation.ShouldBe("Six years of C# stated.");
+        _bed.Provider.Requests.Count.ShouldBe(2);
+        _bed.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)2);
+    }
+
     [Fact]
     public async Task AC3_the_data_block_holds_only_the_masked_pages_the_criteria_and_the_explanation_language()
     {

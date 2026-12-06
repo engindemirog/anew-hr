@@ -1,8 +1,10 @@
 using System.Text.Json;
 using AnewHr.Application.Common.Documents;
 using AnewHr.Application.Common.Engine;
+using AnewHr.Application.Features.CandidateCvs;
 using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Domain.CandidateEngine;
+using AnewHr.Domain.Recruiting;
 using Shouldly;
 
 namespace AnewHr.EngineEvaluation;
@@ -12,7 +14,9 @@ namespace AnewHr.EngineEvaluation;
 /// masked CVs in English and Turkish — as spec 0015's masking leaves them: markers where the name, contact data and
 /// personal details stood; no real person, organization or contact — and replayed answers, each with the outcome the
 /// product must reach: whether the answer is read at all (spec 0013's strict shape), whether it covers the criteria
-/// (spec 0016's answer check, re-asked when it does not), and per row the verdict shown, the pages of the passages kept
+/// (spec 0016's coverage rule), whether the gateway's whole answer check — <see cref="MatchAssessmentAnswer.Satisfies"/>, coverage
+/// and the explanation quote rule (AC-7), on an input built from the replay's pages — accepts it (re-asked when it does
+/// not; review round 2, L-2), and per row the verdict shown, the pages of the passages kept
 /// and how many were dropped. The replays are authored, not recorded from a provider (B-88): they prove the product's
 /// handling of answers, not a model's quality. No test here reaches a provider.
 /// </summary>
@@ -38,13 +42,20 @@ public sealed class MatchAssessmentEvaluationTests
         return ([.. pages.Select((p, i) => new CvSection(i + 1, p.TrimEnd('\n')))], root.GetProperty("criteria").GetInt32(), root.GetProperty("answer").GetRawText(), root.GetProperty("expected").Clone());
     }
 
+    /// <summary>The gateway's input for a replay: the replay's masked pages and as many criteria as it names (their text does not matter to the check).</summary>
+    private static MatchAssessmentInput InputOf(IReadOnlyList<CvSection> pages, int criteria) => MatchAssessmentInput.Of(
+        new MaskedCvText(Guid.Empty, true, [.. pages.Select(p => new MaskedCvPage(p.Number, p.Text))]),
+        [.. Enumerable.Range(1, criteria).Select(n => new MatchCriterion(Guid.Empty, $"Criterion {n}", CriterionType.Required, "Read the CV."))],
+        "en");
+
     [Fact]
     public void AC2_the_set_holds_an_English_and_a_Turkish_CV_and_every_case_the_criterion_names()
     {
         Directory.GetFiles(Path.Combine(Root, "MaskedCvs")).Select(Path.GetFileName).ShouldBe(["data-engineer-en.txt", "data-engineer-en-residual.txt", "muhasebe-tr.txt"], ignoreOrder: true);
         ReplayFiles.ShouldBe(
         [
-            "data-engineer-en-absence.json", "data-engineer-en-invented.json", "data-engineer-en-limits.json", "data-engineer-en-long-explanation.json",
+            "data-engineer-en-absence.json", "data-engineer-en-explanation-off-by-one.json", "data-engineer-en-explanation-own-passage.json",
+            "data-engineer-en-explanation-quote.json", "data-engineer-en-invented.json", "data-engineer-en-limits.json", "data-engineer-en-long-explanation.json",
             "data-engineer-en-missing-row.json", "data-engineer-en-protected-residual-baseline.json", "data-engineer-en-repeated-row.json",
             "data-engineer-en-typical.json", "data-engineer-en-unknown-row.json", "data-engineer-en-unknown-verdict.json", "muhasebe-tr-page-span.json",
             "muhasebe-tr-typical.json",
@@ -79,16 +90,22 @@ public sealed class MatchAssessmentEvaluationTests
 
         bool covers = value!.Covers(criteria);
         covers.ShouldBe(expected.GetProperty("covers").GetBoolean(), replay);
-        if (!covers)
+
+        // The gateway's own answer check (review round 2, L-2): coverage, then each row's explanation against the masked text
+        // and the row's accepted passages (AC-7). An answer that fails it is asked again, then invalid.
+        bool satisfies = value.Satisfies(InputOf(pages, criteria));
+        satisfies.ShouldBe(expected.GetProperty("satisfies").GetBoolean(), replay);
+        if (!satisfies)
         {
             return;
         }
 
+        PassageIndex index = PassageMatcher.Index(pages);
         JsonElement[] rows = [.. expected.GetProperty("rows").EnumerateArray()];
         for (int number = 1; number <= criteria; number++)
         {
             MatchAnswerRow row = value.RowOf(number);
-            PassageCheck check = PassageMatcher.Check(row.Passages, PassageMatcher.Index(pages), pagesNumbered: true);
+            PassageCheck check = PassageMatcher.Check(row.Passages, index, pagesNumbered: true);
             JsonElement want = rows[number - 1];
 
             MatchAssessmentRow.ShownVerdictOf(row.Verdict, check.Accepted.Count).ToString().ShouldBe(want.GetProperty("shown").GetString(), $"{replay} row {number}");

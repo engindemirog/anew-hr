@@ -32,6 +32,7 @@
   },
   "expected": {
     "readable": true,
-    "covers": false
+    "covers": false,
+    "satisfies": false
   }
 }
