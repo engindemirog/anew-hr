@@ -112,7 +112,8 @@ public sealed partial class PipelineDecisions(
     /// not archived, in <paramref name="from"/>, retention end not passed — collecting every refusal;</item>
     /// <item>any refusal: throw them all (<see cref="BulkMoveRefusedException"/>), before any change;</item>
     /// <item>else move each, oldest application first, appending one entry each with the reason and one shared bulk
-    /// reference, and its own copy of the note; save once.</item>
+    /// reference, and its own copy of the note (<see cref="MoveReason.Other"/> without one is refused); save once; a
+    /// save that finds a row changed meanwhile refuses the whole batch, naming every application.</item>
     /// </list>
     /// </summary>
     public Task<BulkMoveView> DecideManyAsync(
@@ -178,6 +179,13 @@ public sealed partial class PipelineDecisions(
                         throw Refusal(refusal.Reason);
                     }
 
+                    // Defence in depth (review round 1, I-3): the validator already refuses Other without a note; the
+                    // write path refuses it too, before anything is saved, so no caller records an Other that says nothing.
+                    if (text is null && decision.MoveReason == MoveReason.Other)
+                    {
+                        throw FieldRefusal(nameof(note), DecisionRules.NoteRequired);
+                    }
+
                     var entry = AuditLogEntry.ForApplication(entryIds.Dequeue(), ActorId, application.Application, application.CandidateBusinessId, decision, bulkMoveId);
                     auditLog.Append(entry, text is null ? null : new AuditRationale(entry.Id, entry.TenantId, text));
                 }
@@ -188,7 +196,11 @@ public sealed partial class PipelineDecisions(
                 }
                 catch (ConflictException exception) when (exception.Code == ConflictException.Concurrent)
                 {
-                    throw new ConflictException(ConflictException.ApplicationChanged);
+                    // Another decision committed on one of them before the save (its xmin check): which one is not
+                    // known, so the refusal names every application of the batch as changed meanwhile, in the order
+                    // sent, and the bulk answer's contract holds (review round 1, I-2). Nothing was saved.
+                    throw new BulkMoveRefusedException(
+                        [.. items.Select(i => new BulkMoveRefusal(i.ApplicationId, found[i.ApplicationId].CandidateBusinessId, ConflictException.ApplicationChanged))]);
                 }
 
                 foreach (PipelineApplication application in found.Values)

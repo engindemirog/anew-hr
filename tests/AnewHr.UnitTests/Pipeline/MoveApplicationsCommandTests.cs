@@ -6,6 +6,7 @@ using AnewHr.Domain.Identity;
 using AnewHr.Domain.Recruiting;
 using FluentValidation.Results;
 using Shouldly;
+using ValidationException = NArchitecture.Core.CrossCuttingConcerns.Exception.Types.ValidationException;
 
 namespace AnewHr.UnitTests.Pipeline;
 
@@ -160,6 +161,51 @@ public sealed class MoveApplicationsCommandTests
         BulkMoveRefusedException refused = await Should.ThrowAsync<BulkMoveRefusedException>(() => MoveSeveralAsync(bed, ApplicationStage.Screening, [foreign], MoveReason.MeetsMustHaves, positionId: other.Id));
 
         refused.Refused.ShouldBe([new BulkMoveRefusal(foreign.Id, null, PipelineDecisions.NotFoundCode)]);
+    }
+
+    [Fact]
+    public async Task S0020_AC5_a_batch_changed_meanwhile_at_save_time_is_refused_naming_every_application_of_the_batch()
+    {
+        // Review round 1, I-2: another decision committed between the lock and the save (the xmin check fails); the
+        // answer still names every application, as "changed meanwhile" (which one changed is not known), in request order.
+        var bed = new PipelineTestBed();
+        List<JobApplication> applications = await InStageAsync(bed, ApplicationStage.Screening, 2);
+        string BusinessId(JobApplication a) => bed.Candidates.Store.Candidates.Single(c => c.Id == a.CandidateId).BusinessId;
+        bed.Log.ChangedOnNextSave = true;
+
+        BulkMoveRefusedException refused = await Should.ThrowAsync<BulkMoveRefusedException>(() =>
+            MoveSeveralAsync(bed, ApplicationStage.Screening, [applications[1], applications[0]], MoveReason.MeetsMustHaves, Note));
+
+        refused.Refused.ShouldBe(
+        [
+            new BulkMoveRefusal(applications[1].Id, BusinessId(applications[1]), ConflictException.ApplicationChanged),
+            new BulkMoveRefusal(applications[0].Id, BusinessId(applications[0]), ConflictException.ApplicationChanged),
+        ]);
+        bed.Log.Entries.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public async Task S0020_AC5_the_write_path_refuses_Other_without_a_note_even_past_the_validator(string? note)
+    {
+        // Review round 1, I-3: defence in depth — the write path itself refuses Other without a note, so no caller can
+        // record an Other move that says nothing.
+        var bed = new PipelineTestBed();
+        List<JobApplication> applications = await InStageAsync(bed, ApplicationStage.Screening, 2);
+        bed.Log.Calls.Clear();
+
+        ValidationException refused = await Should.ThrowAsync<ValidationException>(() => bed.Decisions.DecideManyAsync(
+            bed.Position.Id,
+            ApplicationStage.Screening,
+            [.. applications.Select(a => new BulkMoveItem(a.Id, bed.VersionOf(a)))],
+            note,
+            (application, now) => application.Move(ApplicationStage.Interview, MoveReason.Other, now),
+            PipelineTestBed.Ct));
+
+        MoveReasonCommandTests.Fields(refused).ShouldBe([("note", DecisionRules.NoteRequired)]);
+        bed.Log.Entries.ShouldBeEmpty();
+        bed.Log.Calls.ShouldNotContain("save");
     }
 
     private static IEnumerable<(string Property, string Code)> Errors(ValidationResult result) => result.Errors.Select(e => (e.PropertyName, e.ErrorMessage));
