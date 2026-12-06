@@ -1,0 +1,48 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "Nothing in the CV speaks to any criterion: every row uncertain, no passage.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "uncertain",
+        "explanation": "The CV does not mention it.",
+        "passages": []
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "uncertain",
+        "explanation": "The CV does not mention it.",
+        "passages": []
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "uncertain",
+        "explanation": "The CV does not mention it.",
+        "passages": []
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "rows": [
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 0
+      },
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 0
+      },
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 0
+      }
+    ]
+  }
+}

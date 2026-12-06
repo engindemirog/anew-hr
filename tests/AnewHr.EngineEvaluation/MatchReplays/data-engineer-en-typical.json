@@ -1,0 +1,60 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "Met, not met and met, each on a verbatim passage of page 1.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "Built a Kafka and Spark streaming pipeline.",
+        "passages": [
+          "Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "notMet",
+        "explanation": "About five years of data engineering are listed.",
+        "passages": [
+          "Lakeside Freight Analytics – Data Engineer (2019 – 2024)"
+        ]
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "Python is listed among the skills.",
+        "passages": [
+          "Python, SQL, Airflow, dbt"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "rows": [
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "NotMet",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      }
+    ]
+  }
+}

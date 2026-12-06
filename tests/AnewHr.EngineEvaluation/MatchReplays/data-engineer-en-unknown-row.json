@@ -1,0 +1,37 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "A criterion number the input does not have: does not cover the criteria.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "Built a Kafka and Spark streaming pipeline.",
+        "passages": [
+          "Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "notMet",
+        "explanation": "About five years.",
+        "passages": [
+          "Lakeside Freight Analytics – Data Engineer (2019 – 2024)"
+        ]
+      },
+      {
+        "criterionNumber": 4,
+        "verdict": "met",
+        "explanation": "Python is listed.",
+        "passages": [
+          "Python, SQL, Airflow, dbt"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": false
+  }
+}

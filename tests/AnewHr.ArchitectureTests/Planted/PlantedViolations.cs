@@ -207,3 +207,19 @@ namespace AnewHr.ArchitectureTests.Planted.MatchEvidence
             AnewHr.Application.Common.Engine.PromptText.FromMaskedCvEvidence(page);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.MatchWriters
+{
+    // Spec 0016, AC-6 and AC-9: a second writer of the matrix's records, outside its one write path.
+    public sealed class PlantedEvidenceSealer(AnewHr.Application.Common.Security.IMatchEvidenceSealer sealer)
+    {
+        public byte[] Seal(byte[] words, Guid tenantId) => sealer.Seal(words, new AnewHr.Application.Common.Security.MatchEvidenceBinding(tenantId, Guid.Empty, Guid.Empty));
+    }
+
+    public sealed class PlantedAssessmentStore(AnewHr.Application.Common.Persistence.IMatchAssessmentRepository repository)
+    {
+        public void Store(AnewHr.Domain.CandidateEngine.MatchAssessment assessment) => repository.Add(assessment, []);
+
+        public void Override(AnewHr.Domain.CandidateEngine.HumanVerdict verdict, AnewHr.Domain.CandidateEngine.HumanVerdictNote note) => repository.AddHumanVerdict(verdict, note);
+    }
+}

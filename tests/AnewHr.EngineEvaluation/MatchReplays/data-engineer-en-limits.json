@@ -1,0 +1,64 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "Too short, white space differing from the CV, a fourth passage and another letter case.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "Streaming and batch work.",
+        "passages": [
+          "Python",
+          "Built a streaming pipeline in Kafka\nand Spark   that cut report latency by 40%.",
+          "Ran nightly batch loads into PostgreSQL and tuned the slowest queries.",
+          "Wrote SQL reports for the claims team.",
+          "Python, SQL, Airflow, dbt"
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "notMet",
+        "explanation": "About five years of data engineering.",
+        "passages": [
+          "Harbourline Insurance – Junior Analyst (2016 – 2019)"
+        ]
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "Python is listed.",
+        "passages": [
+          "python, sql, airflow, dbt"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "rows": [
+      {
+        "shown": "Met",
+        "pages": [
+          1,
+          1,
+          1
+        ],
+        "dropped": 2
+      },
+      {
+        "shown": "NotMet",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 1
+      }
+    ]
+  }
+}

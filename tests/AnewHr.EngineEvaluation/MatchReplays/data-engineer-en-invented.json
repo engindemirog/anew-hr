@@ -1,0 +1,50 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "An invented passage and a not met without any passage: both shown uncertain, the invented passage dropped.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "Streaming work in Flink.",
+        "passages": [
+          "Built a streaming pipeline in Flink that halved report latency."
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "notMet",
+        "explanation": "No long tenure is listed.",
+        "passages": []
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "uncertain",
+        "explanation": "Listed, but no project shows it.",
+        "passages": []
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "rows": [
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 1
+      },
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 0
+      },
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 0
+      }
+    ]
+  }
+}
