@@ -3161,7 +3161,8 @@ a.button-secondary:hover {
 
 .comparison-table {
   width: 100%;
-  min-width: 44rem;
+  /* The criterion column and about 11rem per candidate; narrower, the table scrolls inside its region. */
+  min-width: calc(14rem + var(--comparison-columns, 4) * 11rem);
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;

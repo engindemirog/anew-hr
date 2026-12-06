@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CellVerdict, ColumnDetails, NoVerdict } from './comparisonParts';
 import type { ComparisonView } from './comparisonApi';
@@ -16,7 +16,7 @@ export function ComparisonGrid({ view }: { view: ComparisonView }) {
   const captionId = useId();
   return (
     <div className="table-scroll comparison-scroll" role="region" aria-labelledby={captionId} tabIndex={0}>
-      <table className="comparison-table">
+      <table className="comparison-table" style={{ '--comparison-columns': view.columns.length } as CSSProperties}>
         <caption id={captionId}>{t('comparison.caption')}</caption>
         <thead>
           <tr>
