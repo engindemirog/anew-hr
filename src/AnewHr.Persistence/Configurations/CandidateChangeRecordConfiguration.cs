@@ -6,16 +6,21 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AnewHr.Persistence.Configurations;
 
-/// <summary>The append-only record (S6): the migration adds a trigger that refuses UPDATE, DELETE and TRUNCATE. No personal data (S3).</summary>
+/// <summary>
+/// The append-only record (S6): the migration adds a trigger that refuses UPDATE, DELETE and TRUNCATE. No personal data (S3).
+/// Spec 0022: a creation by import names its audit entry (<c>import_entry_id</c>), on a creation only.
+/// </summary>
 internal sealed class CandidateChangeRecordConfiguration : IEntityTypeConfiguration<CandidateChangeRecord>
 {
     public const string TableName = "candidate_change_records";
 
     public void Configure(EntityTypeBuilder<CandidateChangeRecord> builder)
     {
-        builder.ToTable(TableName);
+        // Spec 0022: only a creation names the import that made it.
+        builder.ToTable(TableName, t => t.HasCheckConstraint("ck_candidate_change_records_import_entry", "import_entry_id IS NULL OR kind = 'Created'"));
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.ImportEntryId);
         builder.Property(r => r.Kind).HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.OldConsentStatus).HasConversion<string>().HasMaxLength(16);
         builder.Property(r => r.NewConsentStatus).HasConversion<string>().HasMaxLength(16);
@@ -23,5 +28,6 @@ internal sealed class CandidateChangeRecordConfiguration : IEntityTypeConfigurat
         builder.HasIndex(r => r.CandidateId);
         builder.HasOne<Candidate>().WithMany().HasForeignKey(r => r.CandidateId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(r => r.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AuditLogEntry>().WithMany().HasForeignKey(r => r.ImportEntryId).OnDelete(DeleteBehavior.Restrict);
     }
 }

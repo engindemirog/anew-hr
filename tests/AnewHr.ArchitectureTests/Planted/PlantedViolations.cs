@@ -94,6 +94,13 @@ namespace AnewHr.ArchitectureTests.Planted.AuditWriters
         public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditExportDetail detail) =>
             log.Append(entry, detail);
     }
+
+    /// <summary>Plan 0022 (A-2): a caller of the import overload outside the import's handler.</summary>
+    public sealed class PlantedImportWriter
+    {
+        public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditImportDetail detail) =>
+            log.Append(entry, detail);
+    }
 }
 
 namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
@@ -308,5 +315,16 @@ namespace AnewHr.ArchitectureTests.Planted.Summaries
         public object Parts() => (gateway, log, sealer);
 
         public Task<IReadOnlyList<AnewHr.Application.Common.Persistence.StoredKitSuggestion>> Undecided(Guid runId) => kits.SuggestionsAsync(runId, CancellationToken.None);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.ImportReaders
+{
+    /// <summary>Spec 0022, CandidateImportRolesTests: a "reader" that reads the disk, asks the clock and looks up candidates.</summary>
+    public sealed class PlantedImpureReader(AnewHr.Application.Common.Persistence.ICandidateRepository candidates, TimeProvider clock)
+    {
+        public object Parts() => (candidates, clock);
+
+        public byte[] Read(string path) => System.IO.File.ReadAllBytes(path);
     }
 }

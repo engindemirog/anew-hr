@@ -39,6 +39,8 @@ export interface CandidateDetails extends CandidateListItem {
   /** Sent back with a consent change: one from an older version is refused as changed meanwhile (Requirement 5). */
   version: number;
   applications: CandidateApplication[];
+  /** Spec 0022: created by a CSV import (its record of change names the import). */
+  addedByImport: boolean;
 }
 
 /**

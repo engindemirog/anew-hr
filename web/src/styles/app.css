@@ -3806,6 +3806,41 @@ a.button-secondary:hover {
   padding-left: var(--space-4);
 }
 
+/* ---------- Candidate import (spec 0022) ----------
+   Spec 0021's dialog layout: the column keys in the monospace of business ids, each rule wrapping beside it; the
+   confirmation's long sentence wraps with the box at its first line; the refusal list as Move several's. */
+.import-columns-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.import-columns {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.import-columns code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.import-form .form-check {
+  align-items: flex-start;
+}
+
+.import-form .form-check input {
+  margin-top: 0.15em;
+}
+
+.import-form input[type='file'] {
+  max-width: 100%;
+}
+
+.import-refused ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+
 .history-batch {
   color: var(--color-text-muted);
   font-weight: 400;

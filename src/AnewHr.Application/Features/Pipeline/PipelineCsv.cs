@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using AnewHr.Application.Common.Csv;
 
 namespace AnewHr.Application.Features.Pipeline;
 
@@ -15,9 +16,9 @@ public enum CsvSeparator
 /// mark, one heading row, one row per given card in the given order, the nine columns of the spec's Clarify, RFC 4180
 /// quoting and CRLF row ends. Pure: no clock, no store, no culture — dates are the UTC date as <c>yyyy-MM-dd</c>.
 /// <para>Every cell passes <see cref="Cell"/>, which puts a leading <c>'</c> before a formula start (OWASP CSV
-/// injection), so a column added later cannot skip the guard. The row holds only what <see cref="PipelineCardView"/>
-/// holds — ids, a stage, a reason, dates — plus the position's business id and title; no name, contact data or free
-/// text exists here to be written.</para>
+/// injection; the one list of <see cref="CsvFormula"/>, shared with spec 0022's import), so a column added later
+/// cannot skip the guard. The row holds only what <see cref="PipelineCardView"/> holds — ids, a stage, a reason,
+/// dates — plus the position's business id and title; no name, contact data or free text exists here to be written.</para>
 /// </summary>
 public static class PipelineCsv
 {
@@ -38,12 +39,6 @@ public static class PipelineCsv
     public const string ActiveKey = "export.file.active";
 
     public const string ArchivedKey = "export.file.archived";
-
-    /// <summary>
-    /// The characters a spreadsheet may read as the start of a formula, the full-width forms included (spec 0021,
-    /// Clarify, Spreadsheet safety): <c>= + - @</c>, tab, carriage return, <c>＝ ＋ － ＠</c>.
-    /// </summary>
-    private static readonly char[] FormulaStarts = ['=', '+', '-', '@', '\t', '\r', '＝', '＋', '－', '＠'];
 
     private static readonly UTF8Encoding Utf8WithBom = new(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
 
@@ -90,7 +85,7 @@ public static class PipelineCsv
     public static string Cell(string value, char separator)
     {
         ArgumentNullException.ThrowIfNull(value);
-        string guarded = value.Length > 0 && FormulaStarts.Contains(value[0]) ? "'" + value : value;
+        string guarded = CsvFormula.Guarded(value);
         return guarded.AsSpan().IndexOfAny([separator, '"', '\n', '\r']) >= 0
             ? "\"" + guarded.Replace("\"", "\"\"", StringComparison.Ordinal) + "\""
             : guarded;

@@ -42,7 +42,8 @@ public sealed class AuditExportEntryTests
         AuditAction.ApplicationsExported.IsEngineAction().ShouldBeFalse();
         Enum.GetValues<AuditAction>().Where(a => a.IsExport()).ShouldBe([AuditAction.ApplicationsExported]);
         Enum.GetValues<AuditAction>().Count(a => a.IsEngineAction()).ShouldBe(5);
-        Enum.GetValues<AuditAction>().ShouldAllBe(a => a.IsApplicationDecision() || a.IsEngineAction() || a.IsExport());
+        // Amended by plan 0022 (A-11): spec 0022's import is a fourth family of actions; every action still belongs to one.
+        Enum.GetValues<AuditAction>().ShouldAllBe(a => a.IsApplicationDecision() || a.IsEngineAction() || a.IsExport() || a.IsImport());
         Should.Throw<ArgumentException>(() => AuditLogEntry.ForEngine(Guid.CreateVersion7(), Tenant, Guid.CreateVersion7(), AuditAction.ApplicationsExported, Now));
     }
 

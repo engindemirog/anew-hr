@@ -16,7 +16,7 @@ public sealed record GetCandidateQuery(Guid CandidateId) : IRequest<CandidateDet
 
 /// <summary>
 /// <see cref="Version"/> goes back with a consent change (Requirement 5). <see cref="RetentionEnded"/> is
-/// computed for today's UTC date. Applications newest first.
+/// computed for today's UTC date. Applications newest first. <see cref="AddedByImport"/>: created by a CSV import (spec 0022).
 /// </summary>
 public sealed record CandidateDetails(
     Guid Id,
@@ -31,7 +31,8 @@ public sealed record CandidateDetails(
     bool RetentionEnded,
     DateTimeOffset CreatedAt,
     uint Version,
-    IReadOnlyList<CandidateApplication> Applications)
+    IReadOnlyList<CandidateApplication> Applications,
+    bool AddedByImport)
 {
     /// <summary>Personal data: a log line names the candidate by business id only (AC-9).</summary>
     public override string ToString() => $"{nameof(CandidateDetails)} {{ Id = {Id}, BusinessId = {BusinessId} }}";

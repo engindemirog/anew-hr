@@ -119,4 +119,52 @@ public sealed class TextCatalogueTests
             export.ShouldContain(key);
         }
     }
+
+    /// <summary>
+    /// Spec 0022 (plan A-3): the import texts sit together between the match texts and the comparison texts, use strict
+    /// placeholders only and are all in the bundled Turkish; every column key, row reason and file refusal has its text.
+    /// </summary>
+    [Fact]
+    public void S0022_the_import_texts_follow_the_match_before_the_comparison_with_strict_placeholders_only()
+    {
+        string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
+        string[] import = [.. keys.Where(k => k.StartsWith("import.", StringComparison.Ordinal))];
+
+        import.Length.ShouldBeGreaterThan(40);
+        int first = Array.IndexOf(keys, import[0]);
+        keys[first..(first + import.Length)].ShouldBe(import, "the spec's keys are listed together");
+        keys[first - 1].ShouldStartWith("match.");
+        keys[first + import.Length].ShouldStartWith("comparison.");
+        IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
+        IReadOnlyDictionary<string, string> turkish = new AnewHr.Infrastructure.Localization.EmbeddedBundledTexts().For("tr")!;
+        foreach (string key in import)
+        {
+            System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
+            turkish[key].ShouldNotBeNullOrWhiteSpace(key);
+        }
+
+        foreach (string column in AnewHr.Application.Features.Candidates.Import.ImportColumns.Keys)
+        {
+            import.ShouldContain($"import.column.{column}");
+        }
+
+        foreach (string reason in Enum.GetNames<AnewHr.Application.Features.Candidates.Import.ImportReason>())
+        {
+            import.ShouldContain($"import.reason.{reason}");
+        }
+
+        // Every code the reader and the command answer, read from their constants, plus the two the dialog adds.
+        IEnumerable<string> codes = new[] { typeof(AnewHr.Application.Features.Candidates.Import.CsvFileRefusal), typeof(AnewHr.Application.Common.Errors.ImportRefusedException) }
+            .SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            .Where(f => f.IsLiteral && f.GetRawConstantValue() is string value && value.StartsWith("import.", StringComparison.Ordinal))
+            .Select(f => ((string)f.GetRawConstantValue()!)["import.".Length..])
+            .Where(code => code is not "rows-refused" and not "too-many-applications");
+        foreach (string code in codes.Concat(["position-not-open", "not-found"]))
+        {
+            import.ShouldContain($"import.refusal.{code}");
+        }
+
+        import.ShouldContain("import.refusal.too-many-applications_one");
+        import.ShouldContain("import.refusal.too-many-applications_other");
+    }
 }

@@ -14,8 +14,13 @@ public sealed class ApplicationChangeRecord : ITenantOwned
     {
     }
 
-    public ApplicationChangeRecord(Guid id, Guid tenantId, Guid actorUserId, Guid applicationId, Guid candidateId, Guid positionId, ApplicationChangeKind kind, DateTimeOffset at, ApplicationStage newStage)
+    public ApplicationChangeRecord(Guid id, Guid tenantId, Guid actorUserId, Guid applicationId, Guid candidateId, Guid positionId, ApplicationChangeKind kind, DateTimeOffset at, ApplicationStage newStage, Guid? importEntryId = null)
     {
+        if (importEntryId is not null && kind != ApplicationChangeKind.Created)
+        {
+            throw new ArgumentException("Only a creation names the import that made it.", nameof(importEntryId));
+        }
+
         Id = id;
         TenantId = tenantId;
         ActorUserId = actorUserId;
@@ -25,6 +30,7 @@ public sealed class ApplicationChangeRecord : ITenantOwned
         Kind = kind;
         At = at;
         NewStage = newStage;
+        ImportEntryId = importEntryId;
     }
 
     public Guid Id { get; }
@@ -44,4 +50,10 @@ public sealed class ApplicationChangeRecord : ITenantOwned
     public DateTimeOffset At { get; }
 
     public ApplicationStage NewStage { get; }
+
+    /// <summary>
+    /// The audit log entry of the import that created it (spec 0022, Clarify, Recorded): set only on
+    /// <see cref="ApplicationChangeKind.Created"/> of an imported application; empty for one recorded by hand.
+    /// </summary>
+    public Guid? ImportEntryId { get; }
 }

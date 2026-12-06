@@ -227,8 +227,9 @@ public sealed class CandidatePersistenceTests(PostgresFixture postgres) : IClass
             }
         }
 
-        columns["candidate_change_records"].ShouldBe(["id", "tenant_id", "actor_user_id", "candidate_id", "kind", "at", "old_consent_status", "new_consent_status"], ignoreOrder: true);
-        columns["application_change_records"].ShouldBe(["id", "tenant_id", "actor_user_id", "application_id", "candidate_id", "position_id", "kind", "at", "new_stage"], ignoreOrder: true);
+        // Spec 0022 adds the import entry a creation by import names: an id, no personal data.
+        columns["candidate_change_records"].ShouldBe(["id", "tenant_id", "actor_user_id", "candidate_id", "kind", "at", "old_consent_status", "new_consent_status", "import_entry_id"], ignoreOrder: true);
+        columns["application_change_records"].ShouldBe(["id", "tenant_id", "actor_user_id", "application_id", "candidate_id", "position_id", "kind", "at", "new_stage", "import_entry_id"], ignoreOrder: true);
         // Spec 0011 adds the archive reason (one of six codes) and two system times to an application, and the
         // audit log: ids, the business id, stages, the reason and its own time; the rationale in its own table.
         columns["applications"].ShouldBe(["id", "tenant_id", "candidate_id", "position_id", "stage", "masked", "applied_at", "created_by_user_id", "stage_changed_at", "archived_at", "archive_reason"], ignoreOrder: true);
