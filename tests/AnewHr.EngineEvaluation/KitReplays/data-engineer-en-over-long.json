@@ -1,0 +1,13 @@
+{
+  "description": "A question over 500 characters and a listen-for line under 10 are set aside by the rules.",
+  "cv": "data-engineer-en.txt",
+  "criteria": [
+    { "number": 1, "text": "Streaming data pipelines", "note": "Ask about scale.", "passages": ["Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."] },
+    { "number": 3, "text": "Python", "note": "Read the CV.", "passages": [] }
+  ],
+  "answer": { "suggestions": [
+    { "criterionNumber": 1, "question": "Describe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineDescribe the pipelineand more?", "listenFor": "Names volumes, peaks and how they were measured." },
+    { "criterionNumber": 3, "question": "Which Python libraries do you use for data work, and why?", "listenFor": "Names." }
+  ] },
+  "expected": { "readable": true, "kept": [], "rules": 2, "protected": 0 }
+}

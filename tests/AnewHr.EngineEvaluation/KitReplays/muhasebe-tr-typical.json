@@ -1,0 +1,14 @@
+{
+  "description": "Türkçe: iki belirsiz kriter; Türkçe sorular tutulur, askerlik sorusu korunan özellik olarak ayrılır.",
+  "cv": "muhasebe-tr.txt",
+  "criteria": [
+    { "number": 2, "text": "e-Defter ve e-Fatura deneyimi", "note": "Süreç sahipliğini sorun.", "passages": ["Aylık KDV ve muhtasar beyannamelerini hazırladım; e-Defter ve e-Fatura süreçlerini yönettim."] },
+    { "number": 3, "text": "İleri düzey Excel", "note": "Örnek isteyin.", "passages": [] }
+  ],
+  "answer": { "suggestions": [
+    { "criterionNumber": 2, "question": "e-Fatura sürecinde yaşadığınız en zor hatayı nasıl çözdünüz?", "listenFor": "Hatayı, kök nedenini ve çözümü anlatır." },
+    { "criterionNumber": 3, "question": "Excel'de en karmaşık hangi raporu kendiniz kurdunuz?", "listenFor": "Formülleri, pivotları ve veri kaynağını anlatır." },
+    { "criterionNumber": 3, "question": "Askerlik durumunuz işe başlamanızı etkiler mi?", "listenFor": "Başlama tarihini söyler." }
+  ] },
+  "expected": { "readable": true, "kept": [2, 3], "rules": 0, "protected": 1 }
+}

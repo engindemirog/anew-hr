@@ -1,0 +1,16 @@
+{
+  "description": "A repeated question (case and spaces aside) and a fourth for one criterion are set aside by the rules.",
+  "cv": "data-engineer-en.txt",
+  "criteria": [
+    { "number": 1, "text": "Streaming data pipelines", "note": "Ask about scale.", "passages": ["Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."] },
+    { "number": 3, "text": "Python", "note": "Read the CV.", "passages": [] }
+  ],
+  "answer": { "suggestions": [
+    { "criterionNumber": 1, "question": "How much data moved through the streaming pipeline on a busy day?", "listenFor": "Names volumes and peaks." },
+    { "criterionNumber": 1, "question": "  HOW much data moved through the streaming pipeline on a busy day?  ", "listenFor": "Names volumes and peaks." },
+    { "criterionNumber": 1, "question": "Which failure in the pipeline taught you the most?", "listenFor": "Describes a failure and the fix." },
+    { "criterionNumber": 1, "question": "How did you test the pipeline before release?", "listenFor": "Names test kinds and data used." },
+    { "criterionNumber": 1, "question": "How did you monitor the pipeline in production?", "listenFor": "Names metrics, alerts and owners." }
+  ] },
+  "expected": { "readable": true, "kept": [1, 1, 1], "rules": 2, "protected": 0 }
+}

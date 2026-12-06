@@ -1,0 +1,10 @@
+{
+  "description": "An answer with no suggestion is read and stores an empty list (the card says no usable question).",
+  "cv": "data-engineer-en.txt",
+  "criteria": [
+    { "number": 1, "text": "Streaming data pipelines", "note": "Ask about scale.", "passages": ["Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."] },
+    { "number": 3, "text": "Python", "note": "Read the CV.", "passages": [] }
+  ],
+  "answer": { "suggestions": [] },
+  "expected": { "readable": true, "kept": [], "rules": 0, "protected": 0 }
+}

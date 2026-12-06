@@ -243,3 +243,21 @@ namespace AnewHr.ArchitectureTests.Planted.InterviewKitPrompt
             AnewHr.Application.Common.Engine.PromptText.FromMatchPassages(row);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.KitWriters
+{
+    // Spec 0018, AC-6, AC-7 and AC-9: a second writer of the interview kit's records, outside its write paths.
+    public sealed class PlantedKitSealer(AnewHr.Application.Common.Security.IKitSuggestionSealer sealer)
+    {
+        public byte[] Seal(byte[] words, Guid tenantId) => sealer.Seal(words, new AnewHr.Application.Common.Security.KitSuggestionBinding(tenantId, Guid.Empty, Guid.Empty));
+    }
+
+    public sealed class PlantedKitStore(AnewHr.Application.Common.Persistence.IInterviewKitRepository repository)
+    {
+        public void Store(AnewHr.Domain.CandidateEngine.InterviewQuestionRun run) => repository.AddRun(run, [], []);
+
+        public void Decide(AnewHr.Domain.CandidateEngine.InterviewQuestionDecision decision) => repository.AddDecision(decision, null);
+
+        public void Score(AnewHr.Domain.CandidateEngine.InterviewScorecard scorecard) => repository.AddScorecard(scorecard, [], []);
+    }
+}

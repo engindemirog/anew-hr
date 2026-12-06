@@ -257,6 +257,34 @@ public sealed class InterviewKitEndpointTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
+    public async Task AC4_AC8_the_last_retention_day_still_asks_and_the_day_after_refuses_and_shows_nothing()
+    {
+        await using MatchInstall install = await MatchInstall.CreateAsync(postgres.NewInstallation());
+        var kits = new KitApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        MatchInstall.Ready ready = await install.ReadyAsync(sena, retentionEndsOn: CandidateApi.Iso(install.Pipeline.Candidates.Today.AddDays(1)));
+
+        install.Positions.Clock.Advance(TimeSpan.FromDays(1)); // the retention ends today: still asked
+        sena = await install.TokenAsync("sena@acme.test");
+        await kits.SuggestedAsync(sena, ready.Application);
+        ApiResult submitted = await kits.SubmitAsync(
+            sena, ready.Application, kits.Today, null, (ready.CriterionIds[0], "NotCovered", null), (ready.CriterionIds[1], "NotCovered", null), (ready.CriterionIds[2], "NotCovered", null));
+        Guid scorecard = submitted.Json.GetProperty("myScorecardId").GetGuid();
+        install.Positions.Clock.Advance(TimeSpan.FromDays(1)); // it ended yesterday
+        sena = await install.TokenAsync("sena@acme.test");
+
+        ApiResult refused = await kits.SuggestAsync(sena, ready.Application);
+        (refused.Status, refused.Code).ShouldBe((HttpStatusCode.Conflict, "kit.retention-ended"));
+        install.Provider.Calls.ShouldBe(2);
+        ApiResult read = await kits.GetAsync(sena, ready.Application);
+        read.Json.GetProperty("retentionEnded").GetBoolean().ShouldBeTrue();
+        (KitApi.Groups(read).Length, read.Json.GetProperty("scorecards").GetArrayLength()).ShouldBe((0, 0));
+        read.Body.ShouldNotContain(KitApi.FirstQuestion);
+        ApiResult scorecardRead = await kits.ScorecardAsync(sena, scorecard);
+        (scorecardRead.Status, scorecardRead.Code).ShouldBe((HttpStatusCode.Conflict, "kit.retention-ended"));
+    }
+
+    [Fact]
     public async Task AC4_a_second_request_while_one_runs_is_already_running_and_reaches_no_engine()
     {
         await using MatchInstall install = await MatchInstall.CreateAsync(postgres.NewInstallation());
