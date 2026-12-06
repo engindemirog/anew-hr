@@ -78,8 +78,9 @@ public sealed partial class MaskedViewTests
     public void The_pipeline_card_holds_exactly_the_masked_fields_the_stage_dates_and_the_archive_state()
     {
         typeof(PipelineCardView).GetProperties().Select(p => p.Name).ShouldBe(
-            ["Id", "CandidateBusinessId", "Stage", "Masked", "AppliedAt", "InStageSince", "Archived", "ArchivedAt", "ArchiveReason"],
+            ["Id", "CandidateBusinessId", "Stage", "Masked", "AppliedAt", "InStageSince", "Archived", "ArchivedAt", "ArchiveReason", "Version", "RetentionEnded"],
             ignoreOrder: true);
+        typeof(PipelineCardView).GetProperty(nameof(PipelineCardView.RetentionEnded))!.PropertyType.ShouldBe(typeof(bool), "a flag, never the date (spec 0020)");
         typeof(IPipelineRepository).GetMethod(nameof(IPipelineRepository.ListForPositionAsync))!.ReturnType
             .ShouldBe(typeof(Task<IReadOnlyList<PipelineCardView>>));
     }
@@ -90,6 +91,12 @@ public sealed partial class MaskedViewTests
         PersonalDataMembers(typeof(PipelineCardView)).ShouldBeEmpty();
         PersonalDataMembers(typeof(PositionPipelineView)).ShouldBeEmpty();
         PersonalDataMembers(typeof(PipelineApplication)).ShouldBeEmpty();
+
+        // Spec 0020, AC-5 and AC-7 (S2): a bulk move answers a count and a stage; its refusal list ids, business ids and codes only.
+        PersonalDataMembers(typeof(BulkMoveView)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(AnewHr.Application.Common.Errors.BulkMoveRefusal)).ShouldBeEmpty();
+        typeof(BulkMoveView).GetProperties().Select(p => p.Name).ShouldBe(["Moved", "Stage"], ignoreOrder: true);
+        typeof(AnewHr.Application.Common.Errors.BulkMoveRefusal).GetProperties().Select(p => p.Name).ShouldBe(["ApplicationId", "BusinessId", "Code"], ignoreOrder: true);
 
         // The history says who decided: a member of staff (spec 0011, Requirement 6), never the candidate.
         PersonalDataMembers(typeof(HistoryLineView)).ShouldBe(["HistoryLineView.ActorName"]);
