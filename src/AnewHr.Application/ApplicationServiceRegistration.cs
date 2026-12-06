@@ -14,6 +14,9 @@ public static class ApplicationServiceRegistration
     {
         Assembly assembly = Assembly.GetExecutingAssembly();
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<IIntegrationRateLimiter, IntegrationRateLimiter>();
+        services.AddScoped<IntegrationCaller>();
+        services.AddScoped<IIntegrationCaller>(provider => provider.GetRequiredService<IntegrationCaller>());
         services.AddHttpContextAccessor();
         services.AddScoped<Features.Users.UserAdministration>();
         services.AddScoped<Features.Positions.Rules.PositionVisibility>();
