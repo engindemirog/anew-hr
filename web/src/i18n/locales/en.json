@@ -677,7 +677,7 @@
     "archivedCardName": "Application #{{businessId}}, archived from {{stage}}",
     "archived": "Archived ({{count}})",
     "archivedOn": "Archived {{date}}",
-    "notice": "Identity stays hidden until an unmask is approved. Every move and every archive needs a rationale; no candidate is removed silently."
+    "notice": "Identity stays hidden until an unmask is approved. Every move records its reason, every archive a written rationale; no candidate is removed silently."
   },
   "application": {
     "heading": "Application",
@@ -698,7 +698,7 @@
     "appliedOn": "Applied on",
     "archiveReason": "Archive reason",
     "decision": "Human decision",
-    "decisionText": "The engine only suggests and explains; no candidate is rejected automatically. Every decision needs your rationale.",
+    "decisionText": "The engine only suggests and explains; no candidate is rejected automatically. Every decision records your reason.",
     "actions": "Decisions",
     "moveTo": "Move to {{stage}}",
     "moveBack": "Move back to {{stage}}",
@@ -1198,6 +1198,53 @@
     "replaceBody": "The earlier one stays on record.",
     "replaceConfirm": "Replace",
     "submitted": "Scorecard submitted."
+  },
+  "moveReason": {
+    "MeetsMustHaves": "Meets the must-have criteria",
+    "PointsToClarify": "Points to clarify in an interview",
+    "InterviewPositive": "Positive interview assessment",
+    "ReferencesChecked": "References checked",
+    "OfferAccepted": "Offer accepted",
+    "ProcessCompleted": "Hiring process completed",
+    "Other": "Other"
+  },
+  "moveDialog": {
+    "note": "Note",
+    "noteOptional": "Note (optional)",
+    "noteRequired": "Write a note: “Other” needs one."
+  },
+  "moveSeveral": {
+    "open": "Move several",
+    "openLabel": "Move several from {{stage}}",
+    "title": "Move several — {{from}} → {{to}}",
+    "applications": "Applications",
+    "selectAll": "Select all (ticks {{count}})",
+    "option": "#{{businessId}} · {{profile}} · {{applied}}",
+    "retentionEnded": "Retention period ended",
+    "selected": "{{count}} selected (at most {{max}})",
+    "atLimit": "At most {{max}} at once.",
+    "noneTicked": "Tick at least one application.",
+    "submit_one": "Move {{count}} application",
+    "submit_other": "Move {{count}} applications",
+    "moving": "Moving…",
+    "refused": "Nothing was moved. These applications could not move; untick them or reload:",
+    "refusedLine": "#{{businessId}} — {{reason}}",
+    "refusedUnknown": "An application you cannot see — {{reason}}",
+    "reasonChanged": "changed meanwhile",
+    "reasonArchived": "archived",
+    "reasonNotInStage": "no longer in this stage",
+    "reasonRetentionEnded": "retention period ended",
+    "reasonOtherPosition": "belongs to another position",
+    "reasonNotFound": "not found",
+    "reload": "Reload",
+    "serverError": "The applications could not be moved. Please try again.",
+    "done_one": "{{count}} application moved to {{stage}}.",
+    "done_other": "{{count}} applications moved to {{stage}}."
+  },
+  "moveHistory": {
+    "moved": "Moved {{from}} → {{to}} — {{reason}}",
+    "batch_one": "in a batch of {{count}}",
+    "batch_other": "in a batch of {{count}}"
   },
   "cv": {
     "title": "CV",

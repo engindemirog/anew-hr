@@ -677,7 +677,7 @@
     "archivedCardName": "Başvuru #{{businessId}}, {{stage}} aşamasından arşivlendi",
     "archived": "Arşivlenenler ({{count}})",
     "archivedOn": "Arşivlendi: {{date}}",
-    "notice": "Kimlik, maske açma onaylanana kadar gizli kalır. Her aşama değişikliği ve her arşivleme gerekçe ister; sessiz eleme yoktur."
+    "notice": "Kimlik, maske açma onaylanana kadar gizli kalır. Her aşama değişikliği nedenini, her arşivleme yazılı gerekçesini kaydeder; sessiz eleme yoktur."
   },
   "application": {
     "heading": "Başvuru",
@@ -698,7 +698,7 @@
     "appliedOn": "Başvuru tarihi",
     "archiveReason": "Arşivleme nedeni",
     "decision": "İnsan kararı",
-    "decisionText": "Motor yalnız önerir ve gerekçelendirir; hiçbir aday otomatik elenmez. Her karar sizin gerekçenizi ister.",
+    "decisionText": "Motor yalnız önerir ve gerekçelendirir; hiçbir aday otomatik elenmez. Her karar sizin nedeninizi kaydeder.",
     "actions": "Kararlar",
     "moveTo": "{{stage}} aşamasına taşı",
     "moveBack": "{{stage}} aşamasına geri al",
@@ -1198,6 +1198,53 @@
     "replaceBody": "Önceki form kayıtta kalır.",
     "replaceConfirm": "Değiştir",
     "submitted": "Değerlendirme formu gönderildi."
+  },
+  "moveReason": {
+    "MeetsMustHaves": "Olmazsa olmaz kriterleri karşılıyor",
+    "PointsToClarify": "Mülakatta netleşecek noktalar var",
+    "InterviewPositive": "Mülakat değerlendirmesi olumlu",
+    "ReferencesChecked": "Referanslar kontrol edildi",
+    "OfferAccepted": "Teklif kabul edildi",
+    "ProcessCompleted": "İşe alım süreci tamamlandı",
+    "Other": "Diğer"
+  },
+  "moveDialog": {
+    "note": "Not",
+    "noteOptional": "Not (isteğe bağlı)",
+    "noteRequired": "Bir not yazın: “Diğer” not ister."
+  },
+  "moveSeveral": {
+    "open": "Toplu taşı",
+    "openLabel": "{{stage}} aşamasından toplu taşı",
+    "title": "Toplu taşı — {{from}} → {{to}}",
+    "applications": "Başvurular",
+    "selectAll": "Tümünü seç ({{count}} başvuru)",
+    "option": "#{{businessId}} · {{profile}} · {{applied}}",
+    "retentionEnded": "Saklama süresi doldu",
+    "selected": "{{count}} seçili (en çok {{max}})",
+    "atLimit": "Bir seferde en çok {{max}}.",
+    "noneTicked": "En az bir başvuru seçin.",
+    "submit_one": "{{count}} başvuruyu taşı",
+    "submit_other": "{{count}} başvuruyu taşı",
+    "moving": "Taşınıyor…",
+    "refused": "Hiçbir başvuru taşınmadı. Şu başvurular taşınamadı; seçimlerini kaldırın ya da yeniden yükleyin:",
+    "refusedLine": "#{{businessId}} — {{reason}}",
+    "refusedUnknown": "Göremediğiniz bir başvuru — {{reason}}",
+    "reasonChanged": "bu arada değişti",
+    "reasonArchived": "arşivlendi",
+    "reasonNotInStage": "artık bu aşamada değil",
+    "reasonRetentionEnded": "saklama süresi doldu",
+    "reasonOtherPosition": "başka bir pozisyona ait",
+    "reasonNotFound": "bulunamadı",
+    "reload": "Yeniden yükle",
+    "serverError": "Başvurular taşınamadı. Lütfen yeniden deneyin.",
+    "done_one": "{{count}} başvuru {{stage}} aşamasına taşındı.",
+    "done_other": "{{count}} başvuru {{stage}} aşamasına taşındı."
+  },
+  "moveHistory": {
+    "moved": "{{from}} → {{to}} taşındı — {{reason}}",
+    "batch_one": "{{count}} başvuruluk toplu taşımada",
+    "batch_other": "{{count}} başvuruluk toplu taşımada"
   },
   "cv": {
     "title": "Özgeçmiş",

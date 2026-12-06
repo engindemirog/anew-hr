@@ -3723,3 +3723,63 @@ a.button-secondary:hover {
   border-top: 1px solid var(--color-border);
   overflow-wrap: anywhere;
 }
+
+/* Spec 0020: Move several — a small secondary button in the column head, beside the title and count. */
+.pipeline-move-several {
+  align-self: flex-start;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.move-several-select-all {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+}
+
+.move-several-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* A row may wrap on a narrow screen; the business id never breaks inside. */
+.move-several-list .checkbox-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.move-several-list input[type='checkbox'] {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+}
+
+.move-several-unavailable {
+  color: var(--color-text-muted);
+}
+
+.move-several-why {
+  font-style: italic;
+}
+
+.move-several-count {
+  margin-top: var(--space-2);
+}
+
+.move-several-refused ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+
+.history-batch {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}

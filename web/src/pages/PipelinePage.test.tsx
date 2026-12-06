@@ -99,7 +99,7 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
   it('shows the notice strip with the lock', async () => {
     show();
 
-    const notice = await screen.findByText('Identity stays hidden until an unmask is approved. Every move and every archive needs a rationale; no candidate is removed silently.');
+    const notice = await screen.findByText('Identity stays hidden until an unmask is approved. Every move records its reason, every archive a written rationale; no candidate is removed silently.');
     expect(notice.parentElement).toHaveClass('pipeline-notice');
     expect(notice.parentElement!.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });

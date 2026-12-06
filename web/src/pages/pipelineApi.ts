@@ -13,6 +13,30 @@ export const ARCHIVE_REASONS: ArchiveReason[] = ['DoesNotMeetCriteria', 'Candida
 
 export type HistoryAction = 'Added' | 'Moved' | 'Archived' | 'Restored';
 
+/** Why a forward move was made (spec 0020): a fixed list per target stage; Other needs a note. */
+export type MoveReason = 'MeetsMustHaves' | 'PointsToClarify' | 'InterviewPositive' | 'ReferencesChecked' | 'OfferAccepted' | 'ProcessCompleted' | 'Other';
+
+const REASONS_FOR: Partial<Record<ApplicationStage, MoveReason[]>> = {
+  Interview: ['MeetsMustHaves', 'PointsToClarify', 'Other'],
+  Offer: ['InterviewPositive', 'ReferencesChecked', 'Other'],
+  Outcome: ['OfferAccepted', 'ProcessCompleted', 'Other'],
+};
+
+/** The reasons of a forward move into <code>target</code>, in the order shown; none for Screening (spec 0020, Clarify). */
+export function moveReasonsFor(target: ApplicationStage): MoveReason[] {
+  return REASONS_FOR[target] ?? [];
+}
+
+/** The most applications one Move several sends (spec 0020, Limits). */
+export const BULK_MAX = 50;
+
+/** One application a bulk move refused, and why (spec 0020, AC-5): a business id only for one the person may see. */
+export interface BulkRefusal {
+  applicationId: string;
+  businessId: string | null;
+  code: string;
+}
+
 /** One application on the Pipeline screen, masked for every role (spec 0011, Requirement 9). */
 export interface PipelineCard {
   id: string;
@@ -24,6 +48,10 @@ export interface PipelineCard {
   archived: boolean;
   archivedAt: string | null;
   archiveReason: ArchiveReason | null;
+  /** Spec 0020: sent back with a bulk move; a card from an older board is refused as changed meanwhile. */
+  version: number;
+  /** Spec 0020: the candidate's retention end has passed (a flag, never the date): not selectable in Move several. */
+  retentionEnded: boolean;
 }
 
 export interface PositionPipeline {
@@ -43,6 +71,10 @@ export interface HistoryLine {
   toStage: ApplicationStage;
   archiveReason: ArchiveReason | null;
   rationale: string | null;
+  /** Spec 0020: a forward move's reason (its note is the rationale); none for older lines and every other action. */
+  moveReason?: MoveReason | null;
+  /** Spec 0020: how many applications the bulk move this line belongs to moved; none for a single move. */
+  batchSize?: number | null;
 }
 
 export interface ApplicationDetails {
@@ -93,8 +125,15 @@ export function rationaleLength(text: string): number {
 }
 
 export const pipelineApi = {
-  move: (api: ApiClient, application: ApplicationDetails, toStage: ApplicationStage, rationale: string) =>
-    api.request<ApplicationDetails>(`${applicationUrl(application.id)}/moves`, { method: 'POST', body: { toStage, rationale, version: application.version } }),
+  /** A forward move sends its reason and its note as <code>rationale</code>; a step back its rationale and no reason (spec 0020). */
+  move: (api: ApiClient, application: ApplicationDetails, toStage: ApplicationStage, rationale: string, reason: MoveReason | null = null) =>
+    api.request<ApplicationDetails>(`${applicationUrl(application.id)}/moves`, {
+      method: 'POST',
+      body: reason === null ? { toStage, rationale, version: application.version } : { toStage, reason, rationale, version: application.version },
+    }),
+  /** Spec 0020: 1–50 applications of one stage one step forward with one reason; all or none. */
+  moveSeveral: (api: ApiClient, positionId: string, fromStage: ApplicationStage, items: Array<{ applicationId: string; version: number }>, reason: MoveReason | null, note: string) =>
+    api.request<{ moved: number; stage: ApplicationStage }>(`${pipelineUrl(positionId)}/moves`, { method: 'POST', body: { fromStage, items, reason, note } }),
   archive: (api: ApiClient, application: ApplicationDetails, reason: ArchiveReason | null, rationale: string) =>
     api.request<ApplicationDetails>(`${applicationUrl(application.id)}/archive`, { method: 'POST', body: { reason, rationale, version: application.version } }),
   restore: (api: ApiClient, application: ApplicationDetails, rationale: string) =>

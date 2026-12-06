@@ -68,4 +68,23 @@ public sealed class TextCatalogueTests
             System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
         }
     }
+
+    [Fact]
+    public void S0020_the_move_reason_texts_follow_the_interview_kit_before_the_cv_texts_with_strict_placeholders_only()
+    {
+        string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
+        string[] groups = ["moveReason.", "moveDialog.", "moveSeveral.", "moveHistory."];
+        string[] moves = [.. keys.Where(k => groups.Any(g => k.StartsWith(g, StringComparison.Ordinal)))];
+
+        moves.Length.ShouldBe(39);
+        int first = Array.IndexOf(keys, moves[0]);
+        keys[first..(first + moves.Length)].ShouldBe(moves, "the spec's keys are listed together");
+        keys[first - 1].ShouldStartWith("scorecard.");
+        keys[first + moves.Length].ShouldStartWith("cv.");
+        IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
+        foreach (string key in moves)
+        {
+            System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
+        }
+    }
 }

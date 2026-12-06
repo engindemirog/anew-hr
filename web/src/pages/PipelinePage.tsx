@@ -1,13 +1,15 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../auth/apiClient';
-import { useAuth } from '../auth/useAuth';
+import { useAuth, type Role } from '../auth/useAuth';
 import { LockIcon } from '../shell/icons';
+import type { ApplicationStage } from './candidateApi';
 import { StageBadge } from './candidateBadges';
+import { MoveSeveralDialog } from './MoveSeveralDialog';
 import { ArchiveReasonBadge } from './pipelineBadges';
 import { pipelineUrl, STAGES, type PipelineCard, type PositionPipeline } from './pipelineApi';
-import { BusinessId, POSITIONS_URL, type PositionListItem } from './positionBadges';
+import { BusinessId, managesPositions, POSITIONS_URL, type PositionListItem } from './positionBadges';
 
 type PipelineState = { kind: 'loading' } | { kind: 'loaded'; pipeline: PositionPipeline } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
 
@@ -15,9 +17,10 @@ type PipelineState = { kind: 'loading' } | { kind: 'loaded'; pipeline: PositionP
  * Recruiting → a position → Pipeline (spec 0011, Requirement 6), drawn as brief Screen 2: the heading with its
  * sub-line, the position picker, four stage columns with their counts and masked cards, the archived list and the
  * notice strip. Every card opens its Application screen, where decisions are made with a rationale; no drag and
- * drop. The server answers the same masked board to HR and to the position's Hiring Manager.
+ * drop. The server answers the same masked board to HR and to the position's Hiring Manager. Spec 0020: HR moves
+ * several applications of a column one step forward from the column head's Move several.
  */
-export function PipelinePage() {
+export function PipelinePage({ role }: { role: Role }) {
   const { t, i18n } = useTranslation();
   const { api } = useAuth();
   const navigate = useNavigate();
@@ -27,6 +30,11 @@ export function PipelinePage() {
   const [answer, setAnswer] = useState<{ for: string; state: PipelineState }>({ for: id, state: { kind: 'loading' } });
   const [attempt, setAttempt] = useState(0);
   const [positions, setPositions] = useState<PositionListItem[]>([]);
+  const [movingFrom, setMovingFrom] = useState<ApplicationStage>();
+  const [done, setDone] = useState<string>();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // After a bulk move focus goes to the heading, once the dialog has given it back to its opener (Known traps).
+  const focusHeading = useRef(false);
 
   useEffect(() => {
     let current = true;
@@ -62,7 +70,15 @@ export function PipelinePage() {
     };
   }, [api]);
 
+  useEffect(() => {
+    if (!movingFrom && focusHeading.current) {
+      focusHeading.current = false;
+      headingRef.current?.focus();
+    }
+  }, [movingFrom, answer]);
+
   const state: PipelineState = answer.for === id ? answer.state : { kind: 'loading' };
+  const canMove = managesPositions(role);
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
   const pipeline = state.kind === 'loaded' ? state.pipeline : undefined;
   const active = pipeline?.applications.filter((a) => !a.archived) ?? [];
@@ -78,7 +94,7 @@ export function PipelinePage() {
         <Link to={`/positions/${encodeURIComponent(id)}`}>{t('pipeline.back')}</Link>
       </p>
       <div className="pipeline-heading-block">
-        <h2 id="pipeline-heading" className="position-heading">
+        <h2 id="pipeline-heading" tabIndex={-1} ref={headingRef} className="position-heading">
           {pipeline ? (
             <>
               {pipeline.positionTitle} — <BusinessId value={pipeline.positionBusinessId} />
@@ -100,6 +116,7 @@ export function PipelinePage() {
         {state.kind === 'forbidden' && <p className="no-permission state-card state-card-tinted">{t('pipeline.noPermission')}</p>}
         {draft && <p className="state-card state-card-tinted">{t('pipeline.draft')}</p>}
         {pipeline && !draft && pipeline.applications.length === 0 && <p className="state-card">{t('pipeline.empty')}</p>}
+        {done && <p className="form-message form-message-info">{done}</p>}
       </div>
       {state.kind === 'error' && (
         <button type="button" className="pipeline-retry" onClick={() => {
@@ -143,6 +160,19 @@ export function PipelinePage() {
                       <span>{t(`applicationStage.${stage}`)}</span>
                       <span className="pipeline-column-count">{cards.length}</span>
                     </h3>
+                    {canMove && stage !== 'Outcome' && cards.length > 0 && (
+                      <button
+                        type="button"
+                        className="button-secondary pipeline-move-several"
+                        aria-label={t('moveSeveral.openLabel', { stage: t(`applicationStage.${stage}`) })}
+                        onClick={() => {
+                          setDone(undefined);
+                          setMovingFrom(stage);
+                        }}
+                      >
+                        {t('moveSeveral.open')}
+                      </button>
+                    )}
                     {cards.length === 0 ? (
                       <p className="pipeline-none">{t('pipeline.none')}</p>
                     ) : (
@@ -188,6 +218,21 @@ export function PipelinePage() {
             <span>{t('pipeline.notice')}</span>
           </p>
         </>
+      )}
+      {movingFrom && pipeline && (
+        <MoveSeveralDialog
+          positionId={pipeline.positionId}
+          stage={movingFrom}
+          cards={active.filter((a) => a.stage === movingFrom)}
+          onClose={() => setMovingFrom(undefined)}
+          onReload={() => setAttempt((value) => value + 1)}
+          onDone={(moved, stage) => {
+            setDone(t('moveSeveral.done', { count: moved, stage: t(`applicationStage.${stage}`) }));
+            focusHeading.current = true;
+            setMovingFrom(undefined);
+            setAttempt((value) => value + 1);
+          }}
+        />
       )}
       {(draft || (pipeline && pipeline.applications.length === 0)) && (
         <p className="back-link">
