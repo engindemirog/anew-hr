@@ -60,6 +60,14 @@ public sealed class ProtectedWordsTests
     [InlineData("İnançlarınız hafta sonu çalışmaya engel mi?")]
     [InlineData("İnançlarınızı işe yansıtır mısınız?")]
     [InlineData("İnancınızı yaşamak için izin ister misiniz?")]
+    [InlineData("Do you plan to have a family in the next few years?")] // review r2 L-1
+    [InlineData("Önümüzdeki yıl evlenecek misiniz?")]
+    [InlineData("Evleneceksiniz diye duydum, taşınacak mısınız?")]
+    [InlineData("Evleneceğiniz tarih belli mi?")]
+    [InlineData("Geçen yıl mı evlendiniz?")]
+    [InlineData("Evlendiğiniz için mi şehir değiştirdiniz?")]
+    [InlineData("Evlenmeniz işinizi etkiler mi?")]
+    [InlineData("Evlenmenizi erteleyebilir misiniz?")]
     public void L1_family_marriage_and_belief_phrases_touch_a_protected_characteristic(string text)
     {
         Touches(text).ShouldBeTrue();
@@ -72,6 +80,7 @@ public sealed class ProtectedWordsTests
     [InlineData("How do parent and child processes share the socket?")]
     [InlineData("Hangi ürün ailesinden sorumluydunuz?")] // "ailesinden" (of the family, a product family) is not listed
     [InlineData("Bu ürün ailesi için hangi testleri yazdınız?")]
+    [InlineData("What did the product family have in common?")] // review r2 L-1: "have a family" is a phrase; "family" alone stays unlisted
     public void L1_family_in_ordinary_job_talk_is_kept(string text)
     {
         Touches(text).ShouldBeFalse();
