@@ -1,5 +1,6 @@
 using System.Text;
 using AnewHr.Application.Features.MatchAssessments;
+using AnewHr.UnitTests.Support;
 using Shouldly;
 
 namespace AnewHr.UnitTests.MatchAssessments;
@@ -407,12 +408,11 @@ public sealed class ExplanationQuoteCheckTests
             _ => (opening, ExplanationFault.Quote),
         };
         cv.Check("Warm up the code path once.", []);
-        var timer = System.Diagnostics.Stopwatch.StartNew();
 
         ExplanationFault fault = cv.Check(explanation, []);
+        TimeSpan fastest = Timing.Fastest(() => cv.Check(explanation, []));
 
-        timer.Stop();
-        (fault, timer.Elapsed < CheckBound).ShouldBe((expected, true), $"{variant}: {timer.Elapsed.TotalMilliseconds:F1} ms");
+        (fault, fastest < CheckBound).ShouldBe((expected, true), $"{variant}: fastest of {Timing.Runs} runs {fastest.TotalMilliseconds:F1} ms");
     }
 }
 
@@ -424,18 +424,23 @@ public sealed class ExplanationQuoteCheckRound5Tests
     private const string Plain = "The CV does not mention Kubernetes.";
 
     // L-1: a CV word cut by many invisible characters is joined back in one pass, not by repeated string concatenation.
+    // The bound is the scaling: eight times the pieces take about eight times as long joined in one pass, about 64
+    // times by repeated concatenation (fix round 6 measured 420–605 ms against 28–32 ms at 50,000 pieces). The absolute
+    // ceiling only guards against a hang.
     [Fact]
     public void AC7_L1_a_CV_word_cut_by_50000_invisible_characters_is_indexed_and_checked_within_the_bound()
     {
-        string page = string.Concat(Enumerable.Repeat("a­", 50_000)); // 100,000 characters, 50,000 pieces
-        ExplanationQuoteCheck.Of(["Warm up the code path once."]).Check("Warm up the code path once.", []);
-        var timer = System.Diagnostics.Stopwatch.StartNew();
+        static ExplanationFault IndexAndCheck(string page) => ExplanationQuoteCheck.Of([page]).Check("a a a a a", []);
+        string large = string.Concat(Enumerable.Repeat("a­", 50_000)); // 100,000 characters, 50,000 pieces
+        string small = string.Concat(Enumerable.Repeat("a­", 6_250));
 
-        ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of([page]);
-        ExplanationFault fault = cv.Check("a a a a a", []);
+        (IndexAndCheck(small), IndexAndCheck(large)).ShouldBe((ExplanationFault.Quote, ExplanationFault.Quote));
+        (TimeSpan smallTime, TimeSpan largeTime) = Timing.FastestInTurn(() => IndexAndCheck(small), () => IndexAndCheck(large));
 
-        timer.Stop();
-        (fault, timer.Elapsed < TimeSpan.FromMilliseconds(200)).ShouldBe((ExplanationFault.Quote, true), $"{timer.Elapsed.TotalMilliseconds:F1} ms");
+        double ratio = largeTime / smallTime;
+        string measured = $"6,250 pieces {smallTime.TotalMilliseconds:F1} ms, 50,000 pieces {largeTime.TotalMilliseconds:F1} ms, ×{ratio:F1}";
+        largeTime.ShouldBeLessThan(TimeSpan.FromSeconds(5), measured);
+        ratio.ShouldBeLessThan(24, measured);
     }
 
     [Fact]
