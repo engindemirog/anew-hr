@@ -16,7 +16,7 @@ step 7). Nothing lands here without that decision; noise is rejected in the tria
 
 - **B-1** — Candidate portal richness: form only or candidate account? — Source: bootstrap 2026-12-04 (domain brief §9) — Severity: open decision
   — Recommendation: form + one-time e-mail magic link for status and deletion requests; no passwords (meets KVKK rights, small attack surface) — Deferred by: Engin Demiroğ, 2026-12-04, decided in the ATS spec's ANALYZE (week 3)
-- **B-3** — Masking limits: identity leaking through free text ("I was CTO at X") — Source: bootstrap 2026-12-04 (domain brief §9) — Severity: open decision (S2)
+- **B-3** — Masking limits: identity leaking through free text ("I was CTO at X"). Note (spec 0015): rule-based masking needed 7 fix rounds to settle its block ends; model-assisted redaction is the recommended next step for recall and precision beyond rules — Source: bootstrap 2026-12-04 (domain brief §9) — Severity: open decision (S2)
   — Recommendation: v1 redaction pass for name, e-mail, phone, URL; company names stay (they are evidence); residual risk stated in the UI — Deferred by: Engin Demiroğ, 2026-12-04, decided in the engine spec's ANALYZE (week 6)
 - **B-4** — Engine evaluation synchronous or queued? — Source: bootstrap 2026-12-04 (domain brief §9) — Severity: open decision
   — Recommendation: queued, Postgres outbox + background worker (no extra infrastructure; cost and volume stay controllable) — Deferred by: Engin Demiroğ, 2026-12-04, decided in the engine spec's ANALYZE (week 6)

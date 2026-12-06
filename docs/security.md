@@ -300,8 +300,9 @@
     `Eğitim Bilgilerim`, `Sertifikalarım`, `Öğrenim Durumu`, `Experiences`, `Professional
     Background`, `Areas of Expertise` — so the over-masking is left to sections such as `Sosyal
     Kulüpler` or `Sports and Clubs`, or a heading inflected beyond one suffix); a singular `Referans:` /
-    `Reference:` label directly under a job line masks the 12 lines after it, also when they are the
-    job's own lines (fix round 6); a line in a personal block holding a label stays masked even when it reads as
+    `Reference:` label directly under a job line masks up to 5 lines after it, ending earlier at the next
+    line with a work-date range or a listed heading (fix round 7; fix round 6 masked 12) — a job whose
+    employer stands on a line above its dates within those 5 lines is masked; a line in a personal block holding a label stays masked even when it reads as
     a heading; and a short line that reads exactly as a visa's validity or a degree of disability is
     masked whatever it meant (`Visa until 2025` for a job at a card company, `Vize 2026'ya kadar`,
     `Engelli 12` for a project with twelve participants; fix round 4). A year or range after `Visa`, `Health`, `Photo` or `Licence` without a colon is no longer
@@ -313,8 +314,13 @@
     such words with one plural or possessive suffix (`Research`, `Training`, `Eğitim`, `Training &
     Education`, `Eğitimler`, `Projelerimiz`: the block ends there, as at a real heading; their phones,
     e-mails and links are still masked by their own rules; fix round 5, review round 5 L-1; fix round 6),
-    a referee past the 12th line after a singular `Referans:` label directly under a job line (fix
-    round 6), an unlabelled
+    a referee past the 5th line after a singular `Referans:` label directly under a job line, or after a
+    line of it holding a work-date range (fix round 7) — also when that label is in fact the
+    references section's heading: a singular title-case `Reference:` / `Referans:` directly after the
+    last job, with no blank line before it, is read as the job's label, so the referees after its end
+    are kept, their phones, e-mails and links still masked by their own rules (review round 7 Low-2,
+    pinned by a test; a plural, a capitalised or a colon-less heading, or a blank line before it, opens
+    the uncapped block), an unlabelled
     city, a birth date outside the header and away from its label (the longer heading list of fix round
     4 ends the CV header earlier, at the first listed heading, so a birth date after such a heading falls
     under this residual — review round 5 I-3), an ambiguous label before a value the
@@ -376,10 +382,20 @@
     whose whole key (with or without a trailing colon) is a references heading opens it, except a job's
     label — the singular `Referans:` / `Reference:` / `Referee:` with its colon, not in capitals, inside
     an experience section, directly after a line of it (no blank line before, not the first line of a
-    page) — which opens a block of 12 lines. `Referans: <name>` (a value on the same line) opens no
-    block. Guard: References → each core-heading variant (54 names and inflected forms, title case and
+    page) — which opens a block of 12 lines (5 since fix round 7, below). `Referans: <name>` (a value on
+    the same line) opens no block. Guard: References → each core-heading variant (54 names and inflected forms, title case and
     Turkish upper case, with and without a colon) → an employer line that is kept, beside fix round 4's
     title and institution corpus.
+    **Fix round 7 (R-06; VERIFY round 5 R5-F1, R5-F2; review round 7 Low-1, Low-2).** Fix round 6's job
+    label kept the 12-line cap — a line count, not a structural end — and masked the next two jobs of a
+    Turkish CV. A job's label now ends at the first line holding a work-date range (`2017 – 2021`,
+    `Mart 2017 – Mart 2021`, `03/2017 – 03/2021`, `Jan 2019 – Present`, `2021 – halen` / `günümüz` /
+    `devam ediyor`; that line, the next job, is kept), at a listed heading, or after 5 lines (name,
+    title, company, phone, e-mail), whichever comes first; a date range does not end a section-level
+    references block. A references label with its value on the same line (`Referans: <name> —
+    <title>, <phone>`, `Reference: <name>, <title> at <company>`) keeps the label and masks the whole
+    value (`Referans: [personal detail]`); a line saying references are given on request stays. A
+    personal or contact heading inside an uncapped references block (`Contact:`) keeps it uncapped.
     Spec 0016's engine instructions must forbid using
     protected characteristics; model-assisted redaction stays backlog B-3 and HR's manual marks B-97.
     `RedactionVersion` stays 1: nothing has shipped, so no stored masked text was made by the earlier rules.
