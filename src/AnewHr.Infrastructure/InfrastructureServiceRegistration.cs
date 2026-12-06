@@ -36,6 +36,7 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<ICvTextExtractor, CvTextExtractor>();
         services.AddSingleton<ICvSealer, AesGcmCvSealer>();
         services.AddSingleton<IMatchEvidenceSealer, AesGcmMatchEvidenceSealer>();
+        services.AddSingleton<IKitSuggestionSealer, AesGcmKitSuggestionSealer>();
 
         // Spec 0013: one HttpClient for the provider, with no logging handler (a request line can carry nothing
         // secret, but nothing is logged at all) and no HttpClient timeout of its own (the SDK and the gateway bound

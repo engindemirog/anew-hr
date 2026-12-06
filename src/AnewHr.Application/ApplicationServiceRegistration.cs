@@ -28,6 +28,10 @@ public static class ApplicationServiceRegistration
         services.AddScoped<Features.MatchAssessments.MatchAssessmentRun>();
         services.AddScoped<Features.MatchAssessments.MatchHumanVerdicts>();
         services.AddScoped<Features.MatchAssessments.MatchAssessmentReading>();
+        services.AddScoped<Features.InterviewKits.SuggestQuestionsFlow>();
+        services.AddScoped<Features.InterviewKits.InterviewKitEditing>();
+        services.AddScoped<Features.InterviewKits.InterviewScorecards>();
+        services.AddScoped<Features.InterviewKits.InterviewKitReading>();
         services.TryAddSingleton(Common.Documents.CvLimits.Default);
         services.AddScoped<Features.Pipeline.ApplicationViews>();
         services.AddScoped<Features.Pipeline.PipelineDecisions>();
