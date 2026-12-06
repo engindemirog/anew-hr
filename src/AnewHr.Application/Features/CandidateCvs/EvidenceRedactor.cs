@@ -252,18 +252,29 @@ public static partial class EvidenceRedactor
     private const string Months = "ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|january|february|march|april|may|june|july|august|september|october|november|december|sept|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec";
 
     /// <summary>
+    /// White space, an optional separator, white space: how every tail pattern below starts. Each white-space run is
+    /// atomic (B-141): with two plain <c>\s*</c> around an optional separator, a tail of a long run of white space that
+    /// then fails was tried at every split of the run — one match quadratic in the run, cubic with a third run after a
+    /// rate word — and crossed the match time limit. The tab separator is white space the runs take anyway, and no other
+    /// separator and no value starts with white space, so taking each run whole matches exactly the tails the plain
+    /// form did.
+    /// </summary>
+    private const string TailLead = @"^(?>\s*)(?:[:：|\t]|-\s|–|—)?(?>\s*)";
+
+    /// <summary>
     /// A value of a personal detail at the start of a tail (folded), for any label: a yes / no / none, a state of service or
     /// health, a gender, a marital status, a religion, a nationality, a visa kind, a blood group, a pronoun set. A number,
-    /// a year, a range or a date is a value only for <see cref="DateLabels"/> (fix round 3, review L-1).
+    /// a year, a range or a date is a value only for <see cref="DateLabels"/> (fix round 3, review L-1). The white space
+    /// around a blood group's optional <c>rh</c> is atomic for the same reason as <see cref="TailLead"/>'s (B-141).
     /// </summary>
     [GeneratedRegex(
-        @"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:(?:evet|hayir|yes|no|none|n/a|yok|var|muaf|tecilli|tecil|yapildi|yapilmadi|tamamlandi|tamamlanmadi|bitti|completed|complete|exempt|deferred|done|served|not specified|not applicable|belirtilmedi|belirtmek istemiyorum|prefer not to say|iyi|good|excellent|healthy|saglikli|ekte|attached|available|mevcut|bekar|evli|married|single|divorced|bosanmis|dul|widowed|male|female|man|woman|kadin|erkek|bay|bayan|non-binary|nonbinary|diger|other|islam|muslim|musluman|christian|hristiyan|jewish|yahudi|atheist|ateist|agnostic|agnostik|turkish|turk|t\.c\.|tc|british|irish|american|german|french|dutch|spanish|italian|polish|indian|syrian|non-smoker|nonsmoker|occasionally|icmiyorum|kullanmiyorum|kullanmaz|h-?1b|tier\s?\d|skilled worker|blue card|mavi kart|green card|work permit|calisma izni|citizen)(?![\p{L}\p{N}])|(?:ab|a|b|0|o)\s*(?:rh)?\s*[+\-](?![\p{L}\p{N}])|(?:he|she|they)/(?:him|her|them))",
+        TailLead + @"(?:(?:evet|hayir|yes|no|none|n/a|yok|var|muaf|tecilli|tecil|yapildi|yapilmadi|tamamlandi|tamamlanmadi|bitti|completed|complete|exempt|deferred|done|served|not specified|not applicable|belirtilmedi|belirtmek istemiyorum|prefer not to say|iyi|good|excellent|healthy|saglikli|ekte|attached|available|mevcut|bekar|evli|married|single|divorced|bosanmis|dul|widowed|male|female|man|woman|kadin|erkek|bay|bayan|non-binary|nonbinary|diger|other|islam|muslim|musluman|christian|hristiyan|jewish|yahudi|atheist|ateist|agnostic|agnostik|turkish|turk|t\.c\.|tc|british|irish|american|german|french|dutch|spanish|italian|polish|indian|syrian|non-smoker|nonsmoker|occasionally|icmiyorum|kullanmiyorum|kullanmaz|h-?1b|tier\s?\d|skilled worker|blue card|mavi kart|green card|work permit|calisma izni|citizen)(?![\p{L}\p{N}])|(?:ab|a|b|0|o)(?>\s*)(?:rh)?(?>\s*)[+\-](?![\p{L}\p{N}])|(?:he|she|they)/(?:him|her|them))",
         Options,
         MatchTimeoutMilliseconds)]
     private static partial Regex ValueTailPattern();
 
     /// <summary>A number, a year, a range or a date at the start of a tail (folded): <c>34</c>, <c>1991</c>, <c>2014 – 2015</c>, <c>March 1990</c>.</summary>
-    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:\d|(?:" + Months + @")\.?(?![\p{L}\p{N}]))", Options, MatchTimeoutMilliseconds)]
+    [GeneratedRegex(TailLead + @"(?:\d|(?:" + Months + @")\.?(?![\p{L}\p{N}]))", Options, MatchTimeoutMilliseconds)]
     private static partial Regex DateTailPattern();
 
     /// <summary>
@@ -278,11 +289,11 @@ public static partial class EvidenceRedactor
     /// <c>B sınıfı</c>, or classes (<c>B</c>, <c>A2</c>, <c>B, CE</c>) ending the tail or followed by a separator — so
     /// <i>Licence A2 English level</i> (a language level) stays.
     /// </summary>
-    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:(?:full|clean)(?![\p{L}\p{N}])|class[ \t]+(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)(?![\p{L}\p{N}])|(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)(?:[ \t]*[,/&+][ \t]*(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)){0,6}(?:[ \t]+sinifi?(?![\p{L}\p{N}])|[ \t]*(?:$|[,.;:()|·\t])))", Options, MatchTimeoutMilliseconds)]
+    [GeneratedRegex(TailLead + @"(?:(?:full|clean)(?![\p{L}\p{N}])|class[ \t]+(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)(?![\p{L}\p{N}])|(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)(?:[ \t]*[,/&+][ \t]*(?:a1|a2|b1|be|c1|c1e|ce|d1|d1e|de|a|b|c|d|f|g|m)){0,6}(?:[ \t]+sinifi?(?![\p{L}\p{N}])|[ \t]*(?:$|[,.;:()|·\t])))", Options, MatchTimeoutMilliseconds)]
     private static partial Regex LicenceTailPattern();
 
     /// <summary>A gender's one-letter value: <c>F</c>, <c>M</c>, <c>K</c> (kadın), <c>E</c> (erkek).</summary>
-    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*[fmke](?![\p{L}\p{N}])", Options, MatchTimeoutMilliseconds)]
+    [GeneratedRegex(TailLead + @"[fmke](?![\p{L}\p{N}])", Options, MatchTimeoutMilliseconds)]
     private static partial Regex GenderTailPattern();
 
     private static bool IsValueFor(string label, string tail) =>
@@ -305,7 +316,7 @@ public static partial class EvidenceRedactor
     /// (<c>oranı</c>, <c>derecesi</c>, <c>rate</c>, <c>degree</c>) — not a year or a number before other words
     /// (<i>Disability 2021 – 2023 awareness training</i>, <i>Disability 40 staff trained</i> stay).
     /// </summary>
-    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:(?:orani|oraninda|derecesi|yuzdesi|rate|degree|level|percentage)[ \t]*[:：]?[ \t]*)?(?:%[ \t]*\d{1,3}(?![\p{N}])|yuzde[ \t]*\d{1,3}(?![\p{N}])|\d{1,3}(?:[.,]\d+)?[ \t]*(?:%|percent(?![\p{L}])|yuzde(?![\p{L}]))|\d{1,3}(?:[.,]\d+)?[ \t]*(?:$|[,.;:()|·\t]))", Options, MatchTimeoutMilliseconds)]
+    [GeneratedRegex(TailLead + @"(?:(?:orani|oraninda|derecesi|yuzdesi|rate|degree|level|percentage)(?>[ \t]*)[:：]?(?>[ \t]*))?(?:%[ \t]*\d{1,3}(?![\p{N}])|yuzde[ \t]*\d{1,3}(?![\p{N}])|\d{1,3}(?:[.,]\d+)?[ \t]*(?:%|percent(?![\p{L}])|yuzde(?![\p{L}]))|\d{1,3}(?:[.,]\d+)?[ \t]*(?:$|[,.;:()|·\t]))", Options, MatchTimeoutMilliseconds)]
     private static partial Regex DisabilityTailPattern();
 
     /// <summary>
@@ -313,7 +324,7 @@ public static partial class EvidenceRedactor
     /// <c>expires</c>, <c>geçerli</c>, <c>geçerlilik</c>), or a year or date followed by one (<c>2026 sonuna kadar</c>,
     /// <c>2027'ye kadar geçerli</c>, <c>31.12.2026 tarihine kadar</c>) — not a range (<i>Visa 2019 – 2022</i> stays).
     /// </summary>
-    [GeneratedRegex(@"^\s*(?:[:：|\t]|-\s|–|—)?\s*(?:(?:valid|validity|expires|expiring|expiry|expiration|until|till|gecerli|gecerlilik|gecerlidir)(?![\p{L}\p{N}])|(?:(?:\d{1,2}[./\-]){0,2}(?:19|20)\d{2}|(?:" + Months + @")\.?[ \t]+(?:19|20)\d{2})(?:['’][\p{L}]{1,3})?[ \t]+(?:(?:sonuna|sonu|tarihine|tarihinde|ayina|ayi|yilina|yili)[ \t]+)?(?:kadar|until|gecerli|valid)(?![\p{L}\p{N}]))", Options, MatchTimeoutMilliseconds)]
+    [GeneratedRegex(TailLead + @"(?:(?:valid|validity|expires|expiring|expiry|expiration|until|till|gecerli|gecerlilik|gecerlidir)(?![\p{L}\p{N}])|(?:(?:\d{1,2}[./\-]){0,2}(?:19|20)\d{2}|(?:" + Months + @")\.?[ \t]+(?:19|20)\d{2})(?:['’][\p{L}]{1,3})?[ \t]+(?:(?:sonuna|sonu|tarihine|tarihinde|ayina|ayi|yilina|yili)[ \t]+)?(?:kadar|until|gecerli|valid)(?![\p{L}\p{N}]))", Options, MatchTimeoutMilliseconds)]
     private static partial Regex VisaValidityTailPattern();
 
     /// <summary>A label followed by a visa's validity counts on a line of at most this many words (<i>Vize 2026 sonuna kadar geçerli</i>).</summary>

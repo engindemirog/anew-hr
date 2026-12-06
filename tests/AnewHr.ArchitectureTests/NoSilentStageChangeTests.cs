@@ -2,10 +2,13 @@ using System.Reflection;
 using AnewHr.Application.Common.Engine;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.EngineProviders;
+using AnewHr.Application.Features.MatchAssessments;
+using AnewHr.Application.Features.MatchAssessments.Queries.CompareApplications;
 using AnewHr.Application.Features.Pipeline;
 using AnewHr.Application.Features.Pipeline.Commands.ArchiveApplication;
 using AnewHr.Application.Features.Pipeline.Commands.MoveApplication;
 using AnewHr.Application.Features.Pipeline.Commands.RestoreApplication;
+using AnewHr.Application.Features.Positions.Rules;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Recruiting;
 using ArchUnitNET.Domain.Dependencies;
@@ -104,5 +107,35 @@ public sealed class NoSilentStageChangeTests
     public void Self_test_a_planted_silent_stage_change_is_found()
     {
         StageChangers("AnewHr.ArchitectureTests.Planted").ShouldBe(["AnewHr.ArchitectureTests.Planted.SilentStageChanges.SilentStageChanger"]);
+    }
+    /// <summary>Spec 0017, AC-1 and AC-6: what each type of the comparison depends on, by constructor and by any use.</summary>
+    private static readonly Type[] ComparisonForbidden =
+    [
+        typeof(IEngineGateway), typeof(IAuditLog), typeof(PipelineDecisions), typeof(IUnitOfWork), typeof(IMatchAssessmentRepository), typeof(IPipelineRepository),
+    ];
+
+    internal static IReadOnlyList<string> ComparisonWrites(params Type[] types) =>
+        [.. types.SelectMany(type => Architecture.Types
+            .Where(t => t.FullName == type.FullName || t.FullName.StartsWith(type.FullName + "+", StringComparison.Ordinal))
+            .SelectMany(t => t.Dependencies)
+            .Select(d => d.Target.FullName)
+            .Where(target => ComparisonForbidden.Any(f => f.FullName == target))
+            .Select(target => $"{type.Name} -> {target.Split('.')[^1]}"))
+            .Distinct()
+            .Order()];
+
+    [Fact]
+    public void S0017_the_comparison_never_reaches_the_engine_the_audit_log_the_pipeline_s_write_path_or_a_unit_of_work()
+    {
+        ComparisonWrites(typeof(MatchComparison), typeof(CompareApplicationsQueryHandler), typeof(CompareApplicationsQuery)).ShouldBeEmpty();
+        typeof(MatchComparison).GetConstructors().SelectMany(c => c.GetParameters()).Select(p => p.ParameterType)
+            .ShouldBe([typeof(PositionVisibility), typeof(IMatchSubjectReader), typeof(MatchAssessmentReading), typeof(TimeProvider)]);
+    }
+
+    [Fact]
+    public void Self_test_a_planted_comparison_that_asks_the_engine_audits_and_decides_is_found()
+    {
+        ComparisonWrites(typeof(AnewHr.ArchitectureTests.Planted.Comparisons.PlantedComparisonWriter)).ShouldBe(
+            ["PlantedComparisonWriter -> IAuditLog", "PlantedComparisonWriter -> IEngineGateway", "PlantedComparisonWriter -> PipelineDecisions"]);
     }
 }

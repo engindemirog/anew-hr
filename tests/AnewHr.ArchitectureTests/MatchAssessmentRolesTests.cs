@@ -18,6 +18,8 @@ namespace AnewHr.ArchitectureTests;
 /// declare exactly the HR roles; reading adds the Hiring Manager — no Administrator, no Employee, no superuser. Each
 /// handler reaches the matrix only through its one service, and each service finds the application through
 /// <see cref="PositionVisibility"/> (the row rule of spec 0008) and <see cref="IMatchSubjectReader"/>.
+/// <para>Spec 0017, AC-5 (plan A-11): the comparison query is a read — it declares the reading roles — and its service is
+/// held to the same row rule.</para>
 /// </summary>
 public sealed class MatchAssessmentRolesTests
 {
@@ -39,7 +41,7 @@ public sealed class MatchAssessmentRolesTests
     [Fact]
     public void AC7_the_scan_sees_every_match_request()
     {
-        MatchRequests().Select(t => t.Name).ShouldBe(["AssessApplicationCommand", "RecordHumanVerdictCommand", "GetMatchAssessmentQuery"], ignoreOrder: true);
+        MatchRequests().Select(t => t.Name).ShouldBe(["AssessApplicationCommand", "RecordHumanVerdictCommand", "GetMatchAssessmentQuery", "CompareApplicationsQuery"], ignoreOrder: true);
     }
 
     [Fact]
@@ -60,10 +62,10 @@ public sealed class MatchAssessmentRolesTests
     {
         Type[] handlers = [.. MatchTypes().Where(t => t.Name.EndsWith("Handler", StringComparison.Ordinal))];
 
-        handlers.Length.ShouldBe(3);
+        handlers.Length.ShouldBe(4);
         handlers.SelectMany(Dependencies).Distinct()
-            .ShouldBe([typeof(MatchAssessmentRun), typeof(MatchAssessmentReading), typeof(MatchHumanVerdicts)], ignoreOrder: true);
-        foreach (Type service in new[] { typeof(MatchAssessmentRun), typeof(MatchAssessmentReading), typeof(MatchHumanVerdicts) })
+            .ShouldBe([typeof(MatchAssessmentRun), typeof(MatchAssessmentReading), typeof(MatchHumanVerdicts), typeof(MatchComparison)], ignoreOrder: true);
+        foreach (Type service in new[] { typeof(MatchAssessmentRun), typeof(MatchAssessmentReading), typeof(MatchHumanVerdicts), typeof(MatchComparison) })
         {
             Type[] dependencies = Dependencies(service);
             dependencies.ShouldContain(typeof(PositionVisibility), service.Name);
@@ -78,5 +80,10 @@ public sealed class MatchAssessmentRolesTests
         Dependencies(typeof(MatchAssessmentRun)).ShouldContain(typeof(IMaskedCvTextReader));
         Dependencies(typeof(MatchAssessmentReading)).ShouldNotContain(typeof(IEngineGateway));
         Dependencies(typeof(MatchHumanVerdicts)).ShouldNotContain(typeof(IEngineGateway));
+
+        // Spec 0017: the comparison reads every column through the card's own reading, and never the gateway.
+        Dependencies(typeof(MatchComparison)).ShouldContain(typeof(MatchAssessmentReading));
+        Dependencies(typeof(MatchComparison)).ShouldNotContain(typeof(IEngineGateway));
+        Dependencies(typeof(MatchComparison)).ShouldNotContain(typeof(IMatchAssessmentRepository));
     }
 }

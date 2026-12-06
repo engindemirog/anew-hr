@@ -3415,3 +3415,311 @@ a.button-secondary:hover {
   background: var(--color-warning-bg);
   color: var(--color-warning-text);
 }
+
+/* ---- Spec 0017: the Comparison screen — brief Screen 2's frame, chooser and masked heads; Screen 1's criterion rows,
+   verdict pills and quoted passages. No sort, total or highlighted column: every column is drawn alike. ---- */
+
+.comparison-page {
+  container: comparison-page / inline-size;
+}
+
+.comparison-page .page-status:empty {
+  margin-top: calc(-1 * var(--space-5));
+}
+
+.pipeline-compare {
+  align-self: center;
+}
+
+/* The violet notice strip with the lock, as the Pipeline's (brief Screen 2), above everything it speaks of. */
+.comparison-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--color-tint-border);
+  border-radius: var(--radius);
+  background: var(--color-tint);
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+}
+
+.comparison-notice .icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.125rem;
+}
+
+.comparison-retry {
+  align-self: flex-start;
+}
+
+.comparison-chooser {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+}
+
+.comparison-chooser-legend {
+  padding: 0 var(--space-1);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.comparison-chooser-status p {
+  margin: 0 0 var(--space-2);
+}
+
+.comparison-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each option is drawn as a masked card of Screen 2: the violet monospace id, "[Masked profile]" in bold, the stage pill. */
+.comparison-option {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.comparison-option input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.comparison-option:has(input:checked) {
+  border-color: var(--color-accent);
+}
+
+/* The table scrolls sideways inside its own region (never the page); the criterion column stays fixed at the left. */
+.comparison-scroll {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+/* Four candidates beside the criterion column fit the content area from 1024 px (Clarify, "At most four": 9.5rem +
+   4 × 8.5rem = 43.5rem within 1024 px less the 15rem sidebar, the main area's 2 × 2rem padding, the region's border and
+   a 17 px classic page scrollbar); narrower, the table scrolls inside its region. A candidate cell keeps room for the
+   widest pill, KARŞILAMIYOR (fix round 1, M-1; fix round 2, review round 2 L-1). */
+.comparison-table {
+  --comparison-criterion-width: 9.5rem;
+  --comparison-candidate-min: 8.5rem;
+  width: 100%;
+  min-width: calc(var(--comparison-criterion-width) + var(--comparison-columns, 4) * var(--comparison-candidate-min));
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.comparison-table caption {
+  padding: var(--space-4) var(--space-5) var(--space-2);
+  color: var(--color-text);
+  font-weight: 700;
+  text-align: left;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: var(--space-3) var(--space-2);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text);
+  text-align: left;
+  vertical-align: top;
+}
+
+.comparison-table th.comparison-criterion-head,
+.comparison-table td.comparison-criterion-head,
+.comparison-table th.comparison-criterion {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--comparison-criterion-width);
+  border-right: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.comparison-criterion-head {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.comparison-candidate-head {
+  font-weight: 400;
+}
+
+.comparison-details-row td {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.comparison-criterion {
+  font-weight: 400;
+}
+
+.comparison-criterion-text {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.comparison-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.comparison-head p {
+  margin: 0;
+}
+
+.comparison-head-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* The stage pill in a column head at the badge's small size, so the longest stage ("Ön değerlendirme") stays one pill
+   in a 1024 px column (fix round 1, M-1). */
+.comparison-head .stage-badge {
+  padding-inline: var(--space-2);
+  font-size: var(--text-xs);
+}
+
+/* Spec 0016's summary in each head, in Screen 1's violet — the same weight in every column, never a total across them. */
+.comparison-summary {
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.comparison-summary-figure {
+  color: var(--color-accent);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.comparison-state,
+.comparison-earlier {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.comparison-open {
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.comparison-cell {
+  overflow-wrap: anywhere;
+}
+
+.comparison-verdict {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.comparison-by-person {
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.comparison-none {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.comparison-disclosure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.comparison-toggle {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.comparison-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.comparison-evidence[hidden] {
+  display: none;
+}
+
+.comparison-engine {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+/* Below 768 px: the chosen candidates as a compact list, then one card per criterion. */
+.comparison-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.comparison-candidates,
+.comparison-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comparison-candidate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.comparison-card {
+  padding: var(--space-4);
+}
+
+.comparison-card-title {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-base);
+}
+
+.comparison-card-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}

@@ -16,6 +16,7 @@ import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSugges
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 import type { Finding, InterviewKitView, KitCriterion, KitQuestion, KitSuggestion, ScorecardView } from '../pages/kitApi';
 import { noteLength, VERDICTS, type MatchAssessmentDetails, type MatchAssessmentView, type MatchRow, type Verdict } from '../pages/matchApi';
+import type { ComparisonCell, ComparisonColumn, ComparisonCriterion, ComparisonView } from '../pages/comparisonApi';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
 export const sam: CurrentUser = { fullName: 'Sam Staff', email: 'sam@acme.test', role: 'Employee', organizationName: 'Acme' };
@@ -927,6 +928,30 @@ export function aKit({ questions = [] as KitQuestion[], suggestions = [] as KitS
   };
 }
 
+// Spec 0017: the comparison of a position's applications.
+
+/** The rows of a comparison, as the position holds them now (Must-have first): the criteria of {@link MATCH_ROWS}. */
+export const COMPARISON_CRITERIA: ComparisonCriterion[] = MATCH_ROWS.map((row) => ({ id: row.criterionId, text: row.criterionText, type: row.criterionType }));
+
+/** The cells of a card's rows: a person's newest verdict over the engine's shown one, the row itself as evidence. */
+export const cellsOf = (rows: MatchRow[]): ComparisonCell[] =>
+  rows.map((row) => ({ criterionId: row.criterionId, verdict: row.humanVerdict?.verdict ?? row.verdict, byPerson: row.humanVerdict !== null, evidence: row }));
+
+/** An assessed column of an application (its masked card), with the usual rows; any field can be overridden. */
+export function aColumn(application: ApplicationDetails, overrides: Partial<ComparisonColumn> = {}): ComparisonColumn {
+  return {
+    applicationId: application.id,
+    candidateBusinessId: application.candidateBusinessId,
+    stage: application.stage,
+    archived: application.archived,
+    state: 'Assessed',
+    earlierEngineVersion: false,
+    summary: summaryOf(MATCH_ROWS),
+    cells: cellsOf(MATCH_ROWS),
+    ...overrides,
+  };
+}
+
 /** The kit as a Hiring Manager reads it: no suggest state, no run, no suggestion. */
 export const asHiringManager = (view: InterviewKitView): InterviewKitView => ({
   ...view,
@@ -1099,6 +1124,44 @@ export function kitOrganization({
         await record(request);
         const card = stored[String(params.sid)];
         return card ? HttpResponse.json(card) : problem(404, 'not-found');
+      }),
+    ],
+  };
+}
+
+/**
+ * The comparison API (spec 0017) over the pipeline's applications: refuses a count outside 2–4 or a repeat (400), answers
+ * not found for an id that is not an application of the position (404), else the columns in the order the applications
+ * were added, each as {@link aColumn} with its overrides. Every request's ids are recorded.
+ */
+export function comparisonOrganization({
+  applications = [] as ApplicationDetails[],
+  columns = {} as Record<string, Partial<ComparisonColumn>>,
+  criteria = COMPARISON_CRITERIA,
+  respond = undefined as ((ids: string[]) => Response | undefined) | undefined,
+} = {}) {
+  const requests: string[][] = [];
+  return {
+    requests,
+    handlers: [
+      http.get(`${POSITIONS_URL}/:id/comparison`, ({ params, request }) => {
+        const ids = new URL(request.url).searchParams.getAll('applications');
+        requests.push(ids);
+        const given = respond?.(ids);
+        if (given) return given;
+        if (ids.length < 2 || ids.length > 4) return problem(400, 'validation', { applicationIds: ['comparison.count'] });
+        if (new Set(ids).size !== ids.length) return problem(400, 'validation', { applicationIds: ['comparison.duplicate'] });
+        const found = applications.filter((a) => a.positionId === params.id && ids.includes(a.id));
+        if (found.length !== ids.length) return problem(404, 'not-found');
+        const ordered = [...found].sort((a, b) => Date.parse(a.appliedAt) - Date.parse(b.appliedAt) || a.candidateBusinessId.localeCompare(b.candidateBusinessId));
+        const view: ComparisonView = {
+          positionId: String(params.id),
+          positionBusinessId: 'POZ-2026-001',
+          positionTitle: 'Backend Developer',
+          criteria,
+          columns: ordered.map((a) => aColumn(a, columns[a.id])),
+        };
+        return HttpResponse.json(view);
       }),
     ],
   };

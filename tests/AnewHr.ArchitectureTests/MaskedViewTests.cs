@@ -119,4 +119,15 @@ public sealed partial class MaskedViewTests
         typeof(AnewHr.Application.Features.InterviewKits.InterviewKitView).GetProperty("CandidateBusinessId")!.PropertyType.ShouldBe(typeof(string));
         typeof(AnewHr.Application.Features.InterviewKits.ScorecardView).GetProperties().Select(p => p.Name).ShouldNotContain("CandidateId");
     }
+
+    // Spec 0017, AC-5 (S2): the comparison names candidates by business id only; the one name it holds is, as on the card,
+    // the member of staff who recorded a human verdict. What it reads of the position and its applications holds none.
+    [Fact]
+    public void The_comparison_has_no_member_named_like_personal_data_except_the_human_verdict_s_staff_name()
+    {
+        PersonalDataMembers(typeof(AnewHr.Application.Features.MatchAssessments.ComparisonView))
+            .ShouldBe(["ComparisonView.Columns.Item.Cells.Item.Evidence.HumanVerdict.ActorName"]);
+        PersonalDataMembers(typeof(MatchColumnSubject)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(MatchPosition)).ShouldBeEmpty();
+    }
 }

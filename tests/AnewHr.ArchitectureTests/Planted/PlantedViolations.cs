@@ -261,3 +261,22 @@ namespace AnewHr.ArchitectureTests.Planted.KitWriters
         public void Score(AnewHr.Domain.CandidateEngine.InterviewScorecard scorecard) => repository.AddScorecard(scorecard, [], []);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.Comparisons
+{
+    /// <summary>Spec 0017, ComparisonNoRankingTests: a comparison view that ranks — a score on the column, an order one level down.</summary>
+    public sealed record PlantedRankedComparison(Guid PositionId, IReadOnlyList<PlantedRankedColumn> Columns);
+
+    public sealed record PlantedRankedColumn(string CandidateBusinessId, double MatchScore, PlantedPlacing Placing);
+
+    public sealed record PlantedPlacing(int SortOrder, bool Best);
+
+    /// <summary>Spec 0017, NoSilentStageChangeTests: a "comparison" that asks the engine, writes the audit log and decides.</summary>
+    public sealed class PlantedComparisonWriter(
+        AnewHr.Application.Common.Engine.IEngineGateway gateway,
+        AnewHr.Application.Common.Persistence.IAuditLog log,
+        AnewHr.Application.Features.Pipeline.PipelineDecisions decisions)
+    {
+        public object Parts() => (gateway, log, decisions);
+    }
+}

@@ -35,6 +35,15 @@ public sealed partial class MatchAssessmentReading(
     public async Task<MatchAssessmentView> ViewAsync(Guid applicationId, CancellationToken cancellationToken)
     {
         MatchSubject subject = await subjects.FindAsync(applicationId, visibility.Scope, cancellationToken) ?? throw new NotFoundException();
+        return await ViewOfAsync(subject, cancellationToken);
+    }
+
+    /// <summary>
+    /// The card of an application already found through the row rule. Spec 0017's comparison reads every column through
+    /// this one method, so a comparison cell can never show other words or another verdict than the card.
+    /// </summary>
+    internal async Task<MatchAssessmentView> ViewOfAsync(MatchSubject subject, CancellationToken cancellationToken)
+    {
         DateOnly today = CandidateDates.Today(clock);
         MatchAssessment? newest = await assessments.NewestAsync(subject.ApplicationId, cancellationToken);
         return new MatchAssessmentView(
