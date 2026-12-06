@@ -290,15 +290,15 @@
     reading's 10 s deadline; past either the file is `cvs.too-slow`.
     **Accepted over-masking:** a recorded name part inside an employer's or other name (an employer
     named like the surname becomes `[name] Otomotiv`); a section after a personal or references block
-    whose heading is neither listed nor made mostly of heading words (`Volunteer work`) is masked up to
-    the block's 12 lines; and a line in a personal block holding a label stays masked even when it reads as
+    whose heading is neither a listed heading nor made only of heading words (`Sports and Clubs`,
+    `Sosyal Kulüpler`) is masked up to the block's 12 lines (fix round 4); and a line in a personal block holding a label stays masked even when it reads as
     a heading. A year or range after `Visa`, `Health`, `Photo` or `Licence` without a colon is no longer
     over-masked; with a colon it is (`Visa: 2019 – 2022`). **Residual risk (not caught by rules; the screen says
     so):** identity and protected characteristics in free prose beyond the listed statements (`bir çocuk
     sahibiyim`, `I moved here with my wife`, health or religion told in a sentence), nicknames, referees'
     names in prose or in a table without a references or personal-details heading, an unlabelled
     city, a birth date outside the header and away from its label, an ambiguous label before a value the
-    lists do not know (`Health: fine` is caught by its colon, `Health fine` is not), a visa, health, photo or licence detail given only as a year or range without a colon (`Vize 2025 sonuna kadar`; fix round 3), and a handle after a
+    lists do not know (`Health: fine` is caught by its colon, `Health fine` is not), a visa, health, photo or licence detail given only as a year or range without a colon and without a validity word (`Vize 2022 – 2025`; fix round 3), and a handle after a
     platform's name with only a space when it is capitalized or an ordinary word.
     **Fix round 3 (review M-2, L-1; VERIFY R3-F3).** A personal or references block ends only at a known
     section or personal heading, or at a line that is visibly a heading: starting with a capital or in
@@ -314,6 +314,24 @@
     Programme lead`); a licence's class counts only standing as one (`Licence B`, `Class B`, `B sınıfı`,
     `Full UK`; `Licence A2 English level` stays). A line saying references are given on request
     (`Available on request.`, `İstenildiğinde sunulacaktır.`) stays, also inside a references block.
+    **Fix round 4 (R-06; review M-1, L-1, L-2, Info) — the exact block rule.** Inside a personal or
+    references block no line is guessed to be a heading (round 3's "at least half heading words" let
+    `Training Manager`, `Career Advisor`, `Faculty of Education`, `Eğitim Fakültesi` and `Kariyer
+    Merkezi` end the block and the next referee through). A block ends only at (a) a line that,
+    normalised — case folded (Turkish `İ`/`ı` included), diacritics dropped, a leading bullet and a
+    trailing colon removed, a hyphen, dash, slash or underscore read as a space, `&` read as `and` /
+    `ve` — equals a listed section or personal heading (en + tr, about 190 section names: `Bilgisayar
+    Bilgisi`, `Yabancı Dil Bilgisi`, `Teknik Bilgiler`, `Dil Becerileri`, `Kurs ve Seminerler`,
+    `Computer Skills`, `Volunteer Work`, `Courses and Seminars`, …); (b) a line starting with a capital,
+    one to five words of letters, not a label line, whose words — `and`, `of`, `the`, `ve`, `ile`
+    aside — are **all** heading words (`Leadership Highlights`, `Mesleki Faaliyetler`); or (c) the
+    block's 12 lines. A degree of disability is a value of `Disability` / `Engelli` / `Engellilik`
+    without a colon (`Disability 40%`, `Engelli %40`, `Engellilik 40`, `Engellilik oranı %40`; a year
+    or a number before other words stays: `Disability 40 staff trained`), and a validity is a value of
+    `Visa` / `Vize` only (`Visa valid until 2027`, `Visa expires 2026`, `Vize 2026 sonuna kadar geçerli`,
+    on a line of at most eight words; `Visa 2019 – 2022` and `Health valid until 2027` stay). Guards: a
+    corpus generated from the heading-word list (each word × title and institution nouns, 2,072 lines
+    between two referees) and every listed heading ending a block (570 cases).
     Spec 0016's engine instructions must forbid using
     protected characteristics; model-assisted redaction stays backlog B-3 and HR's manual marks B-97.
     `RedactionVersion` stays 1: nothing has shipped, so no stored masked text was made by the earlier rules.
