@@ -95,6 +95,12 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
   re-checking archive, retention, status, newest assessment and CV → release); `InterviewKitEditing` (decisions and kit
   changes) and `InterviewScorecards`, each under the application's row lock (`FOR NO KEY UPDATE`). Nothing changes a
   stage (A4).
+- **The candidate summary is a CandidateEngine read** (spec 0019): `Application/Features/CandidateSummaries`
+  (`CandidateSummaryReading`, the pure `SummaryComposer`, `GetCandidateSummaryQuery`); no table, no migration, no write
+  path. It reads through the matrix's port (`IMatchSubjectReader`: subject, position, column),
+  `MatchAssessmentReading.ViewOfAsync` and the kit repository's `KitQuestionsAsync` / `ShownScorecardsAsync`, and staff names through
+  `IStaffDirectory`. It references no gateway, audit log, unit of work, pipeline write path or kit suggestion member
+  (`NoSilentStageChangeTests`).
 - **CVs live in Recruiting** (spec 0015): `Features/CandidateCvs`, tables `candidate_cvs` (one current CV
   per candidate, unique `(tenant_id, candidate_id)`) and `candidate_cv_records` (append-only). Reading a
   file is `ICvTextExtractor` (`Infrastructure/Documents`, PdfPig and the BCL); sealing is `ICvSealer`
