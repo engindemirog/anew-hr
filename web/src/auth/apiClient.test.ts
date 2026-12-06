@@ -91,4 +91,22 @@ describe('forms and files (spec 0015)', () => {
     expect(blob.size).toBe(5);
     await expect(client.requestFile('/api/v1/file-refused')).rejects.toMatchObject({ status: 409, code: 'cvs.retention-ended' });
   });
+
+  it('posts a body for a file made on request (spec 0021) and hands back the answer headers', async () => {
+    const seen: Array<{ method: string; body: unknown; type: string | null }> = [];
+    server.use(
+      http.post('/api/v1/file-made', async ({ request }) => {
+        seen.push({ method: request.method, body: await request.json(), type: request.headers.get('Content-Type') });
+        return new HttpResponse('a,b;\n', { headers: { 'Content-Disposition': 'attachment; filename=POZ-2026-001_2026-12-06.csv', 'X-Export-Rows': '3' } });
+      }),
+    );
+    const client = createApiClient();
+
+    const { blob, fileName, headers } = await client.requestFile('/api/v1/file-made', { method: 'POST', body: { separator: 'Comma' } });
+
+    expect(seen).toEqual([{ method: 'POST', body: { separator: 'Comma' }, type: expect.stringContaining('application/json') }]);
+    expect(fileName).toBe('POZ-2026-001_2026-12-06.csv');
+    expect(blob.size).toBe(5);
+    expect(headers.get('X-Export-Rows')).toBe('3');
+  });
 });

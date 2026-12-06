@@ -739,6 +739,26 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
         );
         return HttpResponse.json({ moved: ids.size, stage: to });
       }),
+      // Spec 0021: the export — an exact separator name, the position's applications minus those whose retention
+      // ended, counts in the headers. Refusals by role come from a test's own handler placed first.
+      http.post(`${POSITIONS_URL}/:id/pipeline/export`, async ({ params, request }) => {
+        const body = (await request.json()) as { separator?: unknown };
+        requests.push({ path: `${POSITIONS_URL}/${String(params.id)}/pipeline/export`, body: body as Record<string, unknown> });
+        const position = positions.find((p) => p.id === params.id);
+        if (!position) return problem(404, 'not-found');
+        if (body.separator !== 'Comma' && body.separator !== 'Semicolon') return problem(400, 'validation', { separator: ['export.separator-invalid'] });
+        const mine = rows.filter((a) => a.positionId === position.id);
+        const kept = mine.filter((a) => !a.retentionEnded);
+        const day = now.slice(0, 10);
+        return new HttpResponse(`Position\r\n${kept.map((a) => a.candidateBusinessId).join('\r\n')}`, {
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': `attachment; filename=${position.businessId}_${day}.csv; filename*=UTF-8''${position.businessId}_${day}.csv`,
+            'X-Export-Rows': String(kept.length),
+            'X-Export-Left-Out': String(mine.length - kept.length),
+          },
+        });
+      }),
       http.post(`${APPLICATIONS_URL}/:id/archive`, async ({ params, request }) => {
         const { row, body, refused } = await decide(params, request, 'archive');
         if (!body.reason) return problem(400, 'validation', { reason: ['validation.required'], ...(rationaleError(body.rationale) ? { rationale: ['applications.rationale-too-short'] } : {}) });
