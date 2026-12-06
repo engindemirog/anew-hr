@@ -15,7 +15,7 @@ public sealed class PassageMatcherTests
     private static readonly CvSection Page1 = new(1, "[NAME]\nSenior backend developer\n\nSix years of C# and .NET  in production.\nLed a team of four engineers.");
     private static readonly CvSection Page2 = new(2, "Basic Docker knowledge.\nEnglish: fluent (C1).\nİstanbul Teknik Üniversitesi, Bilgisayar Mühendisliği");
 
-    private static PassageCheck Check(params string[] passages) => PassageMatcher.Check(passages, [Page1, Page2], pagesNumbered: true);
+    private static PassageCheck Check(params string[] passages) => PassageMatcher.Check(passages, PassageMatcher.Index([Page1, Page2]), pagesNumbered: true);
 
     [Fact]
     public void AC2_a_passage_exactly_in_a_page_is_accepted_with_that_page()
@@ -64,7 +64,7 @@ public sealed class PassageMatcherTests
         string longPage = string.Concat(Enumerable.Repeat("abcdefghij", 60));
         CvSection[] pages = [new(1, longPage)];
 
-        PassageCheck check = PassageMatcher.Check([longPage[..9], longPage[..10], longPage[..500], longPage[..501]], pages, pagesNumbered: true);
+        PassageCheck check = PassageMatcher.Check([longPage[..9], longPage[..10], longPage[..500], longPage[..501]], PassageMatcher.Index(pages), pagesNumbered: true);
 
         check.Accepted.Select(a => a.Text.Length).ShouldBe([10, 500]);
         check.Dropped.ShouldBe(2);
@@ -88,7 +88,7 @@ public sealed class PassageMatcherTests
         string longPage = string.Concat(Enumerable.Repeat("abcdefghij", 60));
         CvSection[] pages = [new(1, longPage)];
 
-        PassageCheck check = PassageMatcher.Check(["   " + longPage[..10] + "\n\n", "\n  " + longPage[..500] + "   "], pages, pagesNumbered: true);
+        PassageCheck check = PassageMatcher.Check(["   " + longPage[..10] + "\n\n", "\n  " + longPage[..500] + "   "], PassageMatcher.Index(pages), pagesNumbered: true);
 
         check.Accepted.Select(a => a.Text.Length).ShouldBe([10, 500]);
         check.Dropped.ShouldBe(0);
@@ -100,7 +100,7 @@ public sealed class PassageMatcherTests
         string tenWords = "alpha beta gamma delta epsilon zeta eta theta iota kappa";
         string asInCv = tenWords.Replace(" ", "\n\n\n", StringComparison.Ordinal);
 
-        AcceptedPassage shown = PassageMatcher.Check([tenWords], [new CvSection(1, "x " + asInCv + " y")], pagesNumbered: true)
+        AcceptedPassage shown = PassageMatcher.Check([tenWords], PassageMatcher.Index([new CvSection(1, "x " + asInCv + " y")]), pagesNumbered: true)
             .Accepted.ShouldHaveSingleItem();
 
         shown.Text.ShouldBe(asInCv);
@@ -114,7 +114,7 @@ public sealed class PassageMatcherTests
         string page = "x " + tenEmoji + string.Concat(Enumerable.Repeat("😀", 491)) + " y";
         string fiveHundredOne = string.Concat(Enumerable.Repeat("😀", 501));
 
-        PassageCheck check = PassageMatcher.Check([tenEmoji, fiveHundredOne], [new CvSection(1, page)], pagesNumbered: true);
+        PassageCheck check = PassageMatcher.Check([tenEmoji, fiveHundredOne], PassageMatcher.Index([new CvSection(1, page)]), pagesNumbered: true);
 
         check.Accepted.ShouldHaveSingleItem().Text.ShouldBe(tenEmoji);
         check.Dropped.ShouldBe(1);
@@ -146,7 +146,7 @@ public sealed class PassageMatcherTests
     [Fact]
     public void AC2_a_DOCX_passage_has_no_page()
     {
-        PassageMatcher.Check(["Basic Docker knowledge."], [new CvSection(1, "Basic Docker knowledge.")], pagesNumbered: false)
+        PassageMatcher.Check(["Basic Docker knowledge."], PassageMatcher.Index([new CvSection(1, "Basic Docker knowledge.")]), pagesNumbered: false)
             .Accepted.ShouldBe([new AcceptedPassage("Basic Docker knowledge.", null)]);
     }
 
@@ -160,5 +160,44 @@ public sealed class PassageMatcherTests
     public void AC2_BR02_met_and_not_met_without_an_accepted_passage_are_shown_uncertain(MatchVerdict engine, int accepted, MatchVerdict shown)
     {
         MatchAssessmentRow.ShownVerdictOf(engine, accepted).ShouldBe(shown);
+    }
+
+    /// <summary>Counts every read of the pages: an enumeration or an index lookup.</summary>
+    private sealed class CountingPages(params CvSection[] pages) : IReadOnlyList<CvSection>
+    {
+        public int Reads { get; private set; }
+
+        public int Count => pages.Length;
+
+        public CvSection this[int index]
+        {
+            get
+            {
+                Reads++;
+                return pages[index];
+            }
+        }
+
+        public IEnumerator<CvSection> GetEnumerator()
+        {
+            Reads++;
+            return ((IEnumerable<CvSection>)pages).GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
+    public void L3_the_pages_are_indexed_once_and_the_index_serves_every_row_s_check()
+    {
+        var pages = new CountingPages(Page1, Page2);
+        PassageIndex index = PassageMatcher.Index(pages);
+
+        for (int row = 0; row < 30; row++)
+        {
+            PassageMatcher.Check(["Basic Docker knowledge.", "Led a team of four engineers."], index, pagesNumbered: true).Accepted.Count.ShouldBe(2);
+        }
+
+        pages.Reads.ShouldBe(1);
     }
 }

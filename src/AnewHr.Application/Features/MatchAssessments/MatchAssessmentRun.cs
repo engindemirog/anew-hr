@@ -119,7 +119,7 @@ public sealed partial class MatchAssessmentRun(
         Guid tenantId = TenantId;
         var assessment = MatchAssessment.Create(
             Guid.CreateVersion7(now), tenantId, subject.ApplicationId, text.CvId, subject.CriteriaRevision, result.Model!, result.EngineVersion!, input.ExplanationLanguage.Text, ActorId, now);
-        CvSection[] pages = [.. text.Pages.Select(p => new CvSection(p.Number, p.Text))];
+        PassageIndex pages = PassageMatcher.Index(text.Pages.Select(p => new CvSection(p.Number, p.Text))); // once per answer (L-3)
         List<MatchAssessmentEvidence> evidence = [];
         for (int i = 0; i < subject.Criteria.Count; i++)
         {

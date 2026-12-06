@@ -73,8 +73,10 @@ public sealed record MatchAssessmentAnswer(IReadOnlyList<MatchAnswerRow> Rows) :
     {
         ArgumentNullException.ThrowIfNull(input);
         CvSection[] pages = [.. input.CvPages.Select(p => new CvSection(p.Page, p.Text.Text))];
+        // Both indexes are built once per answer and passed to every row (review round 2, L-3).
+        PassageIndex passages = PassageMatcher.Index(pages);
         ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of(pages.Select(p => p.Text));
-        return Rows.Any(row => cv.QuotesOutside(row.Explanation, PassageMatcher.Check(row.Passages, pages, pagesNumbered: true).Accepted.Select(p => p.Text)));
+        return Rows.Any(row => cv.QuotesOutside(row.Explanation, PassageMatcher.Check(row.Passages, passages, pagesNumbered: true).Accepted.Select(p => p.Text)));
     }
 
     /// <summary>The coverage and length rule for <paramref name="criteriaCount"/> criteria numbered 1 to n.</summary>

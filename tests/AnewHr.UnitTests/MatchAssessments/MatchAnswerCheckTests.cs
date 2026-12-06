@@ -1,4 +1,5 @@
 using AnewHr.Application.Common.Engine;
+using AnewHr.Application.Features.CandidateCvs;
 using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Domain.CandidateEngine;
 using Shouldly;
@@ -76,5 +77,31 @@ public sealed class MatchAnswerCheckTests
         string text = answer + " " + answer.Rows[0];
 
         text.ShouldNotContain("Distinctive");
+    }
+
+    [Fact]
+    public void L3_thirty_rows_over_a_100000_character_CV_are_checked_within_a_bound()
+    {
+        var page = new System.Text.StringBuilder();
+        for (int i = 0; page.Length < 100_000; i++)
+        {
+            page.Append("word").Append(i).Append(i % 12 == 11 ? ".\n" : " ");
+        }
+
+        string text = page.ToString();
+        string[] tail = [text[^400..^300], text[^300..^200], text[^200..^100]];
+        MatchAssessmentInput input = MatchAssessmentInput.Of(
+            new MaskedCvText(Guid.NewGuid(), true, [new MaskedCvPage(1, text)]),
+            [.. Enumerable.Range(1, 30).Select(n => new MatchCriterion(Guid.NewGuid(), "Criterion " + n, Domain.Recruiting.CriterionType.Required, "A note."))],
+            "en");
+        string explanation = string.Join(' ', Enumerable.Range(0, 80).Select(i => "other" + i))[..500];
+        var answer = new MatchAssessmentAnswer([.. Enumerable.Range(1, 30).Select(n => Row(n, MatchVerdict.Met, explanation, tail))]);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+
+        bool satisfies = answer.Satisfies(input);
+
+        timer.Stop();
+        satisfies.ShouldBeTrue();
+        timer.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
     }
 }

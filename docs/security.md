@@ -449,8 +449,11 @@
   answer with a quote is an invalid answer: asked again within the three attempts, then *Engine unavailable
   — invalid answer*, nothing stored, one audit entry (BR-05). The instructions say so, so a re-ask is not
   blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost: the masked
-  text (≤ 100,000 characters) is indexed once per answer as hashed five-word windows, O(C); each explanation
-  (≤ 500 code points) is O(E) lookups, each row's passages (≤ 3 × 500 characters) O(P).
+  text (≤ 100,000 characters) is indexed once per answer — as hashed five-word windows for this check and as
+  collapsed, position-mapped pages for the passage check (`PassageMatcher.Index`), both passed to every row
+  (review round 2, L-3) — O(C); then each explanation (≤ 500 code points) is O(E) lookups and each row's
+  passages (≤ 3 × 500 characters) O(P) for the check, so the check is O(C + Σ(E + P)) per answer; finding a
+  row's passages adds at most three ordinal searches of the indexed pages (as the store does for the same answer).
   **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
   reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and
   Employees are refused; another position's or organization's application is not found. Every answer is

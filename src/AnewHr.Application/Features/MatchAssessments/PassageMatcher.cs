@@ -33,8 +33,13 @@ public sealed record PassageCheck(IReadOnlyList<AcceptedPassage> Accepted, int D
 /// (the CV's own white space and characters), with the page it was found on — the product works out the source, never the
 /// engine. The shown slice is the CV's text spanning the bounded passage: its characters other than white space are
 /// exactly the passage's (so at most 500 of them), and it differs only by the CV's own runs of white space, which the card
-/// renders collapsed. No further cap is applied, so the shown words stay exactly as in the CV (AC-1). Pure: no I/O, no
-/// clock.
+/// renders collapsed. No further cap is applied, so the shown words stay exactly as in the CV (AC-1). The comparison is
+/// deliberately narrower than masking's compatibility fold that <see cref="ExplanationQuoteCheck"/> uses (review round 2,
+/// L-1): a passage is shown as the CV's own words, so it must be found as written (the spec's rule: exact, white-space
+/// runs as one space); a passage one character off is dropped, and its echo in the explanation is then a quote.
+/// Cost (review round 2, L-3): the pages are indexed <b>once per answer</b> (<see cref="Index"/>, O(C)) and the index is
+/// passed to every row's <see cref="Check"/>; a passage is then one ordinal search of the indexed pages (at most three
+/// kept per row). Pure: no I/O, no clock.
 /// </summary>
 public static class PassageMatcher
 {
@@ -42,11 +47,18 @@ public static class PassageMatcher
     public const int MaxLength = 500;
     public const int MaxPerRow = 3;
 
-    public static PassageCheck Check(IReadOnlyList<string> passages, IReadOnlyList<CvSection> pages, bool pagesNumbered)
+    /// <summary>Indexes the masked pages once — NFC, white-space runs collapsed, positions mapped — for every row of an answer.</summary>
+    public static PassageIndex Index(IEnumerable<CvSection> pages)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        return new PassageIndex(pages);
+    }
+
+    public static PassageCheck Check(IReadOnlyList<string> passages, PassageIndex pages, bool pagesNumbered)
     {
         ArgumentNullException.ThrowIfNull(passages);
         ArgumentNullException.ThrowIfNull(pages);
-        Indexed[] indexed = [.. pages.Select(p => Indexed.Of(p))];
+        Indexed[] indexed = pages.Pages;
         List<AcceptedPassage> accepted = [];
         int dropped = 0;
         foreach (string passage in passages)
@@ -107,7 +119,7 @@ public static class PassageMatcher
     }
 
     /// <summary>A page in NFC, its white-space-collapsed form, and where each collapsed character stands in the NFC text.</summary>
-    private sealed class Indexed
+    internal sealed class Indexed
     {
         private Indexed(int number, string composed, string collapsed, int[] origin)
         {
@@ -155,4 +167,21 @@ public static class PassageMatcher
 
         public override string ToString() => $"{nameof(Indexed)} {{ Number = {Number} }}";
     }
+}
+
+/// <summary>
+/// The masked pages of one answer as <see cref="PassageMatcher"/> searches them, built once by
+/// <see cref="PassageMatcher.Index"/> and passed to each row's check (review round 2, L-3). Its text form counts pages only.
+/// </summary>
+public sealed class PassageIndex
+{
+    internal PassageIndex(IEnumerable<CvSection> pages)
+    {
+        Pages = [.. pages.Select(PassageMatcher.Indexed.Of)];
+    }
+
+    internal PassageMatcher.Indexed[] Pages { get; }
+
+    /// <summary>Counts only: never CV text (AC-9).</summary>
+    public override string ToString() => $"{nameof(PassageIndex)} {{ Pages = {Pages.Length} }}";
 }

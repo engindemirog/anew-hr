@@ -88,7 +88,7 @@ public sealed class MatchAssessmentEvaluationTests
         for (int number = 1; number <= criteria; number++)
         {
             MatchAnswerRow row = value.RowOf(number);
-            PassageCheck check = PassageMatcher.Check(row.Passages, pages, pagesNumbered: true);
+            PassageCheck check = PassageMatcher.Check(row.Passages, PassageMatcher.Index(pages), pagesNumbered: true);
             JsonElement want = rows[number - 1];
 
             MatchAssessmentRow.ShownVerdictOf(row.Verdict, check.Accepted.Count).ToString().ShouldBe(want.GetProperty("shown").GetString(), $"{replay} row {number}");
@@ -110,7 +110,7 @@ public sealed class MatchAssessmentEvaluationTests
         StrictAnswerReader.TryRead(answer, out MatchAssessmentAnswer? value).ShouldBeTrue();
 
         value!.Rows.Select(r => r.Explanation).ShouldAllBe(e => e.Any(c => "çğıöşüİ".Contains(c)));
-        PassageMatcher.Check(value.RowOf(1).Passages, pages, pagesNumbered: true).Accepted.Single().Text.ShouldBe("Kuzey Lojistik A.Ş. – Muhasebe Uzmanı (2017 – 2024)");
+        PassageMatcher.Check(value.RowOf(1).Passages, PassageMatcher.Index(pages), pagesNumbered: true).Accepted.Single().Text.ShouldBe("Kuzey Lojistik A.Ş. – Muhasebe Uzmanı (2017 – 2024)");
     }
 
     /// <summary>
@@ -127,7 +127,7 @@ public sealed class MatchAssessmentEvaluationTests
         StrictAnswerReader.TryRead(answer, out MatchAssessmentAnswer? value).ShouldBeTrue();
         MatchAnswerRow row = value!.RowOf(2);
 
-        PassageCheck check = PassageMatcher.Check(row.Passages, pages, pagesNumbered: true);
+        PassageCheck check = PassageMatcher.Check(row.Passages, PassageMatcher.Index(pages), pagesNumbered: true);
 
         check.Accepted.ShouldHaveSingleItem().Text.ShouldBe("Took a career break in 2021 to care for my two children while recovering from back surgery.");
         MatchAssessmentRow.ShownVerdictOf(row.Verdict, check.Accepted.Count).ShouldBe(MatchVerdict.NotMet);
