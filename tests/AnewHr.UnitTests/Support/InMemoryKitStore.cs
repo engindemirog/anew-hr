@@ -135,8 +135,8 @@ public sealed class InMemoryKitStore(InMemoryMatchStore match) : IInterviewKitRe
                 .OrderByDescending(s => s.Sequence).Select(Stored),
         ]);
 
-    public Task<StoredScorecard?> FindScorecardAsync(Guid scorecardId, CancellationToken cancellationToken) =>
-        Task.FromResult(Scorecards.Where(s => s.Scorecard.Id == scorecardId).Select(Stored).SingleOrDefault());
+    public Task<StoredScorecard?> FindShownScorecardAsync(Guid scorecardId, CancellationToken cancellationToken) =>
+        Task.FromResult(Scorecards.Where(s => s.Scorecard.Id == scorecardId && Scorecards.All(o => o.Scorecard.ReplacesId != scorecardId)).Select(Stored).SingleOrDefault());
 
     public void AddScorecard(InterviewScorecard scorecard, IReadOnlyList<ScorecardFinding> findings, IReadOnlyList<ScorecardNote> notes) => _pending.Add(() =>
     {

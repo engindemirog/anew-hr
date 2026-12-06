@@ -77,6 +77,8 @@ public sealed class InterviewKitEndpointTests(PostgresFixture postgres) : IClass
         ApiResult read = await kits.ScorecardAsync(sena, replaced.Json.GetProperty("myScorecardId").GetGuid());
         read.Json.GetProperty("blocks").EnumerateArray().Select(b => b.GetProperty("finding").GetString()).ShouldBe(["Met", "NotMet", "NotCovered"]);
         read.CacheControl.ShouldBe("no-store");
+        ApiResult earlier = await kits.ScorecardAsync(sena, scorecard);
+        (earlier.Status, earlier.Code).ShouldBe((HttpStatusCode.NotFound, "not-found"), "a replaced scorecard is stored, not read (B-123; VERIFY r1 Info-3)");
         (await install.HumanVerdictsAsync()).ShouldBeEmpty("a scorecard never changes the matrix");
     }
 

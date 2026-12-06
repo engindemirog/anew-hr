@@ -72,8 +72,11 @@ public interface IInterviewKitRepository
     /// <summary>The application's shown scorecards — those no other replaces — newest first.</summary>
     Task<IReadOnlyList<StoredScorecard>> ShownScorecardsAsync(Guid applicationId, CancellationToken cancellationToken);
 
-    /// <summary>A scorecard with its findings and notes; none when unknown in the organization.</summary>
-    Task<StoredScorecard?> FindScorecardAsync(Guid scorecardId, CancellationToken cancellationToken);
+    /// <summary>
+    /// A shown scorecard (none replaces it) with its findings and notes; none when unknown in the organization or replaced —
+    /// a replaced scorecard is stored but not read (its history: B-123; VERIFY round 1 Info-3).
+    /// </summary>
+    Task<StoredScorecard?> FindShownScorecardAsync(Guid scorecardId, CancellationToken cancellationToken);
 
     /// <summary>Appends a scorecard with its findings and notes, saved with the unit of work.</summary>
     void AddScorecard(InterviewScorecard scorecard, IReadOnlyList<ScorecardFinding> findings, IReadOnlyList<ScorecardNote> notes);

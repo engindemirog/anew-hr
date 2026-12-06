@@ -136,9 +136,10 @@ internal sealed class InterviewKitRepository(AnewHrDbContext context) : IIntervi
         return await WithFindingsAsync(shown, cancellationToken);
     }
 
-    public async Task<StoredScorecard?> FindScorecardAsync(Guid scorecardId, CancellationToken cancellationToken)
+    public async Task<StoredScorecard?> FindShownScorecardAsync(Guid scorecardId, CancellationToken cancellationToken)
     {
-        InterviewScorecard? scorecard = await context.InterviewScorecards.AsNoTracking().SingleOrDefaultAsync(s => s.Id == scorecardId, cancellationToken);
+        InterviewScorecard? scorecard = await context.InterviewScorecards.AsNoTracking()
+            .SingleOrDefaultAsync(s => s.Id == scorecardId && !context.InterviewScorecards.Any(o => o.ReplacesId == s.Id), cancellationToken);
         return scorecard is null ? null : (await WithFindingsAsync([scorecard], cancellationToken))[0];
     }
 

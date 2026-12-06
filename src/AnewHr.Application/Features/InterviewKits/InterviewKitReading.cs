@@ -89,10 +89,10 @@ public sealed partial class InterviewKitReading(
             scorecards.FirstOrDefault(s => s.Scorecard.AuthorUserId == me)?.Scorecard.Id);
     }
 
-    /// <summary>A submitted scorecard, read-only; not found outside the person's scope; nothing after the retention end.</summary>
+    /// <summary>A shown scorecard, read-only; not found outside the person's scope or once replaced (B-123); nothing after the retention end.</summary>
     public async Task<ScorecardView> ScorecardAsync(Guid scorecardId, CancellationToken cancellationToken)
     {
-        StoredScorecard stored = await kits.FindScorecardAsync(scorecardId, cancellationToken) ?? throw new NotFoundException();
+        StoredScorecard stored = await kits.FindShownScorecardAsync(scorecardId, cancellationToken) ?? throw new NotFoundException();
         MatchSubject subject = await subjects.FindAsync(stored.Scorecard.ApplicationId, visibility.Scope, cancellationToken) ?? throw new NotFoundException();
         if (KitRefusals.RetentionEnded(subject, CandidateDates.Today(clock)))
         {

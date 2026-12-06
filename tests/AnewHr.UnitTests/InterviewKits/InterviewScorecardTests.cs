@@ -94,13 +94,6 @@ public sealed class InterviewScorecardTests
         ScorecardSummaryView summary = first.Scorecards.ShouldHaveSingleItem();
         (summary.Author, summary.Mine, summary.InterviewDate, summary.Met, summary.NotMet, summary.StillUnclear, summary.NotCovered).ShouldBe(("Ece Örnek", true, bed.Today, 1, 1, 1, 1));
         first.MyScorecardId.ShouldBe(summary.Id);
-
-        await bed.SubmitAsync(bed.Today.AddDays(-90), summary.Id, bed.AllNotCovered);
-
-        InterviewKitView second = await bed.Reading.ViewAsync(bed.ApplicationId, KitTestBed.Ct);
-        second.Scorecards.ShouldHaveSingleItem().NotCovered.ShouldBe(4);
-        bed.Kits.Scorecards.Count.ShouldBe(2);
-        bed.Kits.Scorecards[1].Scorecard.ReplacesId.ShouldBe(summary.Id);
         ScorecardView read = await bed.Reading.ScorecardAsync(summary.Id, KitTestBed.Ct);
         read.Blocks.Select(b => (b.Place, b.Finding, b.Note)).ShouldBe(
         [
@@ -109,6 +102,16 @@ public sealed class InterviewScorecardTests
             (3, InterviewFinding.NotMet, "Could not hold the interview in English."),
             (4, InterviewFinding.NotCovered, null),
         ]);
+
+        await bed.SubmitAsync(bed.Today.AddDays(-90), summary.Id, bed.AllNotCovered);
+
+        InterviewKitView second = await bed.Reading.ViewAsync(bed.ApplicationId, KitTestBed.Ct);
+        ScorecardSummaryView shown = second.Scorecards.ShouldHaveSingleItem();
+        shown.NotCovered.ShouldBe(4);
+        bed.Kits.Scorecards.Count.ShouldBe(2);
+        bed.Kits.Scorecards[1].Scorecard.ReplacesId.ShouldBe(summary.Id);
+        (await bed.Reading.ScorecardAsync(shown.Id, KitTestBed.Ct)).Blocks.ShouldAllBe(b => b.Finding == InterviewFinding.NotCovered);
+        await Should.ThrowAsync<NotFoundException>(() => bed.Reading.ScorecardAsync(summary.Id, KitTestBed.Ct)); // stored, not shown: its history is B-123 (VERIFY r1 Info-3)
         bed.Match.Store.HumanVerdicts.ShouldBeEmpty("a scorecard never changes the matrix");
     }
 
