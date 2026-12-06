@@ -133,7 +133,7 @@ function Screens() {
           <Route path="/positions/new" element={<PositionFormPage />} />
           <Route path="/positions/:id" element={<PositionDetailsPage role={state.user.role} />} />
           <Route path="/positions/:id/edit" element={<PositionFormPage />} />
-          <Route path="/positions/:id/pipeline" element={<PipelinePage />} />
+          <Route path="/positions/:id/pipeline" element={<PipelinePage role={state.user.role} />} />
           <Route path="/positions/:id/compare" element={<ComparisonPage />} />
           <Route path="/candidates" element={<CandidatesPage organizationName={state.user.organizationName} />} />
           <Route path="/candidates/new" element={<CandidateFormPage role={state.user.role} />} />

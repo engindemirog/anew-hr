@@ -68,7 +68,7 @@ describe('Application (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     await screen.findByRole('heading', { name: 'Application #A-0001 · [Masked profile]' });
     expect(within(decisions()).getAllByRole('button').map((b) => b.textContent)).toEqual(buttons);
     expect(screen.getByRole('region', { name: 'Human decision' })).toHaveTextContent(
-      'The engine only suggests and explains; no candidate is rejected automatically. Every decision needs your rationale.',
+      'The engine only suggests and explains; no candidate is rejected automatically. Every decision records your reason.',
     );
   });
 

@@ -23,8 +23,38 @@ public sealed class PipelineApi(PositionInstall install)
 
     public Task<ApiResult> GetAsync(string? accessToken, Guid id) => install.Auth.SendAsync(HttpMethod.Get, $"{Url}/{id}", accessToken: accessToken);
 
-    public Task<ApiResult> MoveAsync(string? accessToken, Guid id, string? toStage, uint? version, string? rationale = Rationale) =>
-        install.Auth.SendAsync(HttpMethod.Post, $"{Url}/{id}/moves", new { toStage, rationale, version }, accessToken);
+    /// <summary>Stands for "the first reason of the target stage's list" (spec 0020): a forward move as the screen sends it.</summary>
+    public const string FirstReason = "(first reason of the target)";
+
+    /// <summary>
+    /// A move as sent. By default a forward move's reason is the first of <paramref name="toStage"/>'s list (none for a
+    /// stage without one), so 0011's refusals stay what they were; pass <c>reason: null</c> for a step back.
+    /// </summary>
+    public Task<ApiResult> MoveAsync(string? accessToken, Guid id, string? toStage, uint? version, string? rationale = Rationale, string? reason = FirstReason)
+    {
+        if (reason == FirstReason)
+        {
+            reason = Enum.TryParse(toStage, out ApplicationStage to) && MoveReasons.For(to).Count > 0 ? MoveReasons.For(to)[0].ToString() : null;
+        }
+
+        return install.Auth.SendAsync(HttpMethod.Post, $"{Url}/{id}/moves", new { toStage, reason, rationale, version }, accessToken);
+    }
+
+    /// <summary>Spec 0020: a bulk move of the position's <paramref name="fromStage"/> as the Move several dialog sends it.</summary>
+    public Task<ApiResult> MoveSeveralAsync(string? accessToken, Guid positionId, string? fromStage, IEnumerable<(Guid Id, uint Version)>? items, string? reason, string? note = null) =>
+        install.Auth.SendAsync(
+            HttpMethod.Post,
+            $"{PositionApi.Url}/{positionId}/pipeline/moves",
+            new { fromStage, items = items?.Select(i => new { applicationId = i.Id, version = i.Version }).ToArray(), reason, note },
+            accessToken);
+
+    /// <summary>The application's stage and version as its screen shows them.</summary>
+    public async Task<(ApplicationStage Stage, uint Version)> StageAndVersionAsync(string accessToken, Guid id)
+    {
+        ApiResult application = await GetAsync(accessToken, id);
+        application.Status.ShouldBe(HttpStatusCode.OK, application.Body);
+        return (Enum.Parse<ApplicationStage>(application.Json.GetProperty("stage").GetString()!), application.Json.GetProperty("version").GetUInt32());
+    }
 
     public Task<ApiResult> ArchiveAsync(string? accessToken, Guid id, string? reason, uint? version, string? rationale = Rationale) =>
         install.Auth.SendAsync(HttpMethod.Post, $"{Url}/{id}/archive", new { reason, rationale, version }, accessToken);
@@ -39,10 +69,14 @@ public sealed class PipelineApi(PositionInstall install)
         return application.Json.GetProperty("version").GetUInt32();
     }
 
-    /// <summary>Moves through the API with the current version; fails the test if refused.</summary>
+    /// <summary>
+    /// Moves through the API with the current version; fails the test if refused. Spec 0020: forward with the first
+    /// reason of the target's list and the rationale as its note, back with the rationale and no reason.
+    /// </summary>
     public async Task<JsonElement> MovedAsync(string accessToken, Guid id, ApplicationStage to, string rationale = Rationale)
     {
-        ApiResult moved = await MoveAsync(accessToken, id, to.ToString(), await VersionAsync(accessToken, id), rationale);
+        (ApplicationStage stage, uint version) = await StageAndVersionAsync(accessToken, id);
+        ApiResult moved = await MoveAsync(accessToken, id, to.ToString(), version, rationale, to > stage ? FirstReason : null);
         moved.Status.ShouldBe(HttpStatusCode.OK, moved.Body);
         return moved.Json;
     }

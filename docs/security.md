@@ -752,6 +752,21 @@
   - **Masking (S2):** the pipeline and application views carry the business id and "masked" only;
     moving to *Interview* unmasks nothing. `MaskedViewTests` covers the new views (the history's actor
     is a member of staff, allowed by name).
+  - **Move reasons and bulk move (spec 0020):** a forward move records a move reason (a code) instead of
+    a rationale; its optional note is kept in `audit_rationales` like one. Database checks pin a reason to
+    moves only and to its own from → to step (`ck_audit_log_entries_move_reason_stage`), and a bulk
+    reference to entries with a reason. *Move several* (`POST /positions/{id}/pipeline/moves`, HR roles
+    only, the position's row rule) is the fourth handler of the one write path: it hands
+    `PipelineDecisions.DecideManyAsync` the move as a lambda, so `NoSilentStageChangeTests` still finds
+    `Move` only there. In one transaction it locks every requested application in **id order**
+    (`SELECT 1 … WHERE id = ANY(…) AND tenant_id = … ORDER BY id FOR UPDATE`, one statement, so two batches
+    cannot deadlock each other), checks each one (not found / other organization → `applications.not-found`
+    with no business id; other position; version; archived; stage; retention end), and refuses the whole
+    batch with 409 `applications.bulk-refused` listing every refusal — nothing is written. Otherwise each
+    application gets its own entry (sharing one `bulk_move_id`) and note row, then one save. The refusal
+    list carries ids, the business id of an application the person may see, and codes only
+    (`MaskedViewTests`); the request's `ToString` omits the note. A single application's decision
+    (0011, 0016, 0018) locks one row, so it cannot cycle with a batch's id-ordered locks.
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).

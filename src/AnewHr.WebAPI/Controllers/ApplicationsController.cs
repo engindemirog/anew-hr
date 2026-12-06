@@ -24,10 +24,10 @@ public sealed class ApplicationsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApplicationView>> Get(Guid id, CancellationToken cancellationToken) =>
         Ok(await sender.Send(new GetApplicationQuery(id), cancellationToken));
 
-    /// <summary>One stage forward or back; <c>version</c> is the one the screen showed.</summary>
+    /// <summary>One stage forward (with a reason, spec 0020) or back (with a rationale); <c>version</c> is the one the screen showed.</summary>
     [HttpPost("{id:guid}/moves")]
     public async Task<ActionResult<ApplicationView>> Move(Guid id, MoveRequest request, CancellationToken cancellationToken) =>
-        Ok(await sender.Send(new MoveApplicationCommand(id, request.ToStage ?? string.Empty, request.Rationale ?? string.Empty, request.Version ?? NoVersion), cancellationToken));
+        Ok(await sender.Send(new MoveApplicationCommand(id, request.ToStage ?? string.Empty, request.Reason, request.Rationale, request.Version ?? NoVersion), cancellationToken));
 
     [HttpPost("{id:guid}/archive")]
     public async Task<ActionResult<ApplicationView>> Archive(Guid id, ArchiveRequest request, CancellationToken cancellationToken) =>
@@ -39,9 +39,10 @@ public sealed class ApplicationsController(ISender sender) : ControllerBase
 
     // Every member optional: access is decided in the Application pipeline before any validation (spec 0002, AC-9).
     // A rationale is user content: MVC logs action arguments at Trace, so the text forms leave it out (spec 0011, AC-8).
-    public sealed record MoveRequest(string? ToStage, string? Rationale, uint? Version)
+    // Spec 0020: a forward move's note travels in Rationale (plan 0020, amendment A-3); it is user content too.
+    public sealed record MoveRequest(string? ToStage, string? Reason, string? Rationale, uint? Version)
     {
-        public override string ToString() => $"{nameof(MoveRequest)} {{ ToStage = {ToStage}, Version = {Version} }}";
+        public override string ToString() => $"{nameof(MoveRequest)} {{ ToStage = {ToStage}, Reason = {Reason}, Version = {Version} }}";
     }
 
     public sealed record ArchiveRequest(string? Reason, string? Rationale, uint? Version)

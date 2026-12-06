@@ -8,6 +8,7 @@ using AnewHr.Application.Features.MatchAssessments.Queries.CompareApplications;
 using AnewHr.Application.Features.Pipeline;
 using AnewHr.Application.Features.Pipeline.Commands.ArchiveApplication;
 using AnewHr.Application.Features.Pipeline.Commands.MoveApplication;
+using AnewHr.Application.Features.Pipeline.Commands.MoveApplications;
 using AnewHr.Application.Features.Pipeline.Commands.RestoreApplication;
 using AnewHr.Application.Features.Positions.Rules;
 using AnewHr.Domain.Audit;
@@ -48,17 +49,18 @@ public sealed class NoSilentStageChangeTests
             .Order()];
 
     [Fact]
-    public void Only_the_three_decision_handlers_change_an_applications_stage_or_archive_state()
+    public void Only_the_four_decision_handlers_change_an_applications_stage_or_archive_state()
     {
+        // Spec 0020: the bulk move's handler is the fourth (0011 had three); it moves only inside the lambda it hands to the write path.
         StageChangers().Where(t => !t.StartsWith("AnewHr.ArchitectureTests", StringComparison.Ordinal)).ShouldBe(
-            new[] { typeof(MoveApplicationCommandHandler), typeof(ArchiveApplicationCommandHandler), typeof(RestoreApplicationCommandHandler) }.Select(t => t.FullName!).Order(),
+            new[] { typeof(MoveApplicationCommandHandler), typeof(MoveApplicationsCommandHandler), typeof(ArchiveApplicationCommandHandler), typeof(RestoreApplicationCommandHandler) }.Select(t => t.FullName!).Order(),
             ignoreOrder: true);
     }
 
     [Fact]
     public void Each_decision_handler_reaches_the_application_only_through_the_write_path()
     {
-        foreach (Type handler in new[] { typeof(MoveApplicationCommandHandler), typeof(ArchiveApplicationCommandHandler), typeof(RestoreApplicationCommandHandler) })
+        foreach (Type handler in new[] { typeof(MoveApplicationCommandHandler), typeof(MoveApplicationsCommandHandler), typeof(ArchiveApplicationCommandHandler), typeof(RestoreApplicationCommandHandler) })
         {
             handler.GetConstructors().SelectMany(c => c.GetParameters()).Select(p => p.ParameterType).ShouldBe([typeof(PipelineDecisions)], handler.Name);
         }

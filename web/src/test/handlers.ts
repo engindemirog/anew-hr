@@ -8,7 +8,19 @@ import { USERS_URL } from '../pages/UsersPage';
 import type { Criterion, CriterionType } from '../pages/criterionBadges';
 import { POSITIONS_URL, type PositionDetails, type PositionStatus } from '../pages/positionBadges';
 import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus, type MaskedApplication } from '../pages/candidateApi';
-import { APPLICATIONS_URL, nextStage, previousStage, rationaleLength, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
+import {
+  APPLICATIONS_URL,
+  BULK_MAX,
+  moveReasonsFor,
+  nextStage,
+  previousStage,
+  rationaleLength,
+  type ApplicationDetails,
+  type ArchiveReason,
+  type BulkRefusal,
+  type MoveReason,
+  type PipelineCard,
+} from '../pages/pipelineApi';
 import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
@@ -573,7 +585,7 @@ export function anApplication(overrides: Partial<ApplicationDetails> = {}): Appl
 }
 
 /** The card the pipeline shows for an application. */
-export const cardOf = ({ id, candidateBusinessId, stage, masked, appliedAt, inStageSince, archived, archivedAt, archiveReason }: ApplicationDetails): PipelineCard => ({
+export const cardOf = ({ id, candidateBusinessId, stage, masked, appliedAt, inStageSince, archived, archivedAt, archiveReason, version, retentionEnded }: ApplicationDetails): PipelineCard => ({
   id,
   candidateBusinessId,
   stage,
@@ -583,6 +595,8 @@ export const cardOf = ({ id, candidateBusinessId, stage, masked, appliedAt, inSt
   archived,
   archivedAt,
   archiveReason,
+  version,
+  retentionEnded,
 });
 
 /**
@@ -605,20 +619,46 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
     if (rationaleLength(text) > 1000) return problem(400, 'validation', { rationale: ['applications.rationale-too-long'] });
     return undefined;
   };
-  const line = (action: ApplicationDetails['history'][number]['action'], from: ApplicationDetails['stage'] | null, to: ApplicationDetails['stage'], reason: ArchiveReason | null, rationale: string) => ({
+  // Spec 0020: a forward move's note — blank is none; Other needs one; else the rationale's bounds.
+  const noteError = (note: unknown, reason: unknown, field: string) => {
+    const text = typeof note === 'string' ? note.trim() : '';
+    if (text === '') return reason === 'Other' ? problem(400, 'validation', { [field]: ['applications.note-required'] }) : undefined;
+    if (rationaleLength(text) < 10) return problem(400, 'validation', { [field]: ['applications.rationale-too-short'] });
+    if (rationaleLength(text) > 1000) return problem(400, 'validation', { [field]: ['applications.rationale-too-long'] });
+    return undefined;
+  };
+  const line = (
+    action: ApplicationDetails['history'][number]['action'],
+    from: ApplicationDetails['stage'] | null,
+    to: ApplicationDetails['stage'],
+    reason: ArchiveReason | null,
+    rationale: string,
+    move: { moveReason?: MoveReason; batchSize?: number } = {},
+  ) => ({
     at: now,
     actorName: 'Sena Specialist',
     action,
     fromStage: from,
     toStage: to,
     archiveReason: reason,
-    rationale: rationale.trim(),
+    rationale: rationale.trim() === '' ? null : rationale.trim(),
+    ...(move.moveReason ? { moveReason: move.moveReason, batchSize: move.batchSize ?? null } : {}),
   });
   async function decide(params: Record<string, unknown>, request: Request, path: string) {
     const body = (await request.json()) as Record<string, unknown>;
     requests.push({ path: `${APPLICATIONS_URL}/${String(params.id)}/${path}`, body });
     const row = find(params.id);
     if (!row) return { row: undefined, body, refused: problem(404, 'not-found') };
+    // Spec 0020 (plan A-3): a move's version is checked first; a forward move then answers to its reason and note.
+    if (path === 'moves' && row.version !== body.version) return { row, body, refused: problem(409, 'applications.changed') };
+    const forward = path === 'moves' && !row.archived && body.toStage === nextStage(row.stage);
+    if (forward) {
+      const reason = typeof body.reason === 'string' ? body.reason : '';
+      if (reason === '') return { row, body, refused: problem(400, 'validation', { reason: ['applications.reason-required'] }) };
+      if (!moveReasonsFor(body.toStage as ApplicationDetails['stage']).includes(reason as MoveReason)) return { row, body, refused: problem(400, 'validation', { reason: ['applications.reason-not-allowed'] }) };
+      return { row, body, refused: noteError(body.rationale, reason, 'rationale') };
+    }
+    if (path === 'moves' && body.reason != null) return { row, body, refused: problem(400, 'validation', { reason: ['applications.reason-not-allowed'] }) };
     return { row, body, refused: rationaleError(body.rationale) ?? (row.version !== body.version ? problem(409, 'applications.changed') : undefined) };
   }
   return {
@@ -657,7 +697,47 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
         if (body.toStage !== nextStage(row.stage) && body.toStage !== previousStage(row.stage)) return problem(409, 'applications.stage-transition');
         if (row.retentionEnded) return problem(409, 'applications.retention-ended');
         const to = body.toStage as ApplicationDetails['stage'];
-        return save({ ...row, stage: to, inStageSince: now, version: row.version + 1, history: [...row.history, line('Moved', row.stage, to, null, String(body.rationale))] });
+        const moveReason = to === nextStage(row.stage) ? (body.reason as MoveReason) : undefined;
+        return save({ ...row, stage: to, inStageSince: now, version: row.version + 1, history: [...row.history, line('Moved', row.stage, to, null, String(body.rationale ?? ''), { moveReason })] });
+      }),
+      // Spec 0020: Move several — all or none; a refusal names every application that could not move.
+      http.post(`${POSITIONS_URL}/:id/pipeline/moves`, async ({ params, request }) => {
+        const body = (await request.json()) as { fromStage: ApplicationDetails['stage']; items: Array<{ applicationId: string; version: number }>; reason: string | null; note: string };
+        requests.push({ path: `${POSITIONS_URL}/${String(params.id)}/pipeline/moves`, body: body as unknown as Record<string, unknown> });
+        const to = nextStage(body.fromStage);
+        if (!to) return problem(400, 'validation', { fromStage: ['applications.stage-invalid'] });
+        if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > BULK_MAX) return problem(400, 'validation', { items: ['applications.bulk-size'] });
+        if (!body.reason) return problem(400, 'validation', { reason: ['applications.reason-required'], ...(noteError(body.note, null, 'note') ? { note: ['applications.rationale-too-short'] } : {}) });
+        if (!moveReasonsFor(to).includes(body.reason as MoveReason)) return problem(400, 'validation', { reason: ['applications.reason-not-allowed'] });
+        const noteRefused = noteError(body.note, body.reason, 'note');
+        if (noteRefused) return noteRefused;
+        const refused: BulkRefusal[] = [];
+        for (const item of body.items) {
+          const row = find(item.applicationId);
+          const code = !row
+            ? 'applications.not-found'
+            : row.positionId !== params.id
+              ? 'applications.other-position'
+              : row.version !== item.version
+                ? 'applications.changed'
+                : row.archived
+                  ? 'applications.archived'
+                  : row.stage !== body.fromStage
+                    ? 'applications.not-in-stage'
+                    : row.retentionEnded
+                      ? 'applications.retention-ended'
+                      : undefined;
+          if (code) refused.push({ applicationId: item.applicationId, businessId: row ? row.candidateBusinessId : null, code });
+        }
+        if (refused.length > 0) return HttpResponse.json({ status: 409, code: 'applications.bulk-refused', refused }, { status: 409 });
+        const ids = new Set(body.items.map((i) => i.applicationId));
+        const note = typeof body.note === 'string' ? body.note : '';
+        rows = rows.map((a) =>
+          ids.has(a.id)
+            ? { ...a, stage: to, inStageSince: now, version: a.version + 1, history: [...a.history, line('Moved', a.stage, to, null, note, { moveReason: body.reason as MoveReason, batchSize: ids.size })] }
+            : a,
+        );
+        return HttpResponse.json({ moved: ids.size, stage: to });
       }),
       http.post(`${APPLICATIONS_URL}/:id/archive`, async ({ params, request }) => {
         const { row, body, refused } = await decide(params, request, 'archive');

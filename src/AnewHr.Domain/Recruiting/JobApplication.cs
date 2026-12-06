@@ -68,8 +68,11 @@ public sealed class JobApplication : ITenantOwned
     /// Moves the application one stage forward or back (spec 0011, Requirement 1). Refused when it is archived,
     /// or when <paramref name="to"/> is not the next or the previous stage: a skip, the current stage, or a value
     /// outside the four stages (Requirement 2). The masked flag stays: moving to Interview unmasks nothing (BR-04).
+    /// Spec 0020: a forward move needs a <paramref name="reason"/> of the target stage's list
+    /// (<see cref="ApplicationRefusal.ReasonRequired"/>, else <see cref="ApplicationRefusal.ReasonNotAllowed"/>); a step
+    /// back takes none (<see cref="ApplicationRefusal.ReasonNotAllowed"/>) — its written rationale is the caller's rule.
     /// </summary>
-    public ApplicationDecision Move(ApplicationStage to, DateTimeOffset now)
+    public ApplicationDecision Move(ApplicationStage to, MoveReason? reason, DateTimeOffset now)
     {
         if (IsArchived)
         {
@@ -81,10 +84,21 @@ public sealed class JobApplication : ITenantOwned
             throw new ApplicationDecisionRefusedException(ApplicationRefusal.Transition);
         }
 
+        bool forward = to > Stage;
+        if (forward && reason is null)
+        {
+            throw new ApplicationDecisionRefusedException(ApplicationRefusal.ReasonRequired);
+        }
+
+        if (reason is { } given && (!forward || !MoveReasons.Allows(to, given)))
+        {
+            throw new ApplicationDecisionRefusedException(ApplicationRefusal.ReasonNotAllowed);
+        }
+
         ApplicationStage from = Stage;
         Stage = to;
         StageChangedAt = now;
-        return new ApplicationDecision(AuditAction.ApplicationMoved, from, to, null, now);
+        return new ApplicationDecision(AuditAction.ApplicationMoved, from, to, null, now, reason);
     }
 
     /// <summary>

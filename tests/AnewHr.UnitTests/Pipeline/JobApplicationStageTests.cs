@@ -22,7 +22,7 @@ public sealed class JobApplicationStageTests
         JobApplication application = NewApplication();
         for (int next = 1; next <= (int)stage; next++)
         {
-            application.Move((ApplicationStage)next, at ?? Applied.AddDays(next));
+            application.Move((ApplicationStage)next, MoveReasons.For((ApplicationStage)next)[0], at ?? Applied.AddDays(next));
         }
 
         return application;
@@ -51,9 +51,10 @@ public sealed class JobApplicationStageTests
 
         if (allowed)
         {
-            ApplicationDecision decision = application.Move(to, Now);
+            MoveReason? reason = to > from ? MoveReason.Other : null;
+            ApplicationDecision decision = application.Move(to, reason, Now);
 
-            decision.ShouldBe(new ApplicationDecision(AuditAction.ApplicationMoved, from, to, null, Now));
+            decision.ShouldBe(new ApplicationDecision(AuditAction.ApplicationMoved, from, to, null, Now, reason));
             application.Stage.ShouldBe(to);
             application.StageChangedAt.ShouldBe(Now);
             application.InStageSince.ShouldBe(Now);
@@ -61,7 +62,7 @@ public sealed class JobApplicationStageTests
         else
         {
             DateTimeOffset? before = application.StageChangedAt;
-            Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(to, Now)).Reason.ShouldBe(ApplicationRefusal.Transition);
+            Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(to, MoveReason.Other, Now)).Reason.ShouldBe(ApplicationRefusal.Transition);
             application.Stage.ShouldBe(from);
             application.StageChangedAt.ShouldBe(before);
         }
@@ -74,7 +75,7 @@ public sealed class JobApplicationStageTests
     {
         JobApplication application = InStage(ApplicationStage.Outcome);
 
-        Should.Throw<ApplicationDecisionRefusedException>(() => application.Move((ApplicationStage)to, Now)).Reason.ShouldBe(ApplicationRefusal.Transition);
+        Should.Throw<ApplicationDecisionRefusedException>(() => application.Move((ApplicationStage)to, MoveReason.Other, Now)).Reason.ShouldBe(ApplicationRefusal.Transition);
         application.Stage.ShouldBe(ApplicationStage.Outcome);
     }
 
@@ -94,7 +95,7 @@ public sealed class JobApplicationStageTests
     {
         JobApplication application = NewApplication();
 
-        application.Move(ApplicationStage.Interview, Now);
+        application.Move(ApplicationStage.Interview, MoveReason.MeetsMustHaves, Now);
 
         application.Masked.ShouldBeTrue();
     }
@@ -145,7 +146,7 @@ public sealed class JobApplicationStageTests
         application.Archive(ArchiveReason.Other, Applied.AddDays(9));
         ApplicationStage target = stage == ApplicationStage.Outcome ? ApplicationStage.Offer : stage + 1;
 
-        Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(target, Now)).Reason.ShouldBe(ApplicationRefusal.Archived);
+        Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(target, stage == ApplicationStage.Outcome ? null : MoveReason.Other, Now)).Reason.ShouldBe(ApplicationRefusal.Archived);
         application.Stage.ShouldBe(stage);
     }
 
@@ -183,6 +184,78 @@ public sealed class JobApplicationStageTests
         application.Archive(ArchiveReason.Other, Applied.AddDays(9));
         application.Restore(Applied.AddDays(10));
 
-        application.Move(ApplicationStage.Offer, Now).To.ShouldBe(ApplicationStage.Offer);
+        application.Move(ApplicationStage.Offer, MoveReason.InterviewPositive, Now).To.ShouldBe(ApplicationStage.Offer);
+    }
+
+    [Fact]
+    public void S0020_AC1_each_target_stage_has_exactly_its_fixed_reason_list_and_Screening_none()
+    {
+        MoveReasons.For(ApplicationStage.Screening).ShouldBeEmpty();
+        MoveReasons.For(ApplicationStage.Interview).ShouldBe([MoveReason.MeetsMustHaves, MoveReason.PointsToClarify, MoveReason.Other]);
+        MoveReasons.For(ApplicationStage.Offer).ShouldBe([MoveReason.InterviewPositive, MoveReason.ReferencesChecked, MoveReason.Other]);
+        MoveReasons.For(ApplicationStage.Outcome).ShouldBe([MoveReason.OfferAccepted, MoveReason.ProcessCompleted, MoveReason.Other]);
+        Enum.GetValues<MoveReason>().ShouldBe(Enum.GetValues<ApplicationStage>().SelectMany(MoveReasons.For).Distinct(), ignoreOrder: true);
+    }
+
+    public static TheoryData<ApplicationStage, MoveReason> EveryForwardTargetAndReason()
+    {
+        var pairs = new TheoryData<ApplicationStage, MoveReason>();
+        foreach (ApplicationStage to in new[] { ApplicationStage.Interview, ApplicationStage.Offer, ApplicationStage.Outcome })
+        {
+            foreach (MoveReason reason in Enum.GetValues<MoveReason>())
+            {
+                pairs.Add(to, reason);
+            }
+        }
+
+        return pairs;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryForwardTargetAndReason))]
+    public void S0020_AC1_AC2_a_forward_move_takes_only_a_reason_of_its_target_stage_s_list(ApplicationStage to, MoveReason reason)
+    {
+        JobApplication application = InStage(to - 1);
+        DateTimeOffset? before = application.StageChangedAt;
+
+        if (MoveReasons.For(to).Contains(reason))
+        {
+            application.Move(to, reason, Now).ShouldBe(new ApplicationDecision(AuditAction.ApplicationMoved, to - 1, to, null, Now, reason));
+            application.Stage.ShouldBe(to);
+        }
+        else
+        {
+            Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(to, reason, Now)).Reason.ShouldBe(ApplicationRefusal.ReasonNotAllowed);
+            (application.Stage, application.StageChangedAt).ShouldBe((to - 1, before));
+        }
+    }
+
+    [Theory]
+    [InlineData(ApplicationStage.Interview)]
+    [InlineData(ApplicationStage.Offer)]
+    [InlineData(ApplicationStage.Outcome)]
+    public void S0020_AC2_a_forward_move_without_a_reason_or_with_an_unknown_one_is_refused_and_changes_nothing(ApplicationStage to)
+    {
+        JobApplication application = InStage(to - 1);
+        DateTimeOffset? before = application.StageChangedAt;
+
+        Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(to, null, Now)).Reason.ShouldBe(ApplicationRefusal.ReasonRequired);
+        Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(to, (MoveReason)99, Now)).Reason.ShouldBe(ApplicationRefusal.ReasonNotAllowed);
+        (application.Stage, application.StageChangedAt).ShouldBe((to - 1, before));
+    }
+
+    [Theory]
+    [InlineData(ApplicationStage.Interview, MoveReason.MeetsMustHaves)]
+    [InlineData(ApplicationStage.Offer, MoveReason.InterviewPositive)]
+    [InlineData(ApplicationStage.Outcome, MoveReason.Other)]
+    public void S0020_AC3_a_step_back_refuses_any_reason_even_one_of_its_target_s_list_and_takes_none(ApplicationStage from, MoveReason reason)
+    {
+        JobApplication application = InStage(from);
+        DateTimeOffset? before = application.StageChangedAt;
+
+        Should.Throw<ApplicationDecisionRefusedException>(() => application.Move(from - 1, reason, Now)).Reason.ShouldBe(ApplicationRefusal.ReasonNotAllowed);
+        (application.Stage, application.StageChangedAt).ShouldBe((from, before));
+
+        application.Move(from - 1, null, Now).ShouldBe(new ApplicationDecision(AuditAction.ApplicationMoved, from, from - 1, null, Now));
     }
 }

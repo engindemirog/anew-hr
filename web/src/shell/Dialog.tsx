@@ -8,7 +8,7 @@ interface DialogProps {
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
-  /** While true (e.g. saving), Escape does not close. */
+  /** While true (e.g. saving), Escape does not close and the dialog is marked busy (spec 0020, VERIFY round 1, Info-2). */
   busy?: boolean;
 }
 
@@ -74,7 +74,7 @@ export function Dialog({ title, onClose, children, busy = false }: DialogProps) 
 
   return createPortal(
     <div className="dialog-backdrop">
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="dialog card">
+      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-busy={busy || undefined} tabIndex={-1} className="dialog card">
         <h2 id={titleId} className="dialog-title">
           {title}
         </h2>
