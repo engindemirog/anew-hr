@@ -25,6 +25,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<Features.CandidateCvs.CvReading>();
         services.AddScoped<Features.CandidateCvs.IMaskedCvTextReader>(provider => provider.GetRequiredService<Features.CandidateCvs.CvReading>());
         services.AddScoped<Features.MatchAssessments.IAskerLanguage, Features.MatchAssessments.AskerLanguage>();
+        services.AddScoped<Common.Localization.IProductTexts, Features.Localization.ProductTexts>();
         services.AddScoped<Features.MatchAssessments.MatchAssessmentRun>();
         services.AddScoped<Features.MatchAssessments.MatchHumanVerdicts>();
         services.AddScoped<Features.MatchAssessments.MatchAssessmentReading>();

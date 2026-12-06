@@ -36,11 +36,12 @@ public sealed class PipelineRolesTests
     private static Type[] Dependencies(Type type) =>
         [.. type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).SelectMany(c => c.GetParameters()).Select(p => p.ParameterType)];
 
+    // Plan 0021, A-6: the export is a pipeline command too, so the HR-only rule below covers it.
     [Fact]
     public void The_scan_sees_every_pipeline_request()
     {
         PipelineRequests().Select(t => t.Name).ShouldBe(
-            ["MoveApplicationCommand", "MoveApplicationsCommand", "ArchiveApplicationCommand", "RestoreApplicationCommand", "GetPositionPipelineQuery", "GetApplicationQuery"],
+            ["MoveApplicationCommand", "MoveApplicationsCommand", "ArchiveApplicationCommand", "RestoreApplicationCommand", "GetPositionPipelineQuery", "GetApplicationQuery", "ExportPositionApplicationsCommand"],
             ignoreOrder: true);
     }
 

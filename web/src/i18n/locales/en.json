@@ -1028,6 +1028,37 @@
     "hideLabel": "Hide evidence: {{criterion}}, #{{businessId}}",
     "engineLine": "Engine:"
   },
+  "export": {
+    "open": "Export CSV",
+    "title": "Export applications as CSV",
+    "holds": "The file lists this position's applications masked: business id, stage, status, archive reason and dates. It holds no name, contact data, CV text, rationale, note or engine result.",
+    "retention": "Applications whose candidate's retention period has ended are left out.",
+    "notice": "A file outside ANEW HR is no longer under its access rules or retention periods. Your export is recorded in the audit log.",
+    "separator": "Separator",
+    "comma": "Comma (,)",
+    "semicolon": "Semicolon (;) — for spreadsheet applications set to Turkish",
+    "submit": "Export",
+    "exporting": "Exporting…",
+    "error": "The export could not be completed. Nothing was downloaded.",
+    "noPermission": "You do not have permission to export these applications.",
+    "done_one": "Exported {{count}} application.",
+    "done_other": "Exported {{count}} applications.",
+    "leftOut_one": "{{count}} application was left out because its retention period ended.",
+    "leftOut_other": "{{count}} applications were left out because their retention period ended.",
+    "file": {
+      "position": "Position",
+      "positionTitle": "Position title",
+      "application": "Application",
+      "stage": "Stage",
+      "status": "Status",
+      "archiveReason": "Archive reason",
+      "appliedOn": "Applied on (UTC)",
+      "inStageSince": "In stage since (UTC)",
+      "archivedOn": "Archived on (UTC)",
+      "active": "Active",
+      "archived": "Archived"
+    }
+  },
   "kit": {
     "heading": "Interview kit",
     "headingCount_one": "Interview kit · {{count}} question",

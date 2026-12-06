@@ -20,6 +20,7 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
             .Select(n => typeof(JobApplication).GetProperty(n)!)];
 
     private readonly List<(AuditLogEntry Entry, AuditRationale? Rationale)> _pending = [];
+    private readonly List<(AuditLogEntry Entry, AuditExportDetail Detail)> _pendingExports = [];
     private readonly Dictionary<Guid, uint> _versions = [];
     private readonly Dictionary<Guid, object?[]> _loaded = [];
     private uint _nextVersion = 900;
@@ -29,6 +30,12 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
 
     /// <summary>What the store was asked, in order (<c>lock:</c>, <c>find:</c>, <c>save</c>): the lock order of a decision.</summary>
     public List<string> Calls { get; } = [];
+
+    /// <summary>The saved export entries with their counts (spec 0021), in the order written.</summary>
+    public List<(AuditLogEntry Entry, AuditExportDetail Detail)> Exports { get; } = [];
+
+    /// <summary>Set to make the next save fail as a database error would (spec 0021, AC-5: no entry, no file).</summary>
+    public Exception? FailOnNextSave { get; set; }
 
     public int Transactions { get; private set; }
 
@@ -52,6 +59,18 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
     /// <summary>The pipeline appends no engine entry (spec 0013): its store refuses one, so a test would see it.</summary>
     public void Append(AuditLogEntry entry, AuditEngineDetail detail) =>
         throw new InvalidOperationException("The pipeline's write path appends no engine entry.");
+
+    /// <summary>As the database-backed log: export details belong to their own export entry (spec 0021).</summary>
+    public void Append(AuditLogEntry entry, AuditExportDetail detail)
+    {
+        if (!entry.Action.IsExport() || detail.AuditEntryId != entry.Id)
+        {
+            throw new ArgumentException("Export details belong to their own export entry.", nameof(detail));
+        }
+
+        Calls.Add("append-export");
+        _pendingExports.Add((entry, detail));
+    }
 
     public Task LockAsync(Guid applicationId, CancellationToken cancellationToken)
     {
@@ -150,6 +169,7 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
 
             _loaded.Clear();
             _pending.Clear();
+            _pendingExports.Clear();
             throw;
         }
     }
@@ -162,6 +182,14 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
             throw new ConflictException(ConflictException.Concurrent);
         }
 
+        if (FailOnNextSave is { } failure)
+        {
+            FailOnNextSave = null;
+            _pending.Clear();
+            _pendingExports.Clear();
+            throw failure;
+        }
+
         Calls.Add("save");
         foreach ((AuditLogEntry entry, AuditRationale? _) in _pending)
         {
@@ -170,6 +198,8 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
 
         Entries.AddRange(_pending);
         _pending.Clear();
+        Exports.AddRange(_pendingExports);
+        _pendingExports.Clear();
         _loaded.Clear();
         return Task.CompletedTask;
     }

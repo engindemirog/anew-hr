@@ -89,4 +89,34 @@ public sealed class TextCatalogueTests
             System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
         }
     }
+
+    /// <summary>
+    /// Spec 0021, AC-8 (plan 0021, A-4): the export texts are one group between spec 0017's comparison group and spec
+    /// 0018's kit group — the end of the catalogue is pinned by S0015 and S0020 — with strict placeholders only; the
+    /// file's own texts (headings, Active, Archived) are among them, and the server's bundled Turkish holds every one.
+    /// </summary>
+    [Fact]
+    public void S0021_the_export_texts_follow_the_comparison_before_the_kit_with_strict_placeholders_only()
+    {
+        string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
+        string[] export = [.. keys.Where(k => k.StartsWith("export.", StringComparison.Ordinal))];
+
+        export.Length.ShouldBe(27);
+        int first = Array.IndexOf(keys, export[0]);
+        keys[first..(first + export.Length)].ShouldBe(export, "the spec's keys are listed together");
+        keys[first - 1].ShouldStartWith("comparison.");
+        keys[first + export.Length].ShouldStartWith("kit.");
+        IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
+        IReadOnlyDictionary<string, string> turkish = new AnewHr.Infrastructure.Localization.EmbeddedBundledTexts().For("tr")!;
+        foreach (string key in export)
+        {
+            System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
+            turkish[key].ShouldNotBeNullOrWhiteSpace(key);
+        }
+
+        foreach (string key in AnewHr.Application.Features.Pipeline.PipelineCsv.HeadingKeys.Append(AnewHr.Application.Features.Pipeline.PipelineCsv.ActiveKey).Append(AnewHr.Application.Features.Pipeline.PipelineCsv.ArchivedKey))
+        {
+            export.ShouldContain(key);
+        }
+    }
 }

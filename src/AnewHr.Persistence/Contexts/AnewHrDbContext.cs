@@ -57,6 +57,8 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     public DbSet<AuditEngineDetail> AuditEngineDetails => Set<AuditEngineDetail>();
 
+    public DbSet<AuditExportDetail> AuditExportDetails => Set<AuditExportDetail>();
+
     public DbSet<EngineProviderSetup> EngineProviderSetups => Set<EngineProviderSetup>();
 
     public DbSet<CriteriaSuggestionRun> CriteriaSuggestionRuns => Set<CriteriaSuggestionRun>();

@@ -20,5 +20,7 @@
   <ItemGroup>
     <!-- Spec 0006: the product's keys and English texts, from the web app's own file (one source). -->
     <EmbeddedResource Include="..\..\web\src\i18n\locales\en.json" LogicalName="AnewHr.Localization.en.json" Link="Localization\en.json" />
+    <!-- Spec 0021: the shipped Turkish texts, for what the server writes in a person's language (a CSV export). -->
+    <EmbeddedResource Include="..\..\web\src\i18n\locales\tr.json" LogicalName="AnewHr.Localization.tr.json" Link="Localization\tr.json" />
   </ItemGroup>
 </Project>

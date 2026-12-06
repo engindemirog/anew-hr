@@ -7,6 +7,7 @@ using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Application.Features.MatchAssessments.Queries.CompareApplications;
 using AnewHr.Application.Features.Pipeline;
 using AnewHr.Application.Features.Pipeline.Commands.ArchiveApplication;
+using AnewHr.Application.Features.Pipeline.Commands.ExportPositionApplications;
 using AnewHr.Application.Features.Pipeline.Commands.MoveApplication;
 using AnewHr.Application.Features.Pipeline.Commands.MoveApplications;
 using AnewHr.Application.Features.Pipeline.Commands.RestoreApplication;
@@ -81,7 +82,7 @@ public sealed class NoSilentStageChangeTests
     public void Only_the_write_path_appends_to_the_audit_log_and_the_port_only_appends()
     {
         typeof(IAuditLog).GetMethods().Select(m => (m.Name, Parameters: string.Join(',', m.GetParameters().Select(p => p.ParameterType.Name)))).ShouldBe(
-            [(nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail")],
+            [(nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditExportDetail")],
             ignoreOrder: true);
 
         // A decision on an application is appended by the pipeline's write path alone (spec 0011, unchanged).
@@ -91,12 +92,15 @@ public sealed class NoSilentStageChangeTests
         AppendCallers(typeof(AuditEngineDetail)).ShouldBe(
             new[] { typeof(EngineGateway), typeof(EngineProviderManagement) }.Select(t => t.FullName!).Order());
 
+        // An export of a position's applications by the export's handler alone (plan 0021, A-3).
+        AppendCallers(typeof(AuditExportDetail)).ShouldBe([typeof(ExportPositionApplicationsCommandHandler).FullName!]);
+
         Architecture.Types
             .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Application", StringComparison.Ordinal))
             .Where(t => t.FullName != typeof(IAuditLog).FullName && t.Dependencies.Any(d => d.Target.FullName == typeof(IAuditLog).FullName))
             .Select(t => t.FullName.Split('+')[0])
             .Distinct()
-            .ShouldBe(new[] { typeof(PipelineDecisions), typeof(EngineGateway), typeof(EngineProviderManagement) }.Select(t => t.FullName!), ignoreOrder: true);
+            .ShouldBe(new[] { typeof(PipelineDecisions), typeof(EngineGateway), typeof(EngineProviderManagement), typeof(ExportPositionApplicationsCommandHandler) }.Select(t => t.FullName!), ignoreOrder: true);
     }
 
     [Fact]
@@ -104,6 +108,7 @@ public sealed class NoSilentStageChangeTests
     {
         AppendCallers(typeof(AuditRationale), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedDecisionWriter"]);
         AppendCallers(typeof(AuditEngineDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedEngineWriter"]);
+        AppendCallers(typeof(AuditExportDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedExportWriter"]);
     }
 
     [Fact]

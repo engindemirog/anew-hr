@@ -45,6 +45,18 @@ internal sealed class AuditLog(AnewHrDbContext context) : IAuditLog
         context.AuditEngineDetails.Add(detail);
     }
 
+    /// <summary>An export of a position's applications with its counts (spec 0021); no rationale, no text.</summary>
+    public void Append(AuditLogEntry entry, AuditExportDetail detail)
+    {
+        if (!entry.Action.IsExport() || detail.AuditEntryId != entry.Id)
+        {
+            throw new ArgumentException("Export details belong to their own export entry.", nameof(detail));
+        }
+
+        context.AuditLogEntries.Add(entry);
+        context.AuditExportDetails.Add(detail);
+    }
+
     /// <summary>
     /// The application's entries in the order written (their sequence), each with its rationale or note — a left join,
     /// since a forward move without a note has none (spec 0020) — its move reason, and for a bulk move the number of

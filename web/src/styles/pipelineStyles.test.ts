@@ -77,4 +77,15 @@ describe('Pipeline and Application styles (spec 0011, Design reference, AC-10)',
     // No container or media rule puts the rows back to wrapping.
     expect(pipeline).not.toMatch(/\.application-info \.profile-item\s*\{[^}]*flex-wrap:\s*wrap/);
   });
+
+  it('lets the export’s separator labels wrap inside the dialog, and only them (spec 0021, VERIFY round 1, F-1)', () => {
+    const option = rulesOf('.export-form .choice-field .radio-option');
+    expect(option).toMatch(/white-space:\s*normal/);
+    expect(option).toMatch(/align-items:\s*flex-start/);
+    expect(rulesOf('.export-form .choice-field .radio-option input')).toMatch(/flex-shrink:\s*0/);
+    // The short options of the other dialogs (reasons, verdicts, consent) keep their one line.
+    expect(rulesOf('.choice-field .radio-option')).toMatch(/white-space:\s*nowrap/);
+    expect(rulesOf('.choice-field .radio-option')).not.toMatch(/white-space:\s*normal/);
+    expect(rulesOf('.radio-option')).not.toMatch(/white-space:\s*normal/);
+  });
 });
