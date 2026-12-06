@@ -972,6 +972,7 @@
     "verdictRequired": "Choose a verdict.",
     "dialogNote": "Note",
     "dialogNoteHint": "Why you see it this way. The engine’s verdict stays as it was; both are kept.",
+    "dialogNotePrivacy": "Do not include personal details that identify the candidate.",
     "noteLength": "Write between {{min}} and {{max}} characters.",
     "dialogRefused": {
       "changed": "This assessment is no longer the newest one, or its evidence was deleted. Nothing was recorded. Reload to see the current assessment.",

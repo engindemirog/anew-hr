@@ -144,7 +144,7 @@ export function HumanVerdictDialog({ assessmentId, row, onClose, onDone, onReloa
               }}
             />
             <p id={`${noteId}-hint`} className="field-hint">
-              {t('match.dialogNoteHint')}
+              {t('match.dialogNoteHint')} {t('match.dialogNotePrivacy')}
             </p>
             <p id={`${noteId}-counter`} className="field-hint rationale-counter" aria-live="polite">
               {t('decisionDialog.counter', { count: String(noteLength(note)), max: String(NOTE_MAX) })}

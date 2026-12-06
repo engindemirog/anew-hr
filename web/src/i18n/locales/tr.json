@@ -972,6 +972,7 @@
     "verdictRequired": "Bir karar seçin.",
     "dialogNote": "Not",
     "dialogNoteHint": "Neden böyle gördüğünüz. Motorun kararı olduğu gibi kalır; ikisi de saklanır.",
+    "dialogNotePrivacy": "Adayı tanıtan kişisel bilgiler yazmayın.",
     "noteLength": "{{min}} ile {{max}} karakter arasında yazın.",
     "dialogRefused": {
       "changed": "Bu değerlendirme artık en yenisi değil ya da kanıtı silindi. Hiçbir şey kaydedilmedi. Güncel değerlendirmeyi görmek için yeniden yükleyin.",

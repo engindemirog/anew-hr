@@ -48,6 +48,7 @@ describe('Record human verdict (spec 0016, AC-6, AC-10)', () => {
     const note = within(dialog).getByRole('textbox', { name: 'Note' });
     await user.type(note, 'Çok iyi 👍');
     expect(within(dialog).getByText('9 / 1000 characters')).toHaveAttribute('aria-live', 'polite');
+    expect(note).toHaveAccessibleDescription(expect.stringContaining('Do not include personal details that identify the candidate.'));
     expect(rawKeysIn(container)).toEqual([]);
   });
 
@@ -151,6 +152,7 @@ describe('Record human verdict (spec 0016, AC-6, AC-10)', () => {
     expect(within(dialog).getByRole('group', { name: 'Sizin kararınız' })).toBeInTheDocument();
     expect(within(dialog).getAllByRole('radio').map((r) => r.closest('label')?.textContent)).toEqual(['Karşılıyor', 'Karşılamıyor', 'Belirsiz']);
     expect(within(dialog).getByRole('textbox', { name: 'Not' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('textbox', { name: 'Not' })).toHaveAccessibleDescription(expect.stringContaining('Adayı tanıtan kişisel bilgiler yazmayın.'));
     await user.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
     expect(await within(dialog).findByText('Bir karar seçin.')).toBeInTheDocument();
     expect(within(dialog).getByText('10 ile 1000 karakter arasında yazın.')).toBeInTheDocument();
