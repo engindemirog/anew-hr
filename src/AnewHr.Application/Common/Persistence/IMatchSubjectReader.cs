@@ -28,6 +28,18 @@ public sealed record MatchSubject(
 }
 
 /// <summary>
+/// A position as the comparison reads it (spec 0017): its business id and title, and its current criteria (removed ones
+/// left out) in the position's own order.
+/// </summary>
+public sealed record MatchPosition(Guid Id, string BusinessId, string Title, IReadOnlyList<MatchCriterion> Criteria);
+
+/// <summary>An application of a position as a comparison column reads it (spec 0017): the matrix's subject, its stage and when it was added.</summary>
+public sealed record MatchColumnSubject(MatchSubject Subject, ApplicationStage Stage, DateTimeOffset AppliedAt)
+{
+    public override string ToString() => $"{nameof(MatchColumnSubject)} {{ Subject = {Subject}, Stage = {Stage} }}";
+}
+
+/// <summary>
 /// The match matrix's read port onto Recruiting's applications, positions, criteria and CV metadata (spec 0016; A5: a
 /// projection, never Recruiting's entities or repositories). Current organization only (A7); the row rule of spec 0008
 /// in the query itself, so an application of a position not naming a Hiring Manager is not found exactly as an unknown one.
@@ -38,4 +50,13 @@ public interface IMatchSubjectReader
 
     /// <summary>The criteria with these ids, removed ones included (an assessment keeps the rows of what it read).</summary>
     Task<IReadOnlyDictionary<Guid, MatchCriterion>> CriteriaAsync(IReadOnlyCollection<Guid> criterionIds, CancellationToken cancellationToken);
+
+    /// <summary>The position through the row rule (spec 0017), with its current criteria in its order; none when not found.</summary>
+    Task<MatchPosition?> PositionAsync(Guid positionId, PositionScope scope, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The named applications that belong to this position, through the row rule, in one read (spec 0017). An id of another
+    /// position or organization, or an unknown one, is simply absent: the caller answers "not found" on any shortfall.
+    /// </summary>
+    Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(Guid positionId, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken);
 }

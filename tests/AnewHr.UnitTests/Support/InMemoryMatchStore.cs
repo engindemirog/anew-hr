@@ -37,12 +37,33 @@ public sealed class InMemoryMatchStore : IMatchSubjectReader, IMatchAssessmentRe
     /// <summary>Runs just before the next transaction's work, as another request committing first would.</summary>
     public Action? BeforeNextTransaction { get; set; }
 
+    /// <summary>Spec 0017: the position as the comparison reads it, and its applications (each with its stage and added time).</summary>
+    public MatchPosition? Position { get; set; }
+
+    public List<MatchColumnSubject> Columns { get; } = [];
+
+    /// <summary>Spec 0017: the subject reads of the comparison, in order (position, columns).</summary>
+    public List<string> Reads { get; } = [];
+
     public Task<MatchSubject?> FindAsync(Guid applicationId, PositionScope scope, CancellationToken cancellationToken) =>
-        Task.FromResult(InScope && Subject?.ApplicationId == applicationId ? Subject : null);
+        Task.FromResult(!InScope ? null : Subject?.ApplicationId == applicationId ? Subject : Columns.Select(c => c.Subject).FirstOrDefault(s => s.ApplicationId == applicationId));
+
+    public Task<MatchPosition?> PositionAsync(Guid positionId, PositionScope scope, CancellationToken cancellationToken)
+    {
+        Reads.Add("position");
+        return Task.FromResult(InScope && Position?.Id == positionId ? Position : null);
+    }
+
+    public Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(Guid positionId, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken)
+    {
+        Reads.Add("columns");
+        return Task.FromResult<IReadOnlyList<MatchColumnSubject>>(
+            InScope ? [.. Columns.Where(c => c.Subject.PositionId == positionId && applicationIds.Contains(c.Subject.ApplicationId))] : []);
+    }
 
     public Task<IReadOnlyDictionary<Guid, MatchCriterion>> CriteriaAsync(IReadOnlyCollection<Guid> criterionIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, MatchCriterion>>(
-            (Subject?.Criteria ?? []).Concat(RemovedCriteria).Where(c => criterionIds.Contains(c.Id)).ToDictionary(c => c.Id));
+            (Subject?.Criteria ?? []).Concat(Columns.SelectMany(c => c.Subject.Criteria)).Concat(RemovedCriteria).DistinctBy(c => c.Id).Where(c => criterionIds.Contains(c.Id)).ToDictionary(c => c.Id));
 
     public Task<bool> TryClaimAsync(Guid applicationId, Guid claimId, DateTimeOffset now, DateTimeOffset staleBefore, CancellationToken cancellationToken)
     {
@@ -71,7 +92,7 @@ public sealed class InMemoryMatchStore : IMatchSubjectReader, IMatchAssessmentRe
     {
         Calls.Add("hold-application");
         RequireTransaction();
-        return Task.FromResult(Subject?.ApplicationId == applicationId);
+        return Task.FromResult(Subject?.ApplicationId == applicationId || Columns.Any(c => c.Subject.ApplicationId == applicationId));
     }
 
     public Task<Guid?> HoldCurrentCvAsync(Guid candidateId, CancellationToken cancellationToken)
@@ -83,8 +104,11 @@ public sealed class InMemoryMatchStore : IMatchSubjectReader, IMatchAssessmentRe
 
     public void Add(MatchAssessment assessment, IReadOnlyList<MatchAssessmentEvidence> evidence) => _pendingAssessments.Add((assessment, evidence));
 
-    public Task<MatchAssessment?> NewestAsync(Guid applicationId, CancellationToken cancellationToken) =>
-        Task.FromResult(Assessments.Where(a => a.Assessment.ApplicationId == applicationId).OrderByDescending(a => a.Sequence).Select(a => a.Assessment).FirstOrDefault());
+    public Task<MatchAssessment?> NewestAsync(Guid applicationId, CancellationToken cancellationToken)
+    {
+        Reads.Add("newest");
+        return Task.FromResult(Assessments.Where(a => a.Assessment.ApplicationId == applicationId).OrderByDescending(a => a.Sequence).Select(a => a.Assessment).FirstOrDefault());
+    }
 
     public Task<MatchAssessment?> FindAsync(Guid assessmentId, CancellationToken cancellationToken) =>
         Task.FromResult(Assessments.Select(a => a.Assessment).SingleOrDefault(a => a.Id == assessmentId));
