@@ -267,8 +267,8 @@
     labelled with a separator, without one on a line or table cell of at most four words, as a label
     alone on its line (its value is the next line), or in a table row (a DOCX row is one line, cells
     joined by a tab); plain statements of family status (`doğumluyum`, `evliyim`, `annesiyim`,
-    `mother of`, `parental leave`); every line under a personal-details, contact or references heading
-    (at most 12 lines); a full date standing alone in the CV header (before the first section heading,
+    `mother of`, `parental leave`); every line under a personal-details or contact heading (at most 12
+    lines) or a references heading (no cap since fix round 5); a full date standing alone in the CV header (before the first section heading,
     at most 15 lines — employment dates are ranges or month and year and come later, so they stay).
     **Fix round 2 (precision; review L-1, M-2, M-3, I-3; VERIFY R2-F1…F5).** The masked text is the
     product's evidence, so a rule masks only text shaped like a personal detail. A label that is also an
@@ -289,15 +289,26 @@
     timeout (measured: 100,000 capitals took 50.9 s before, 66 ms after) and masking runs under the
     reading's 10 s deadline; past either the file is `cvs.too-slow`.
     **Accepted over-masking:** a recorded name part inside an employer's or other name (an employer
-    named like the surname becomes `[name] Otomotiv`); a section after a personal or references block
+    named like the surname becomes `[name] Otomotiv`); a section after a personal-details or contact block
     whose heading is neither a listed heading nor made only of heading words (`Sports and Clubs`,
-    `Sosyal Kulüpler`) is masked up to the block's 12 lines (fix round 4); and a line in a personal block holding a label stays masked even when it reads as
-    a heading. A year or range after `Visa`, `Health`, `Photo` or `Licence` without a colon is no longer
+    `Sosyal Kulüpler`) is masked up to the block's 12 lines (fix round 4); after a **references** block
+    such a section is masked to the next listed heading or heading-words line, or to the end of the CV
+    (fix round 5: the references block has no cap, so the over-masking widened from 12 lines to the
+    rest of that section, and to the end of the CV when no listed heading follows); a line in a personal block holding a label stays masked even when it reads as
+    a heading; and a short line that reads exactly as a visa's validity or a degree of disability is
+    masked whatever it meant (`Visa until 2025` for a job at a card company, `Vize 2026'ya kadar`,
+    `Engelli 12` for a project with twelve participants; fix round 4). A year or range after `Visa`, `Health`, `Photo` or `Licence` without a colon is no longer
     over-masked; with a colon it is (`Visa: 2019 – 2022`). **Residual risk (not caught by rules; the screen says
     so):** identity and protected characteristics in free prose beyond the listed statements (`bir çocuk
     sahibiyim`, `I moved here with my wife`, health or religion told in a sentence), nicknames, referees'
-    names in prose or in a table without a references or personal-details heading, an unlabelled
-    city, a birth date outside the header and away from its label, an ambiguous label before a value the
+    names in prose or in a table without a references or personal-details heading, the referees after
+    a referee's department standing alone on its line in the exact words of a section heading
+    (`Research`, `Training`, `Eğitim`, `Training & Education`: the block ends there, as at a real
+    heading; their phones, e-mails and links are still masked by their own rules; fix round 5, review
+    round 5 L-1), an unlabelled
+    city, a birth date outside the header and away from its label (the longer heading list of fix round
+    4 ends the CV header earlier, at the first listed heading, so a birth date after such a heading falls
+    under this residual — review round 5 I-3), an ambiguous label before a value the
     lists do not know (`Health: fine` is caught by its colon, `Health fine` is not), a visa, health, photo or licence detail given only as a year or range without a colon and without a validity word (`Vize 2022 – 2025`; fix round 3), and a handle after a
     platform's name with only a space when it is capitalized or an ordinary word.
     **Fix round 3 (review M-2, L-1; VERIFY R3-F3).** A personal or references block ends only at a known
@@ -320,7 +331,7 @@
     Merkezi` end the block and the next referee through). A block ends only at (a) a line that,
     normalised — case folded (Turkish `İ`/`ı` included), diacritics dropped, a leading bullet and a
     trailing colon removed, a hyphen, dash, slash or underscore read as a space, `&` read as `and` /
-    `ve` — equals a listed section or personal heading (en + tr, about 190 section names: `Bilgisayar
+    `ve` with or without spaces around it (`Courses&Seminars`, fix round 5, review round 5 I-4) — equals a listed section or personal heading (en + tr, about 190 section names: `Bilgisayar
     Bilgisi`, `Yabancı Dil Bilgisi`, `Teknik Bilgiler`, `Dil Becerileri`, `Kurs ve Seminerler`,
     `Computer Skills`, `Volunteer Work`, `Courses and Seminars`, …); (b) a line starting with a capital,
     one to five words of letters, not a label line, whose words — `and`, `of`, `the`, `ve`, `ile`
@@ -332,6 +343,15 @@
     on a line of at most eight words; `Visa 2019 – 2022` and `Health valid until 2027` stay). Guards: a
     corpus generated from the heading-word list (each word × title and institution nouns, 2,072 lines
     between two referees) and every listed heading ending a block (570 cases).
+    **Fix round 5 (review round 5 L-2, L-1, I-1…I-4; VERIFY R4-F1, R4-F2).** Rule (c) now holds for a
+    personal-details or contact block only: a **references** block has no line cap and runs to the next
+    listed heading, a heading-words line, or the end of the CV, across a page break (round 4's cap let a
+    fourth referee, or the tail of a third of five lines, through after the 12th line). A personal or
+    contact block keeps its 12 lines: its values carry their own labels or shapes (masked past the cap by
+    those rules), and it usually opens the CV, so an uncapped block would mask the whole CV after an
+    unlisted heading. Proven: four referees of four lines, six of five lines, numbered referees, a
+    references block to the end of the text and across a page, all masked; the section after a listed
+    heading kept.
     Spec 0016's engine instructions must forbid using
     protected characteristics; model-assisted redaction stays backlog B-3 and HR's manual marks B-97.
     `RedactionVersion` stays 1: nothing has shipped, so no stored masked text was made by the earlier rules.
