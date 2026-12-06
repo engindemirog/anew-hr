@@ -109,9 +109,21 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
   });
 
   it('takes today and the 90-day bound from the UTC calendar, as the server does, even late in the evening east of UTC', async () => {
-    // 22:30 UTC on 5 December is already 6 December in Istanbul (UTC+3): the local getters would offer tomorrow.
-    const zone = process.env.TZ;
-    process.env.TZ = 'Europe/Istanbul';
+    // 22:30 UTC on 5 December is already 6 December in Istanbul (UTC+3): the local getters would offer tomorrow. The
+    // browser's zone is simulated on the local calendar getters, so the test holds on any machine's zone (a runtime
+    // process.env.TZ change is not honoured everywhere).
+    const east = (date: Date) => new Date(date.getTime() + 3 * 60 * 60 * 1000);
+    const spies = [
+      vi.spyOn(Date.prototype, 'getFullYear').mockImplementation(function (this: Date) {
+        return east(this).getUTCFullYear();
+      }),
+      vi.spyOn(Date.prototype, 'getMonth').mockImplementation(function (this: Date) {
+        return east(this).getUTCMonth();
+      }),
+      vi.spyOn(Date.prototype, 'getDate').mockImplementation(function (this: Date) {
+        return east(this).getUTCDate();
+      }),
+    ];
     vi.setSystemTime(new Date('2026-12-05T22:30:00Z'));
     try {
       expect(new Date().getDate()).toBe(6);
@@ -122,8 +134,7 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
       expect(date).toHaveAttribute('max', '2026-12-05');
       expect(date).toHaveAttribute('min', '2026-09-06');
     } finally {
-      if (zone === undefined) delete process.env.TZ;
-      else process.env.TZ = zone;
+      spies.forEach((spy) => spy.mockRestore());
     }
   });
 
