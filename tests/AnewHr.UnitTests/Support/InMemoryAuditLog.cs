@@ -72,6 +72,10 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
         _pendingExports.Add((entry, detail));
     }
 
+    /// <summary>The pipeline appends no import entry (spec 0022): the candidate store records imports, so a test would see it here.</summary>
+    public void Append(AuditLogEntry entry, AuditImportDetail detail) =>
+        throw new InvalidOperationException("The pipeline appends no import entry.");
+
     public Task LockAsync(Guid applicationId, CancellationToken cancellationToken)
     {
         Calls.Add($"lock:{applicationId}");

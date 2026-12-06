@@ -59,6 +59,11 @@ public sealed class InMemoryCandidateStore(InMemoryPositionStore positions)
 
     public uint VersionOf(Candidate candidate) => _loadedVersions.TryGetValue(candidate.Id, out uint loaded) ? loaded : _versions[candidate.Id];
 
+    public Task<bool> CreatedByImportAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        Task.FromResult(CandidateRecords.Exists(r => r.CandidateId == candidateId && r.Kind == CandidateChangeKind.Created && r.ImportEntryId is not null));
+
+    public void Add(JobApplication application) => _pending.Add(application);
+
     public Task<int> NextAsync(Guid tenantId, CancellationToken cancellationToken)
     {
         int next = Counters.GetValueOrDefault(tenantId) + 1;

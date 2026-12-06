@@ -43,6 +43,16 @@ internal sealed class ApplicationRepository(AnewHrDbContext context) : IApplicat
         return inserted.Count == 1;
     }
 
+    public void Add(JobApplication application)
+    {
+        if (application.TenantId != context.CurrentTenantId)
+        {
+            throw new InvalidOperationException("An application is only added inside the signed-in person's organization.");
+        }
+
+        context.Applications.Add(application);
+    }
+
     public async Task<IReadOnlyList<MaskedApplicationView>> ListMaskedForPositionAsync(Guid positionId, CancellationToken cancellationToken) =>
         await (from application in context.Applications.AsNoTracking()
                join candidate in context.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id

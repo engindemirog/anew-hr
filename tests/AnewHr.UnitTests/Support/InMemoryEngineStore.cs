@@ -88,6 +88,9 @@ public sealed class InMemoryEngineStore(ICurrentUser currentUser) : IEngineProvi
     public void Append(AuditLogEntry entry, AuditExportDetail detail) =>
         throw new InvalidOperationException("The engine appends no export.");
 
+    public void Append(AuditLogEntry entry, AuditImportDetail detail) =>
+        throw new InvalidOperationException("The engine appends no import.");
+
     private int _transactions;
 
     /// <summary>True while a <see cref="InTransactionAsync"/> runs (spec 0014, B-85 guard).</summary>

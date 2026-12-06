@@ -170,10 +170,11 @@ public sealed class AuditAppendOnlyTests
     // rationale is the one free text, kept in its own row beside the entry.
     // Amended by plan 0013 (A-1): the port has a second Append overload, for engine entries; it still only appends.
     // Amended by plan 0021 (A-3): a third, for export entries; it still only appends.
+    // Amended by plan 0022 (A-2): a fourth, for import entries; it still only appends.
     [Fact]
     public void The_audit_log_port_only_appends()
     {
-        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append), nameof(IAuditLog.Append), nameof(IAuditLog.Append)]);
+        typeof(IAuditLog).GetMethods().Select(m => m.Name).ShouldBe([nameof(IAuditLog.Append), nameof(IAuditLog.Append), nameof(IAuditLog.Append), nameof(IAuditLog.Append)]);
         typeof(IAuditLog).GetMethods().ShouldAllBe(m => m.ReturnType == typeof(void) && m.GetParameters()[0].ParameterType == typeof(AuditLogEntry));
     }
 
@@ -206,16 +207,20 @@ public sealed class AuditAppendOnlyTests
     {
         // The rationale's configuration names the entry it belongs to (its foreign key).
         // Spec 0013: the engine details' configuration names the entry too (its foreign key). Spec 0021: so do the export details'.
+        // Spec 0022: so do the import details' and the two records of change, whose creation by import names its entry.
         {
             typeof(AuditLogEntry),
             [
                 "AnewHr.Persistence.Configurations.AuditLogEntryConfiguration", "AnewHr.Persistence.Configurations.AuditRationaleConfiguration",
                 "AnewHr.Persistence.Configurations.AuditEngineDetailConfiguration", "AnewHr.Persistence.Configurations.AuditExportDetailConfiguration",
+                "AnewHr.Persistence.Configurations.AuditImportDetailConfiguration", "AnewHr.Persistence.Configurations.CandidateChangeRecordConfiguration",
+                "AnewHr.Persistence.Configurations.ApplicationChangeRecordConfiguration",
             ]
         },
         { typeof(AuditRationale), ["AnewHr.Persistence.Configurations.AuditRationaleConfiguration"] },
         { typeof(AuditEngineDetail), ["AnewHr.Persistence.Configurations.AuditEngineDetailConfiguration"] },
         { typeof(AuditExportDetail), ["AnewHr.Persistence.Configurations.AuditExportDetailConfiguration"] },
+        { typeof(AuditImportDetail), ["AnewHr.Persistence.Configurations.AuditImportDetailConfiguration"] },
     };
 
     // Spec 0021, AC-5: an export entry's details cannot change once made and hold two numbers only — no candidate, no
@@ -230,6 +235,20 @@ public sealed class AuditAppendOnlyTests
             .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
         properties.Select(p => (p.Name, p.PropertyType)).ShouldBe(
             [("AuditEntryId", typeof(Guid)), ("TenantId", typeof(Guid)), ("RowsWritten", typeof(short)), ("RowsLeftOut", typeof(short))], ignoreOrder: true);
+    }
+
+    // Spec 0022, AC-7: an import entry's details cannot change once made and hold one number only — no candidate, no
+    // file name, no value of the file, no text and no date at all.
+    [Fact]
+    public void Import_details_cannot_be_altered_once_made_and_hold_only_the_count()
+    {
+        PropertyInfo[] properties = typeof(AuditImportDetail).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        typeof(AuditImportDetail).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Select(p => (p.Name, p.PropertyType)).ShouldBe(
+            [("AuditEntryId", typeof(Guid)), ("TenantId", typeof(Guid)), ("CandidatesCreated", typeof(short))], ignoreOrder: true);
     }
 
     // Spec 0013, AC-8: an engine entry's details cannot change once made and hold no prompt, answer, key or personal

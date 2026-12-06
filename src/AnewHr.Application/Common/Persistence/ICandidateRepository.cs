@@ -18,4 +18,7 @@ public interface ICandidateRepository
 
     /// <summary>The version the candidate was loaded with: a consent change based on an older one is refused (Requirement 5).</summary>
     uint VersionOf(Candidate candidate);
+
+    /// <summary>Whether the candidate was created by a CSV import: their creation record names an import entry (spec 0022, Requirement 5).</summary>
+    Task<bool> CreatedByImportAsync(Guid candidateId, CancellationToken cancellationToken);
 }

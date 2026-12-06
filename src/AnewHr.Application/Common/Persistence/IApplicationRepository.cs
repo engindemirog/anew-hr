@@ -22,6 +22,12 @@ public interface IApplicationRepository
     Task<bool> AddIfAbsentAsync(JobApplication application, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Adds the application of a candidate created in the same transaction (spec 0022, plan A-5): nobody can have added it
+    /// before, so no upsert is needed; it is saved with the unit of work.
+    /// </summary>
+    void Add(JobApplication application);
+
+    /// <summary>
     /// The position's applications as every screening view shows them: masked, projected straight from the
     /// database into <see cref="MaskedApplicationView"/>; no candidate's name or contact data is ever read
     /// (BR-04, S2, AC-7). Newest first.

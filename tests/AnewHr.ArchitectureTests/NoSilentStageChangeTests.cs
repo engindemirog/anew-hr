@@ -82,7 +82,9 @@ public sealed class NoSilentStageChangeTests
     public void Only_the_write_path_appends_to_the_audit_log_and_the_port_only_appends()
     {
         typeof(IAuditLog).GetMethods().Select(m => (m.Name, Parameters: string.Join(',', m.GetParameters().Select(p => p.ParameterType.Name)))).ShouldBe(
-            [(nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditExportDetail")],
+            [
+                (nameof(IAuditLog.Append), "AuditLogEntry,AuditRationale"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditEngineDetail"), (nameof(IAuditLog.Append), "AuditLogEntry,AuditExportDetail"),
+                (nameof(IAuditLog.Append), "AuditLogEntry,AuditImportDetail")],
             ignoreOrder: true);
 
         // A decision on an application is appended by the pipeline's write path alone (spec 0011, unchanged).
@@ -109,6 +111,7 @@ public sealed class NoSilentStageChangeTests
         AppendCallers(typeof(AuditRationale), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedDecisionWriter"]);
         AppendCallers(typeof(AuditEngineDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedEngineWriter"]);
         AppendCallers(typeof(AuditExportDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedExportWriter"]);
+        AppendCallers(typeof(AuditImportDetail), "AnewHr.ArchitectureTests").ShouldBe(["AnewHr.ArchitectureTests.Planted.AuditWriters.PlantedImportWriter"]);
     }
 
     [Fact]

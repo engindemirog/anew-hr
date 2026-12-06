@@ -20,4 +20,8 @@ internal sealed class CandidateRepository(AnewHrDbContext context) : ICandidateR
             .ToListAsync(cancellationToken);
 
     public uint VersionOf(Candidate candidate) => context.Entry(candidate).Property<uint>(CandidateConfiguration.Version).CurrentValue;
+
+    /// <summary>Read through the record's own log, the one persistence type that touches the records (plan 0022, A-6).</summary>
+    public Task<bool> CreatedByImportAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        new CandidateChangeLog(context).CreatedByImportAsync(candidateId, cancellationToken);
 }

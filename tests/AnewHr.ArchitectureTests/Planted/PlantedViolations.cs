@@ -94,6 +94,13 @@ namespace AnewHr.ArchitectureTests.Planted.AuditWriters
         public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditExportDetail detail) =>
             log.Append(entry, detail);
     }
+
+    /// <summary>Plan 0022 (A-2): a caller of the import overload outside the import's handler.</summary>
+    public sealed class PlantedImportWriter
+    {
+        public void Write(AnewHr.Application.Common.Persistence.IAuditLog log, AnewHr.Domain.Audit.AuditLogEntry entry, AnewHr.Domain.Audit.AuditImportDetail detail) =>
+            log.Append(entry, detail);
+    }
 }
 
 namespace AnewHr.ArchitectureTests.Planted.PromptBoundary
