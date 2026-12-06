@@ -31,6 +31,15 @@ public sealed class GetMatchAssessmentTests
     }
 
     [Fact]
+    public async Task AC4_the_view_names_an_archived_application_as_the_reason_it_cannot_be_assessed()
+    {
+        // VERIFY round 1, Info-1 (break B4): the view's own case for the Archived reason, not only the run's.
+        _bed.Subject = _bed.Subject with { Archived = true };
+
+        (await ViewAsync()).Unavailable.ShouldBe(MatchRefusal.Archived);
+    }
+
+    [Fact]
     public async Task AC1_the_assessment_shows_rows_in_order_with_passages_as_in_the_CV_their_page_the_summary_model_version_asker_and_time()
     {
         _bed.Staff.Names[_bed.Hr.UserId!.Value] = "Deniz Aksoy";
