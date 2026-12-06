@@ -66,8 +66,17 @@ public sealed class PipelineTestBed
 
     public uint VersionOf(JobApplication application) => Log.VersionOf(application);
 
+    /// <summary>
+    /// A move as the screen sends it: forward with the first reason of the target's list (spec 0020) and the rationale
+    /// as its note, back with the rationale and no reason. A skip forward also carries a reason, so 0011's refusals
+    /// stay what they were.
+    /// </summary>
     public Task<ApplicationView> MoveAsync(JobApplication application, ApplicationStage to, string rationale = Rationale, uint? version = null) =>
-        new MoveApplicationCommandHandler(Decisions).Handle(new MoveApplicationCommand(application.Id, to.ToString(), rationale, version ?? VersionOf(application)), Ct);
+        MoveWithAsync(application, to, to > application.Stage && MoveReasons.For(to).Count > 0 ? MoveReasons.For(to)[0].ToString() : null, rationale, version);
+
+    /// <summary>A move with exactly the reason and rationale given (spec 0020).</summary>
+    public Task<ApplicationView> MoveWithAsync(JobApplication application, ApplicationStage to, string? reason, string? rationale, uint? version = null) =>
+        new MoveApplicationCommandHandler(Decisions).Handle(new MoveApplicationCommand(application.Id, to.ToString(), reason, rationale, version ?? VersionOf(application)), Ct);
 
     public Task<ApplicationView> ArchiveAsync(JobApplication application, ArchiveReason reason = ArchiveReason.DoesNotMeetCriteria, string rationale = Rationale, uint? version = null) =>
         new ArchiveApplicationCommandHandler(Decisions).Handle(new ArchiveApplicationCommand(application.Id, reason.ToString(), rationale, version ?? VersionOf(application)), Ct);
@@ -79,7 +88,7 @@ public sealed class PipelineTestBed
         new GetApplicationQueryHandler(Candidates.Positions.Visibility, Log, Views).Handle(new GetApplicationQuery(applicationId), Ct);
 
     public Task<PositionPipelineView> PipelineAsync(Guid positionId) =>
-        new GetPositionPipelineQueryHandler(Candidates.Positions.Visibility, Candidates.Positions.Store, Log).Handle(new GetPositionPipelineQuery(positionId), Ct);
+        new GetPositionPipelineQueryHandler(Candidates.Positions.Visibility, Candidates.Positions.Store, Log, Time).Handle(new GetPositionPipelineQuery(positionId), Ct);
 
     /// <summary>The application's stage and archive state, to show that a refusal changed nothing.</summary>
     public static (ApplicationStage Stage, DateTimeOffset? StageChangedAt, DateTimeOffset? ArchivedAt, ArchiveReason? Reason) StateOf(JobApplication application) =>

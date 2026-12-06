@@ -45,10 +45,10 @@ public sealed class ArchiveApplicationCommandTests
         ApplicationView view = await bed.ArchiveAsync(application, reason, "Archived for a reason a person wrote.");
 
         (view.Stage, view.Archived, view.ArchiveReason, view.ArchivedAt).ShouldBe((stage, true, (ArchiveReason?)reason, (DateTimeOffset?)bed.Time.GetUtcNow()));
-        (AuditLogEntry entry, AuditRationale rationale) = bed.Log.Entries[^1];
+        (AuditLogEntry entry, AuditRationale? rationale) = bed.Log.Entries[^1];
         bed.Log.Entries.Count.ShouldBe(entries + 1);
         (entry.Action, entry.FromStage, entry.ToStage, entry.ArchiveReason).ShouldBe((AuditAction.ApplicationArchived, stage, stage, (ArchiveReason?)reason));
-        rationale.Text.ShouldBe("Archived for a reason a person wrote.");
+        rationale.ShouldNotBeNull().Text.ShouldBe("Archived for a reason a person wrote.");
         view.History[^1].ShouldBe(new HistoryLineView(bed.Time.GetUtcNow(), "Sena Specialist", ApplicationHistoryAction.Archived, stage, stage, reason, "Archived for a reason a person wrote."));
         (await bed.PipelineAsync(bed.Position.Id)).Applications.Single(a => a.Id == application.Id).ShouldSatisfyAllConditions(
             a => a.Archived.ShouldBeTrue(),

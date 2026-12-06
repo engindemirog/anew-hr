@@ -6,6 +6,8 @@ export class ApiError extends Error {
     readonly errors: Record<string, string[]> = {},
     /** Why the engine was unavailable, on a 503 `engine-unavailable` (spec 0014). */
     readonly reason?: string,
+    /** Every application a bulk move refused, on a 409 `applications.bulk-refused` (spec 0020). */
+    readonly refused: Array<{ applicationId: string; businessId: string | null; code: string }> = [],
   ) {
     super(code ?? `status ${status}`);
   }
@@ -43,8 +45,9 @@ function underSessionLock<T>(work: () => Promise<T>): Promise<T> {
 
 async function problemOf(response: Response): Promise<ApiError> {
   try {
-    const body = (await response.json()) as { code?: string; errors?: Record<string, string[]>; reason?: unknown };
-    return new ApiError(response.status, body.code, body.errors ?? {}, typeof body.reason === 'string' ? body.reason : undefined);
+    const body = (await response.json()) as { code?: string; errors?: Record<string, string[]>; reason?: unknown; refused?: unknown };
+    const refused = Array.isArray(body.refused) ? (body.refused as ApiError['refused']) : [];
+    return new ApiError(response.status, body.code, body.errors ?? {}, typeof body.reason === 'string' ? body.reason : undefined, refused);
   } catch {
     return new ApiError(response.status, undefined);
   }

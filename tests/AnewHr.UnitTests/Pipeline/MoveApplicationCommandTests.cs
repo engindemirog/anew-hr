@@ -52,12 +52,12 @@ public sealed class MoveApplicationCommandTests
 
         await bed.MoveAsync(application, ApplicationStage.Interview, rationale);
 
-        (AuditLogEntry entry, AuditRationale stored) = bed.Log.Entries.ShouldHaveSingleItem();
+        (AuditLogEntry entry, AuditRationale? stored) = bed.Log.Entries.ShouldHaveSingleItem();
         (entry.ActorUserId, entry.At, entry.Action).ShouldBe((bed.Actor.UserId!.Value, bed.Time.GetUtcNow(), AuditAction.ApplicationMoved));
         (entry.TenantId, entry.ApplicationId, entry.CandidateId, entry.CandidateBusinessId, entry.PositionId)
             .ShouldBe((bed.Candidates.TenantId, application.Id, candidate.Id, candidate.BusinessId, bed.Position.Id));
         (entry.FromStage, entry.ToStage, entry.ArchiveReason).ShouldBe((ApplicationStage.Screening, ApplicationStage.Interview, (ArchiveReason?)null));
-        (stored.AuditEntryId, stored.TenantId, stored.Text).ShouldBe((entry.Id, entry.TenantId, "Line one <b>bold</b>\nline two"));
+        (stored.ShouldNotBeNull().AuditEntryId, stored.TenantId, stored.Text).ShouldBe((entry.Id, entry.TenantId, "Line one <b>bold</b>\nline two"));
         bed.Log.Calls.ShouldBe([$"lock:{application.Id}", $"find:{application.Id}", "save"]);
     }
 
@@ -164,7 +164,7 @@ public sealed class MoveApplicationCommandTests
 
         await Should.ThrowAsync<NotFoundException>(() =>
             new Application.Features.Pipeline.Commands.MoveApplication.MoveApplicationCommandHandler(bed.Decisions)
-                .Handle(new(Guid.NewGuid(), "Interview", PipelineTestBed.Rationale, bed.VersionOf(application)), PipelineTestBed.Ct));
+                .Handle(new(Guid.NewGuid(), "Interview", nameof(MoveReason.MeetsMustHaves), PipelineTestBed.Rationale, bed.VersionOf(application)), PipelineTestBed.Ct));
         bed.Log.Entries.ShouldBeEmpty();
     }
 }

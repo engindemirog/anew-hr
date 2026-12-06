@@ -43,6 +43,19 @@ describe('Pipeline and Application styles (spec 0011, Design reference, AC-10)',
     expect(pipeline).not.toMatch(/@container (?!pipeline-page|application-page|applications-card)/);
   });
 
+  it('lays Move several out in the column head beside the count, wrapping under the title in a narrow column (spec 0020, VERIFY round 1, F-2)', () => {
+    const head = rulesOf('.pipeline-column-head');
+    expect(head).toMatch(/display:\s*flex/);
+    expect(head).toMatch(/flex-wrap:\s*wrap/);
+    expect(head).toMatch(/align-items:\s*center/);
+    expect(head).toMatch(/min-width:\s*0/);
+    expect(rulesOf('.pipeline-column-head .pipeline-column-title')).toMatch(/flex:\s*1 1 auto/);
+    expect(rulesOf('.pipeline-column-head .pipeline-column-title')).toMatch(/min-width:\s*0/);
+    expect(rulesOf('.pipeline-move-several')).toMatch(/flex:\s*0 0 auto/);
+    // No rule sends the button back to a row of its own.
+    expect(rulesOf('.pipeline-move-several')).not.toMatch(/align-self|width:\s*100%/);
+  });
+
   it('keeps a business id in a dialog title on one line (VERIFY round 1, L-1)', () => {
     expect(rulesOf('.unbroken')).toMatch(/white-space:\s*nowrap/);
   });

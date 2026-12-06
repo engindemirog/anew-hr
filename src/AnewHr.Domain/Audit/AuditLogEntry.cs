@@ -14,6 +14,9 @@ namespace AnewHr.Domain.Audit;
 /// <para>Since spec 0013 the log also records engine calls and engine provider set-up changes. Such an entry is about
 /// no application: its application fields are empty (the database checks that they are all set for a decision and
 /// all empty otherwise), and its provider, model and call figures live beside it in <see cref="AuditEngineDetail"/>.</para>
+/// <para>Spec 0020: a forward move also holds its <see cref="MoveReason"/> (a code, never text), and a move of a bulk
+/// move the <see cref="BulkMoveId"/> its batch shares. A note written with the move lives beside the entry as a
+/// rationale does; a forward move without a note has none.</para>
 /// </summary>
 public sealed partial class AuditLogEntry : ITenantOwned
 {
@@ -21,7 +24,7 @@ public sealed partial class AuditLogEntry : ITenantOwned
     {
     }
 
-    private AuditLogEntry(Guid id, Guid tenantId, Guid actorUserId, AuditAction action, DateTimeOffset at, Guid? applicationId, Guid? candidateId, string? candidateBusinessId, Guid? positionId, ApplicationStage? fromStage, ApplicationStage? toStage, ArchiveReason? archiveReason)
+    private AuditLogEntry(Guid id, Guid tenantId, Guid actorUserId, AuditAction action, DateTimeOffset at, Guid? applicationId, Guid? candidateId, string? candidateBusinessId, Guid? positionId, ApplicationStage? fromStage, ApplicationStage? toStage, ArchiveReason? archiveReason, MoveReason? moveReason, Guid? bulkMoveId)
     {
         Id = id;
         TenantId = tenantId;
@@ -35,13 +38,16 @@ public sealed partial class AuditLogEntry : ITenantOwned
         FromStage = fromStage;
         ToStage = toStage;
         ArchiveReason = archiveReason;
+        MoveReason = moveReason;
+        BulkMoveId = bulkMoveId;
     }
 
     /// <summary>
     /// The entry for a decision on an application (spec 0011, Requirement 8). <paramref name="candidateBusinessId"/>
-    /// must be an <c>A-NNNN</c> id, so no name or other text can be put in its place.
+    /// must be an <c>A-NNNN</c> id, so no name or other text can be put in its place. <paramref name="bulkMoveId"/> is
+    /// given only for a forward move of a bulk move (spec 0020, Requirement 5).
     /// </summary>
-    public static AuditLogEntry ForApplication(Guid id, Guid actorUserId, JobApplication application, string candidateBusinessId, ApplicationDecision decision)
+    public static AuditLogEntry ForApplication(Guid id, Guid actorUserId, JobApplication application, string candidateBusinessId, ApplicationDecision decision, Guid? bulkMoveId = null)
     {
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(decision);
@@ -53,6 +59,16 @@ public sealed partial class AuditLogEntry : ITenantOwned
         if (!decision.Action.IsApplicationDecision())
         {
             throw new ArgumentException("An application entry records a decision on the application.", nameof(decision));
+        }
+
+        if (decision.MoveReason is not null && !decision.IsForwardMove)
+        {
+            throw new ArgumentException("Only a forward move carries a move reason.", nameof(decision));
+        }
+
+        if (bulkMoveId is not null && decision.MoveReason is null)
+        {
+            throw new ArgumentException("A bulk reference belongs to a forward move with its reason.", nameof(bulkMoveId));
         }
 
         return new AuditLogEntry(
@@ -67,7 +83,9 @@ public sealed partial class AuditLogEntry : ITenantOwned
             application.PositionId,
             decision.From,
             decision.To,
-            decision.Reason);
+            decision.Reason,
+            decision.MoveReason,
+            bulkMoveId);
     }
 
     /// <summary>
@@ -81,7 +99,7 @@ public sealed partial class AuditLogEntry : ITenantOwned
             throw new ArgumentException("An engine entry records an engine action.", nameof(action));
         }
 
-        return new AuditLogEntry(id, tenantId, actorUserId, action, at.ToUniversalTime(), null, null, null, null, null, null, null);
+        return new AuditLogEntry(id, tenantId, actorUserId, action, at.ToUniversalTime(), null, null, null, null, null, null, null, null, null);
     }
 
     public Guid Id { get; }
@@ -112,6 +130,12 @@ public sealed partial class AuditLogEntry : ITenantOwned
     public ApplicationStage? ToStage { get; }
 
     public ArchiveReason? ArchiveReason { get; }
+
+    /// <summary>Why a forward move was made (spec 0020); empty for every other entry, and for moves written before spec 0020.</summary>
+    public MoveReason? MoveReason { get; }
+
+    /// <summary>The batch a forward move was made in (spec 0020, Bulk move): shared by every entry of one bulk move; empty otherwise.</summary>
+    public Guid? BulkMoveId { get; }
 
     [GeneratedRegex(@"^A-[0-9]{4,10}$", RegexOptions.CultureInvariant)]
     private static partial Regex BusinessIdPattern();

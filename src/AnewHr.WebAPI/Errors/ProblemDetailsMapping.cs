@@ -23,6 +23,8 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             AccessDeniedException => (StatusCodes.Status403Forbidden, AccessDeniedException.Code, null),
             NotFoundException => (StatusCodes.Status404NotFound, NotFoundException.Code, null),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, null),
+            // Spec 0020: a bulk move refused whole, with every refused application (business id only when found).
+            BulkMoveRefusedException => (StatusCodes.Status409Conflict, BulkMoveRefusedException.Code, null),
             // Spec 0015: a CV file not kept, with its reason; nothing was stored or recorded.
             FileRefusedException e => (StatusCodes.Status400BadRequest, e.Code, null),
             // Spec 0015, AC-8: a stored CV that does not open is an error, never another person's file.
@@ -52,6 +54,11 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
         if (errors is not null)
         {
             problem.Extensions["errors"] = errors;
+        }
+
+        if (exception is BulkMoveRefusedException bulk)
+        {
+            problem.Extensions["refused"] = bulk.Refused.Select(r => new { applicationId = r.ApplicationId, businessId = r.BusinessId, code = r.Code }).ToArray();
         }
 
         if (exception is EngineUnavailableException unavailable)

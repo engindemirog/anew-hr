@@ -4,7 +4,19 @@ import { ApiError } from '../auth/apiClient';
 import { useAuth } from '../auth/useAuth';
 import { Dialog } from '../shell/Dialog';
 import type { ApplicationStage } from './candidateApi';
-import { ARCHIVE_REASONS, pipelineApi, RATIONALE_MAX, RATIONALE_MIN, rationaleLength, type ApplicationDetails, type ArchiveReason } from './pipelineApi';
+import { MOVE_REASON_CODES, MoveReasonFields, NOTE_TEXTS } from './MoveReasonFields';
+import {
+  ARCHIVE_REASONS,
+  moveReasonsFor,
+  nextStage,
+  pipelineApi,
+  RATIONALE_MAX,
+  RATIONALE_MIN,
+  rationaleLength,
+  type ApplicationDetails,
+  type ArchiveReason,
+  type MoveReason,
+} from './pipelineApi';
 
 /** Stands in for a value while its text is translated, so the value can be set apart; no text can hold it. */
 const MARK = '\u0001';
@@ -60,8 +72,9 @@ interface DecisionDialogProps {
 }
 
 /**
- * Move, archive and restore (spec 0011, Requirements 1–4), as spec 0005's dialog. Each asks for a rationale of
- * 10 to 1000 characters; the archive also asks for a reason. It sends the version the screen was loaded with, so
+ * Move, archive and restore (spec 0011, Requirements 1–4), as spec 0005's dialog. A step back, an archive and a
+ * restore ask for a rationale of 10 to 1000 characters; the archive also asks for a reason. Spec 0020: a forward
+ * move asks for a reason from the target stage's list instead, with an optional note (required with Other). It sends the version the screen was loaded with, so
  * a decision on an outdated view is refused as changed meanwhile; every refusal stays in the dialog.
  */
 export function DecisionDialog({ application, decision, onClose, onDone, onReload }: DecisionDialogProps) {
@@ -73,6 +86,11 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
   const [reason, setReason] = useState<ArchiveReason>();
   const [rationaleError, setRationaleError] = useState<{ code: string; at: number }>();
   const [reasonError, setReasonError] = useState<{ at: number }>();
+  const [moveReason, setMoveReason] = useState<MoveReason>();
+  const [note, setNote] = useState('');
+  const [moveReasonError, setMoveReasonError] = useState<{ at: number }>();
+  const [noteError, setNoteError] = useState<{ code: string; at: number }>();
+  const forward = decision.kind === 'move' && nextStage(application.stage) === decision.to;
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const [refusal, setRefusal] = useState<{ kind: Refusal; at: number }>();
@@ -98,11 +116,15 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
     // An earlier field error never stays beside "Saving…" (VERIFY round 1, L-3).
     setRationaleError(undefined);
     setReasonError(undefined);
+    setMoveReasonError(undefined);
+    setNoteError(undefined);
     setSaving(true);
     try {
       const saved =
         decision.kind === 'move'
-          ? await pipelineApi.move(api, application, decision.to, rationale)
+          ? forward
+            ? await pipelineApi.move(api, application, decision.to, note, moveReason ?? null)
+            : await pipelineApi.move(api, application, decision.to, rationale)
           : decision.kind === 'archive'
             ? await pipelineApi.archive(api, application, reason ?? null, rationale)
             : await pipelineApi.restore(api, application, rationale);
@@ -112,7 +134,11 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
       const fieldCode = error instanceof ApiError ? error.errors.rationale?.[0] : undefined;
       const reasonCode = error instanceof ApiError ? error.errors.reason?.[0] : undefined;
       const code = error instanceof ApiError ? error.code : undefined;
-      if ((fieldCode && RATIONALE_TEXTS[fieldCode]) || (reasonCode && REASON_CODES.has(reasonCode))) {
+      if (forward && ((fieldCode && NOTE_TEXTS[fieldCode]) || (reasonCode && MOVE_REASON_CODES.has(reasonCode)))) {
+        setNoteError(fieldCode && NOTE_TEXTS[fieldCode] ? { code: fieldCode, at } : undefined);
+        setMoveReasonError(reasonCode && MOVE_REASON_CODES.has(reasonCode) ? { at } : undefined);
+        setRefusal(undefined);
+      } else if (!forward && ((fieldCode && RATIONALE_TEXTS[fieldCode]) || (reasonCode && REASON_CODES.has(reasonCode)))) {
         setRationaleError(fieldCode && RATIONALE_TEXTS[fieldCode] ? { code: fieldCode, at } : undefined);
         setReasonError(reasonCode && REASON_CODES.has(reasonCode) ? { at } : undefined);
         setRefusal(undefined);
@@ -176,7 +202,24 @@ export function DecisionDialog({ application, decision, onClose, onDone, onReloa
             )}
           </fieldset>
         )}
-        {!settled && (
+        {!settled && forward && decision.kind === 'move' && (
+          <MoveReasonFields
+            reasons={moveReasonsFor(decision.to)}
+            reason={moveReason}
+            onReason={(value) => {
+              setMoveReason(value);
+              setMoveReasonError(undefined);
+            }}
+            note={note}
+            onNote={(value) => {
+              setNote(value);
+              setNoteError(undefined);
+            }}
+            reasonError={moveReasonError}
+            noteError={noteError}
+          />
+        )}
+        {!settled && !forward && (
           <div className="form-field">
             <label htmlFor={rationaleId}>{t('decisionDialog.rationale')}</label>
             <textarea

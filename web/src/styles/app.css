@@ -3724,6 +3724,81 @@ a.button-secondary:hover {
   overflow-wrap: anywhere;
 }
 
+/* Spec 0020: Move several — a small secondary button in the column head, beside the title and count (VERIFY round 1,
+   F-2). The head wraps, so a narrow column puts the button under the title instead of overflowing. */
+.pipeline-column-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pipeline-column-head .pipeline-column-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pipeline-move-several {
+  flex: 0 0 auto;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.move-several-select-all {
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+}
+
+.move-several-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+/* A row may wrap on a narrow screen; the business id never breaks inside. */
+.move-several-list .checkbox-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.move-several-list input[type='checkbox'] {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+}
+
+.move-several-unavailable {
+  color: var(--color-text-muted);
+}
+
+.move-several-why {
+  font-style: italic;
+}
+
+.move-several-count {
+  margin-top: var(--space-2);
+}
+
+.move-several-refused ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+
+.history-batch {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
 /* ---------- Candidate summary (spec 0019) ----------
    Screen 1's parts only: the masked head, the violet notice strip, the "7/9" figure, criterion rows with the criterion and
    verdict left and the evidence right (from 1024 px; stacked below), the finding badges. No colour or order favours a

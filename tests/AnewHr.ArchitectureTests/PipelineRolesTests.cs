@@ -40,7 +40,7 @@ public sealed class PipelineRolesTests
     public void The_scan_sees_every_pipeline_request()
     {
         PipelineRequests().Select(t => t.Name).ShouldBe(
-            ["MoveApplicationCommand", "ArchiveApplicationCommand", "RestoreApplicationCommand", "GetPositionPipelineQuery", "GetApplicationQuery"],
+            ["MoveApplicationCommand", "MoveApplicationsCommand", "ArchiveApplicationCommand", "RestoreApplicationCommand", "GetPositionPipelineQuery", "GetApplicationQuery"],
             ignoreOrder: true);
     }
 

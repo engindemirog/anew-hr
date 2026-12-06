@@ -19,13 +19,13 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
         [.. new[] { nameof(JobApplication.Stage), nameof(JobApplication.StageChangedAt), nameof(JobApplication.ArchivedAt), nameof(JobApplication.ArchiveReason) }
             .Select(n => typeof(JobApplication).GetProperty(n)!)];
 
-    private readonly List<(AuditLogEntry Entry, AuditRationale Rationale)> _pending = [];
+    private readonly List<(AuditLogEntry Entry, AuditRationale? Rationale)> _pending = [];
     private readonly Dictionary<Guid, uint> _versions = [];
     private readonly Dictionary<Guid, object?[]> _loaded = [];
     private uint _nextVersion = 900;
 
-    /// <summary>The saved entries, in the order written, with their rationales.</summary>
-    public List<(AuditLogEntry Entry, AuditRationale Rationale)> Entries { get; } = [];
+    /// <summary>The saved entries, in the order written, with their rationales (spec 0020: none for a forward move without a note).</summary>
+    public List<(AuditLogEntry Entry, AuditRationale? Rationale)> Entries { get; } = [];
 
     /// <summary>What the store was asked, in order (<c>lock:</c>, <c>find:</c>, <c>save</c>): the lock order of a decision.</summary>
     public List<string> Calls { get; } = [];
@@ -38,7 +38,16 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
     /// <summary>Someone else saved a change to the application: it has a new version.</summary>
     public void ChangeElsewhere(JobApplication application) => _versions[application.Id] = ++_nextVersion;
 
-    public void Append(AuditLogEntry entry, AuditRationale rationale) => _pending.Add((entry, rationale));
+    /// <summary>As the database-backed log: a decision without a move reason needs its rationale (spec 0020, plan amendment A-2).</summary>
+    public void Append(AuditLogEntry entry, AuditRationale? rationale)
+    {
+        if (!entry.Action.IsApplicationDecision() || (rationale is not null && rationale.AuditEntryId != entry.Id) || (rationale is null && entry.MoveReason is null))
+        {
+            throw new ArgumentException("A rationale belongs to its own decision; only a forward move with its reason may come without one.", nameof(rationale));
+        }
+
+        _pending.Add((entry, rationale));
+    }
 
     /// <summary>The pipeline appends no engine entry (spec 0013): its store refuses one, so a test would see it.</summary>
     public void Append(AuditLogEntry entry, AuditEngineDetail detail) =>
@@ -48,6 +57,27 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
     {
         Calls.Add($"lock:{applicationId}");
         return Task.CompletedTask;
+    }
+
+    /// <summary>Records the ids in the order the statement would lock them.</summary>
+    public Task LockManyAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken cancellationToken)
+    {
+        Calls.Add($"lock-many:{string.Join(',', applicationIds)}");
+        return Task.CompletedTask;
+    }
+
+    public async Task<IReadOnlyList<PipelineApplication>> FindManyAsync(IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken)
+    {
+        List<PipelineApplication> found = [];
+        foreach (Guid id in applicationIds)
+        {
+            if (await FindAsync(id, scope, cancellationToken) is { } application)
+            {
+                found.Add(application);
+            }
+        }
+
+        return found;
     }
 
     public Task<PipelineApplication?> FindAsync(Guid applicationId, PositionScope scope, CancellationToken cancellationToken)
@@ -67,13 +97,14 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
 
     public uint VersionOf(JobApplication application) => _versions.TryGetValue(application.Id, out uint version) ? version : _versions[application.Id] = ++_nextVersion;
 
-    public Task<IReadOnlyList<PipelineCardView>> ListForPositionAsync(Guid positionId, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<PipelineCardView>> ListForPositionAsync(Guid positionId, DateOnly today, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PipelineCardView>>(
             candidates.Applications.Where(a => a.PositionId == positionId)
                 .OrderBy(a => a.AppliedAt).ThenBy(a => a.Id)
                 .Take(IPipelineRepository.PipelineLimit)
                 .Select(a => new PipelineCardView(
-                    a.Id, candidates.Candidates.Single(c => c.Id == a.CandidateId).BusinessId, a.Stage, a.Masked, a.AppliedAt, a.InStageSince, a.IsArchived, a.ArchivedAt, a.ArchiveReason))
+                    a.Id, candidates.Candidates.Single(c => c.Id == a.CandidateId).BusinessId, a.Stage, a.Masked, a.AppliedAt, a.InStageSince, a.IsArchived, a.ArchivedAt, a.ArchiveReason,
+                    VersionOf(a), candidates.Candidates.Single(c => c.Id == a.CandidateId).RetentionEndsOn < today))
                 .ToList());
 
     public Task<IReadOnlyList<StoredHistoryLine>> ListHistoryAsync(Guid applicationId, CancellationToken cancellationToken) =>
@@ -82,7 +113,9 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
             .. candidates.ApplicationRecords.Where(r => r.ApplicationId == applicationId).OrderBy(r => r.At)
                 .Select(r => new StoredHistoryLine(r.At, r.ActorUserId, ApplicationHistoryAction.Added, null, r.NewStage, null, null)),
             .. Entries.Where(e => e.Entry.ApplicationId == applicationId)
-                .Select(e => new StoredHistoryLine(e.Entry.At, e.Entry.ActorUserId, ActionOf(e.Entry.Action), e.Entry.FromStage, e.Entry.ToStage!.Value, e.Entry.ArchiveReason, e.Rationale.Text)),
+                .Select(e => new StoredHistoryLine(
+                    e.Entry.At, e.Entry.ActorUserId, ActionOf(e.Entry.Action), e.Entry.FromStage, e.Entry.ToStage!.Value, e.Entry.ArchiveReason, e.Rationale?.Text, e.Entry.MoveReason,
+                    e.Entry.BulkMoveId is { } bulk ? Entries.Count(x => x.Entry.BulkMoveId == bulk) : null)),
         ]);
 
     /// <summary>Spec 0015: the CV evidence state of each candidate, as a test sets it; none by default.</summary>
@@ -130,7 +163,7 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
         }
 
         Calls.Add("save");
-        foreach ((AuditLogEntry entry, AuditRationale _) in _pending)
+        foreach ((AuditLogEntry entry, AuditRationale? _) in _pending)
         {
             _versions[entry.ApplicationId!.Value] = ++_nextVersion;
         }

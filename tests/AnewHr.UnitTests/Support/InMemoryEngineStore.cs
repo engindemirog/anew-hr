@@ -72,7 +72,7 @@ public sealed class InMemoryEngineStore(ICurrentUser currentUser) : IEngineProvi
         return Task.FromResult(true);
     }
 
-    public void Append(AuditLogEntry entry, AuditRationale rationale) =>
+    public void Append(AuditLogEntry entry, AuditRationale? rationale) =>
         throw new InvalidOperationException("The engine appends no decision on an application.");
 
     public void Append(AuditLogEntry entry, AuditEngineDetail detail)

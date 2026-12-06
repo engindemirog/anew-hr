@@ -99,7 +99,7 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
   it('shows the notice strip with the lock', async () => {
     show();
 
-    const notice = await screen.findByText('Identity stays hidden until an unmask is approved. Every move and every archive needs a rationale; no candidate is removed silently.');
+    const notice = await screen.findByText('Identity stays hidden until an unmask is approved. Every move records its reason, every archive a written rationale; no candidate is removed silently.');
     expect(notice.parentElement).toHaveClass('pipeline-notice');
     expect(notice.parentElement!.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   });
@@ -142,6 +142,26 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(await screen.findByRole('heading', { name: 'Data Analyst — POZ-2026-002', level: 2 })).toBeInTheDocument();
     expect(column('Outcome, 1 application')).toBeInTheDocument();
     expect(screen.getByLabelText('Position:')).toHaveValue('p-2');
+  });
+
+  it('does not carry a bulk move’s result to another position chosen with the picker (spec 0020, review round 1, L-2)', async () => {
+    const other = aPosition({ id: 'p-2', businessId: 'POZ-2026-002', title: 'Data Analyst', status: 'Closed' });
+    show({ positions: [open, other], applications: [...board, anApplication({ id: 'app-9', candidateBusinessId: 'A-0009', positionId: 'p-2', stage: 'Outcome' })] });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Move several from Screening' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getAllByRole('checkbox')[0]);
+    await user.click(within(dialog).getByRole('radio', { name: 'Meets the must-have criteria' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Move 1 application' }));
+    expect(await screen.findByText('1 application moved to Interview.')).toBeInTheDocument();
+
+    const picker = screen.getByLabelText('Position:');
+    await waitFor(() => expect(within(picker).getAllByRole('option')).toHaveLength(2));
+    await user.selectOptions(picker, 'p-2');
+
+    expect(await screen.findByRole('heading', { name: 'Data Analyst — POZ-2026-002', level: 2 })).toBeInTheDocument();
+    expect(screen.queryByText('1 application moved to Interview.')).not.toBeInTheDocument();
   });
 
   it('keeps the board when the positions for the picker cannot be loaded', async () => {

@@ -101,7 +101,7 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         var application = JobApplication.Create(Guid.CreateVersion7(), admin.TenantId, candidate.Id, open.Id, admin.Id, Now);
         await bed.StoreAsync(candidate, open, draft, application);
 
-        AuditLogEntry entry = AuditLogEntry.ForApplication(Guid.CreateVersion7(), admin.Id, application, candidate.BusinessId, application.Move(ApplicationStage.Interview, Now));
+        AuditLogEntry entry = AuditLogEntry.ForApplication(Guid.CreateVersion7(), admin.Id, application, candidate.BusinessId, application.Move(ApplicationStage.Interview, MoveReason.MeetsMustHaves, Now));
         await bed.StoreAsync(
             new UserChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, admin.Id, UserChangeKind.RoleChanged, Now, Role.Admin, Role.Admin),
             new PositionChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, open.Id, PositionChangeKind.Created, Now, null, PositionStatus.Draft),

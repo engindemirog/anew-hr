@@ -42,9 +42,21 @@ public sealed class DecisionValidatorTests
     [MemberData(nameof(Rationales))]
     public void AC2_every_decision_takes_a_rationale_of_10_to_1000_characters_after_trimming(string rationale, string? code)
     {
+        // Spec 0020 (plan amendment A-3): whether a move needs its rationale depends on the direction, found after the
+        // row is locked; the move validator checks a written one's bounds and leaves a blank one to the write path
+        // (MoveApplicationCommandTests: a step back without a rationale is refused at its field).
+        ValidationResult move = new MoveApplicationCommandValidator().Validate(new MoveApplicationCommand(Id, "Interview", null, rationale, 1));
+        if (code is null or "validation.required")
+        {
+            move.IsValid.ShouldBeTrue();
+        }
+        else
+        {
+            Errors(move).ShouldBe([("Rationale", code)]);
+        }
+
         ValidationResult[] results =
         [
-            new MoveApplicationCommandValidator().Validate(new MoveApplicationCommand(Id, "Interview", rationale, 1)),
             new ArchiveApplicationCommandValidator().Validate(new ArchiveApplicationCommand(Id, "Other", rationale, 1)),
             new RestoreApplicationCommandValidator().Validate(new RestoreApplicationCommand(Id, rationale, 1)),
         ];
@@ -70,7 +82,7 @@ public sealed class DecisionValidatorTests
     [InlineData("1", MoveApplicationCommandValidator.StageInvalid)]
     public void AC2_a_target_stage_is_one_of_the_four_by_its_exact_name(string stage, string code)
     {
-        Errors(new MoveApplicationCommandValidator().Validate(new MoveApplicationCommand(Id, stage, PipelineTestBed.Rationale, 1))).ShouldBe([("ToStage", code)]);
+        Errors(new MoveApplicationCommandValidator().Validate(new MoveApplicationCommand(Id, stage, null, PipelineTestBed.Rationale, 1))).ShouldBe([("ToStage", code)]);
     }
 
     [Theory]
@@ -101,7 +113,7 @@ public sealed class DecisionValidatorTests
     {
         const string Secret = "A rationale that must never reach a log line";
 
-        new MoveApplicationCommand(Id, "Interview", Secret, 1).ToString().ShouldNotContain(Secret);
+        new MoveApplicationCommand(Id, "Interview", "Other", Secret, 1).ToString().ShouldNotContain(Secret);
         new ArchiveApplicationCommand(Id, "Other", Secret, 1).ToString().ShouldNotContain(Secret);
         new RestoreApplicationCommand(Id, Secret, 1).ToString().ShouldNotContain(Secret);
         new HistoryLineView(DateTimeOffset.UnixEpoch, "Sena", ApplicationHistoryAction.Moved, null, Domain.Recruiting.ApplicationStage.Interview, null, Secret).ToString().ShouldNotContain(Secret);

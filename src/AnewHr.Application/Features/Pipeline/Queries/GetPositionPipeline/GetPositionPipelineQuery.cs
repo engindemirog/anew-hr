@@ -17,12 +17,12 @@ public sealed record GetPositionPipelineQuery(Guid PositionId) : IRequest<Positi
     public string[] Roles => [Common.Security.Roles.HrSpecialist, Common.Security.Roles.HrManager, Common.Security.Roles.HiringManager];
 }
 
-public sealed class GetPositionPipelineQueryHandler(PositionVisibility visibility, IPositionRepository positions, IPipelineRepository pipeline)
+public sealed class GetPositionPipelineQueryHandler(PositionVisibility visibility, IPositionRepository positions, IPipelineRepository pipeline, TimeProvider timeProvider)
     : IRequestHandler<GetPositionPipelineQuery, PositionPipelineView>
 {
     public async Task<PositionPipelineView> Handle(GetPositionPipelineQuery request, CancellationToken cancellationToken)
     {
         Position position = await positions.FindAsync(request.PositionId, visibility.Scope, cancellationToken) ?? throw new NotFoundException();
-        return new PositionPipelineView(position.Id, position.BusinessId, position.Title, position.Status, await pipeline.ListForPositionAsync(position.Id, cancellationToken));
+        return new PositionPipelineView(position.Id, position.BusinessId, position.Title, position.Status, await pipeline.ListForPositionAsync(position.Id, Candidates.CandidateDates.Today(timeProvider), cancellationToken));
     }
 }

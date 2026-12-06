@@ -121,7 +121,11 @@ public sealed class ApplicationDecisionEndpointTests(PostgresFixture postgres) :
         Guid id = await pipeline.ApplicationAsync(sena, await pipeline.OpenPositionAsync(sena));
         string rationale = "   " + new string('q', length) + "   ";
 
-        ApiResult refused = await pipeline.MoveAsync(sena, id, "Interview", await pipeline.VersionAsync(sena, id), rationale);
+        // Spec 0020: the written rationale's rule now belongs to a step back (a forward move's note is optional; its
+        // bounds: S0020 tests), so the refusal is proven on a step back from Interview.
+        await pipeline.MovedAsync(sena, id, ApplicationStage.Interview);
+        int before = (await pipeline.EntriesAsync()).Count;
+        ApiResult refused = await pipeline.MoveAsync(sena, id, "Screening", await pipeline.VersionAsync(sena, id), rationale, reason: null);
 
         (refused.Status, refused.Code).ShouldBe((HttpStatusCode.BadRequest, "validation"));
         refused.Json.GetProperty("errors").GetProperty("rationale").EnumerateArray().Select(e => e.GetString()).ShouldBe([code]);
@@ -130,7 +134,7 @@ public sealed class ApplicationDecisionEndpointTests(PostgresFixture postgres) :
             refused.Body.ShouldNotContain(new string('q', length));
         }
 
-        (await pipeline.EntriesAsync()).ShouldBeEmpty();
+        (await pipeline.EntriesAsync()).Count.ShouldBe(before);
     }
 
     [Theory]
