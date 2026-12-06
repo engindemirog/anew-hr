@@ -24,8 +24,8 @@ public sealed record SummaryContent(
 /// <i>Met</i> or <i>Not met</i> for the criterion.</item>
 /// <item><b>Findings differ:</b> among the effective verdict and the shown scorecards' findings both a <i>Met</i> and a
 /// <i>Not met</i> appear. An engine verdict a person overrode is not itself a source (the person's verdict answers it).</item>
-/// <item><b>Scorecards</b> newest first (ties by id), never by what they found; one recorded before the newest assessment
-/// was made is marked so, on its line and on its findings.</item>
+/// <item><b>Scorecards</b> in the order spec 0018's repository answers them (newest submission first), never by what they
+/// found; one recorded before the newest assessment was made is marked so, on its line and on its findings.</item>
 /// </list>
 /// </summary>
 public static class SummaryComposer
@@ -44,7 +44,7 @@ public static class SummaryComposer
 
         bool evidenceShown = assessment is { Evidence: MatchEvidenceState.Present };
         Dictionary<Guid, MatchRowView> rows = evidenceShown ? assessment!.Rows.ToDictionary(r => r.CriterionId) : [];
-        StoredScorecard[] shown = [.. scorecards.OrderByDescending(s => s.Scorecard.At).ThenBy(s => s.Scorecard.Id)];
+        IReadOnlyList<StoredScorecard> shown = scorecards;
         bool Before(StoredScorecard stored) => assessment is not null && stored.Scorecard.At < assessment.AssessedAt;
         string Name(Guid userId) => names.GetValueOrDefault(userId, string.Empty);
 

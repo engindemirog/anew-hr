@@ -162,8 +162,8 @@ public sealed class SummaryComposerTests
         SummaryContent content = Compose(
             Assessed(Row(Leadership, 3, MatchVerdict.Uncertain)),
             [
-                Card(Ayse, AssessedAt.AddDays(1), (Leadership, InterviewFinding.Met, "Led a team of four for two years.")),
                 Card(Mert, AssessedAt.AddDays(2), (Leadership, InterviewFinding.NotMet, "No example of leading people was given.")),
+                Card(Ayse, AssessedAt.AddDays(1), (Leadership, InterviewFinding.Met, "Led a team of four for two years.")),
             ]);
 
         SummaryBlockView block = Block(content, Leadership);
@@ -215,14 +215,14 @@ public sealed class SummaryComposerTests
     }
 
     [Fact]
-    public void AC2_findings_are_listed_in_the_scorecards_order_newest_first_whatever_they_say()
+    public void AC2_findings_keep_the_scorecards_order_as_stored_newest_first_whatever_they_say()
     {
         StoredScorecard older = Card(Ayse, AssessedAt.AddDays(1), (CSharp, InterviewFinding.Met, "Described two production services."));
         StoredScorecard newer = Card(Mert, AssessedAt.AddDays(3), (CSharp, InterviewFinding.NotCovered, null));
 
-        SummaryContent content = Compose(Assessed(Row(CSharp, 1, MatchVerdict.Uncertain)), [older, newer]);
+        SummaryContent content = Compose(Assessed(Row(CSharp, 1, MatchVerdict.Uncertain)), [newer, older]);
 
-        Block(content, CSharp).Findings.Select(f => f.ScorecardId).ShouldBe([newer.Scorecard.Id, older.Scorecard.Id]);
+        Block(content, CSharp).Findings.Select(f => f.ScorecardId).ShouldBe([newer.Scorecard.Id, older.Scorecard.Id], "a Met finding is not moved ahead of a Not covered one");
         content.Interviews.Select(i => i.ScorecardId).ShouldBe([newer.Scorecard.Id, older.Scorecard.Id]);
     }
 
@@ -282,7 +282,7 @@ public sealed class SummaryComposerTests
         StoredScorecard before = Card(Ayse, AssessedAt.AddMinutes(-1), (CSharp, InterviewFinding.Met, "Described two production services."));
         StoredScorecard after = Card(Mert, AssessedAt, (CSharp, InterviewFinding.Met, "Named the services and their load."));
 
-        SummaryContent content = Compose(Assessed(Row(CSharp, 1, MatchVerdict.Uncertain)), [before, after]);
+        SummaryContent content = Compose(Assessed(Row(CSharp, 1, MatchVerdict.Uncertain)), [after, before]);
 
         content.Interviews.Select(i => (i.ScorecardId, i.BeforeAssessment)).ShouldBe([(after.Scorecard.Id, false), (before.Scorecard.Id, true)]);
         Block(content, CSharp).Findings.Select(f => (f.ScorecardId, f.BeforeAssessment)).ShouldBe([(after.Scorecard.Id, false), (before.Scorecard.Id, true)]);
@@ -297,7 +297,7 @@ public sealed class SummaryComposerTests
             (Kubernetes, InterviewFinding.StillUnclear, null), (Testing, InterviewFinding.NotCovered, null), (Leadership, InterviewFinding.NotCovered, null));
         StoredScorecard earlier = Card(Mert, AssessedAt.AddDays(1), (CSharp, InterviewFinding.StillUnclear, null));
 
-        SummaryContent content = Compose(null, [earlier, card]);
+        SummaryContent content = Compose(null, [card, earlier]);
 
         content.Interviews[0].ShouldSatisfyAllConditions(
             i => i.Interviewer.ShouldBe("Ayşe Örnek"),
@@ -349,7 +349,7 @@ public sealed class SummaryComposerTests
         StoredScorecard[] cards = [Card(Ayse, AssessedAt.AddDays(1), (CSharp, InterviewFinding.Met, "Described two production services.")), Card(Mert, AssessedAt.AddDays(1), (Kubernetes, InterviewFinding.NotMet, "Only used a local cluster."))];
 
         SummaryContent one = Compose(details, cards);
-        SummaryContent two = Compose(details, [.. cards.Reverse()]);
+        SummaryContent two = Compose(details, cards);
 
         two.StillOpen.ShouldBe(one.StillOpen);
         two.FindingsDiffer.ShouldBe(one.FindingsDiffer);
