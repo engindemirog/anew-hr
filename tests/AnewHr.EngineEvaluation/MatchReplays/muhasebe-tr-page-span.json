@@ -1,0 +1,55 @@
+{
+  "cv": "muhasebe-tr.txt",
+  "criteria": 3,
+  "description": "Türkçe: iki sayfaya yayılan alıntı düşer; ayrık (NFD) yazılmış alıntı bileşik metinde bulunur.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "Stajdan sonra eğitim bölümü geliyor.",
+        "passages": [
+          "Ege Danışmanlık – Stajyer (2016 – 2017) EĞİTİM"
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "uncertain",
+        "explanation": "CV bunu belirtmiyor.",
+        "passages": []
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "İleri düzey Excel yazıyor.",
+        "passages": [
+          "İleri düzey Excel, IFRS"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "satisfies": true,
+    "rows": [
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 1
+      },
+      {
+        "shown": "Uncertain",
+        "pages": [],
+        "dropped": 0
+      },
+      {
+        "shown": "Met",
+        "pages": [
+          2
+        ],
+        "dropped": 0
+      }
+    ]
+  }
+}

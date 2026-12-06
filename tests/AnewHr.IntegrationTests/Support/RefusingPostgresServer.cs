@@ -46,8 +46,12 @@ public sealed class RefusingPostgresServer : IAsyncDisposable
                 _ = RefuseAsync(client);
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception exception) when (_stop.IsCancellationRequested
+            && exception is OperationCanceledException or ObjectDisposedException or InvalidOperationException or SocketException)
         {
+            // Stopped (backlog B-142): cancelling the token and stopping the listener race to end the accept loop. Under
+            // load the loop can reach its next accept after the listener stopped ("Not listening") or while its socket is
+            // disposed, instead of seeing the cancellation first; each of these ends it the same way.
         }
     }
 

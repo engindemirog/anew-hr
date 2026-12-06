@@ -18,7 +18,11 @@
   `dotnet user-secrets set Auth:SecretKey "$(openssl rand -base64 32)" --project src/AnewHr.WebAPI`;
   in production `Auth__SecretKey`. The app refuses to start without it. Keep it apart from database
   backups: with both, the authenticator secrets can be read. Losing it switches every second factor
-  off in effect (codes can no longer be checked), so back it up like the database itself.
+  off in effect (codes can no longer be checked), so back it up like the database itself. Since
+  spec 0015 it also seals every stored CV (a subkey derived with HKDF, info `cv-documents`): losing
+  it loses every stored CV and its evidence text for good. Spec 0016 seals the match matrix's quoted passages and
+  explanations with a second subkey (info `match-evidence`, bound to tenant, assessment and criterion). Spec
+  0018 seals interview question suggestions with a third (info `kit-suggestion`, bound to tenant, answer and suggestion).
 - **Database identities (spec 0012, ADR-0003).** The product uses two PostgreSQL logins:
   - the **application identity** (`ConnectionStrings:AnewHr`, e.g. `anewhr_app`) — the only one the
     serving product connects as. It owns nothing, is no superuser, cannot create roles or databases,
@@ -194,15 +198,218 @@
 - Validation at the boundary: every command/query that carries input has a FluentValidation validator (nArchitecture
   validation behavior). The current `TenantId` comes from the authenticated token, never from the
   request body.
-- **File uploads (CVs):** size limit, type allow-list (PDF, DOCX, TXT) checked by content
-  signature, stored outside the web root; parsing behind a service interface.
+- **File uploads (CVs, spec 0015):** HR Specialists and HR Managers only, decided before any lookup —
+  and before the body is read: the secured pipeline's own check runs first (same session checks and
+  codes; the upload and replace commands are still checked themselves), and MVC's form binding is off
+  for the upload actions, so nobody else makes the server read a form. At most 5 MB: the request is
+  capped at 5 MB + 64 KB; a longer body — declared by its length or streamed in chunks — is read to its
+  end and discarded up to 64 MB (never kept) and answers 400 `cvs.too-large`, so the client receives the
+  answer instead of a connection reset; past 64 MB the server stops reading and closes the connection
+  (the web app never sends a file over 5 MB: it refuses it before sending). A malformed multipart body is
+  `cvs.damaged`. PDF or DOCX recognized by content (magic bytes), never by name or declared type; the
+  uploaded file name is never read, stored or logged (it often holds the person's name). Parsing is
+  behind `ICvTextExtractor` (`Infrastructure/Documents`): a PDF with PdfPig (no script, no font fetch,
+  at most 20 pages) after a pre-scan, since PdfPig has no decompression or depth limit (fix round 1,
+  review M-1: a 1 MB file of compressed spaces inflated to 1 GB, 2.5 GB peak memory, 5.4 s). The pre-scan
+  trusts no dictionary text (fix round 2, review M-1: a filter name inside a string, under `/DecodeParms`,
+  written with a `#xx` escape or after a lone CR hid a bomb): the data after **every** `stream` keyword
+  followed by an end of line is inflated into nothing as zlib and as raw deflate, layer after layer (at
+  most 4), and counted against 50 MB for the whole file (`cvs.pdf-limits` past it); the scan is linear
+  (at most 10,000 stream keywords, each one's input bounded) and a token pass — comments, literal and hex
+  strings, names with their escapes decoded — refuses dictionaries and arrays nested deeper than 100 as
+  `cvs.damaged`. PdfPig then decodes only through a guard (`PdfDecodeGuard`, its `FilterProvider`):
+  Flate is inflated and counted before PdfPig inflates it, ASCII85 and hex output is counted after the
+  decode (ASCII85 or hex around a bomb, a filter named through an indirect object), the whole reading at
+  most 4 × 50 MB. Counting output alone does not bound memory: PdfPig allocates from a stream's
+  `/DecodeParms` before any output exists (fix round 3, review M-1: a 681-byte file made it allocate
+  564 MB for a Flate predictor's rows, a 646-byte file 364 MB for a CCITT bitmap of `/Columns` ×
+  `/Rows`; a predictor row of 0 bytes made it loop forever). So the parameters are bounded before the
+  decode: a Flate predictor's row, read as PdfPig reads it, must hold 1 byte to 64 KB and fit three
+  times in what is left of the budget (`cvs.pdf-limits`), and Flate's output beyond what it inflated
+  (the last row's padding) is counted too; LZW and run-length (expansion not measured), the image codecs
+  CCITT, JBIG2, DCT and JPX (the text path never decodes an image: pictures stay undecoded, so a scanned
+  page is still *No text found*), and filter names PdfPig does not know are `cvs.damaged` when PdfPig
+  decodes them. Every hostile shape of review rounds 1–3 is asserted refused within 100 MB allocated on
+  the reading's thread, and a test lists every filter PdfPig ships with its decision, so an upgrade that
+  adds one fails until it is decided. Every encrypted
+  PDF is refused as `cvs.protected` — a user password, and an owner password with only usage
+  restrictions too (spec 0015 Revision 1: an encrypted stream cannot be measured before decryption); the
+  message tells HR to ask the candidate for an unprotected copy. A failure of the scan itself is
+  `cvs.damaged`, never an error answer. A DOCX with the BCL only — the archive is checked before any part is read (at most
+  1,000 entries, 25 MB declared and really unpacked, each entry at most 100 times its compressed size;
+  .NET's reader also stops an entry at its declared size, the product's own count does not rely on it),
+  macros, ActiveX parts (by name, by content type, or through a `/control` relationship anywhere) and
+  every external relationship but a hyperlink (fix round 2, review L-3: an external image, package or
+  font too) refused as `cvs.macros`, a Word template is not a DOCX, a DTD refused (no entity is
+  ever resolved), only `word/document.xml` read; at most 100,000 code points of text; a 10 s reading
+  deadline. Every refusal has its own reason and stores nothing; these refusals are the CV commands'
+  validation (they have no FluentValidation validator: the ids are route GUIDs, the file is checked here,
+  on the path a later import takes too). **Residual (extraction):** objects inside compressed object streams are not walked for nesting (nesting up to 2,000,000 levels was
+  measured harmless: refused or read in < 250 ms, < 100 MB); one pathological page can run past the
+  deadline; extraction runs in the serving process (B-92, B-135). The original and the masked evidence text are stored
+  **encrypted** in the database (AES-256-GCM, a subkey of `Auth:SecretKey`, bound to organization,
+  candidate, CV and part, so a sealed value moved to another row does not open and is answered as an
+  error, never as another person's file); no unmasked text is stored. Downloads go as an attachment
+  named `A-NNNN-cv.pdf|docx`, `X-Content-Type-Options: nosniff`, every CV answer `no-store`. Replace
+  and remove delete the stored file and text; after the retention end only removal is possible.
+  Every upload, replace and remove appends one CV record (no file, name or text); logs name the
+  candidate by business id only and no CV carrier prints its content (`ToString` overrides,
+  `CandidateCvRulesTests`).
+  - **Masked evidence text (rules, `EvidenceRedactor`).** Replaced: the recorded name in any case,
+    diacritic or compatibility form (NFKD: ligatures, full-width letters), its parts written together
+    (`AYŞENUR`), letter-spaced (`A Y Ş E`), a middle initial between its parts, and a maiden name after
+    `née` / `kızlık soyadı` / `maiden name`; e-mails; phones (Turkish, international and United Kingdom
+    forms, the recorded phone in any spelling, a number split across a line break); links with and
+    without a scheme, `@handles`, a handle after a platform's name (`Instagram: x`, `Skype: live:x`),
+    lower-case domains also under two-part endings (`.co.uk`, `.com.tr`) and any domain holding a part
+    of the recorded name; Turkish national ids (11 digits, checksum) and UK National Insurance numbers
+    anywhere; address lines; and whole lines holding a personal detail — date or place of birth, age,
+    gender, pronouns, marital status, nationality, visa or work permit, military service, driving
+    licence, religion, health, disability, blood type, smoking, parents' names, national id, photo —
+    labelled with a separator, without one on a line or table cell of at most four words, as a label
+    alone on its line (its value is the next line), or in a table row (a DOCX row is one line, cells
+    joined by a tab); plain statements of family status (`doğumluyum`, `evliyim`, `annesiyim`,
+    `mother of`, `parental leave`); every line under a personal-details or contact heading (at most 12
+    lines) or a references heading (no cap since fix round 5; a singular `Referans:` label under a job keeps 12, fix round 6); a full date standing alone in the CV header (before the first section heading,
+    at most 15 lines — employment dates are ranges or month and year and come later, so they stay).
+    **Fix round 2 (precision; review L-1, M-2, M-3, I-3; VERIFY R2-F1…F5).** The masked text is the
+    product's evidence, so a rule masks only text shaped like a personal detail. A label that is also an
+    ordinary word (`Health`, `Sağlık`, `Visa`, `Photo`, `Age`, `Din`, `Military`, `Born`,
+    `Licence`, …) counts without a colon only before a value-shaped tail (a number or date, yes / no / none,
+    a state of service or health, a gender, a marital status, a religion, a nationality, a visa kind, a
+    blood group, a licence class, a pronoun set) or, alone on its line, before such a value or another
+    label; a personal block ends at a known heading or a heading-like line (`Open-source contributions`,
+    `GÖNÜLLÜ ÇALIŞMALAR VE KATKILAR`); a family or birth statement masks its sentence only; an address needs its
+    shape (a Turkish street word, an abbreviation after a capitalized name or number, a door or flat
+    number, a house number before a street's name and street word, a postcode beside a city at the end of
+    a segment — not `road map`, `St. Andrews`, `Daire Başkanlığı` or `ISO 27001`); `née` is a whole word
+    (`need`, `Needham` stay). Also caught: labels alone in a column beside their value column, a label at
+    the bottom of a page carrying to the next page's first line, a handle after a platform's name with only
+    a space (`GitHub kedogruel`; `GitHub Actions` stays) or on the line after `Twitter:`, a letter-spaced
+    name split by a wrap, unlabelled pronoun sets (`(she/her)`, `they/them`, `(o/onu)`), and a phone
+    split by a line break inside a DOCX paragraph. Every pattern runs in linear time with a 1 s match
+    timeout (measured: 100,000 capitals took 50.9 s before, 66 ms after) and masking runs under the
+    reading's 10 s deadline; past either the file is `cvs.too-slow`.
+    **Accepted over-masking:** a recorded name part inside an employer's or other name (an employer
+    named like the surname becomes `[name] Otomotiv`); a section after a personal-details or contact block
+    whose heading is neither a listed heading nor made only of heading words (`Sports and Clubs`,
+    `Sosyal Kulüpler`) is masked up to the block's 12 lines (fix round 4); after a **references** block
+    such a section is masked to the next listed heading or heading-words line, or to the end of the CV
+    (fix round 5: the references block has no cap, so the over-masking widened from 12 lines to the
+    rest of that section, and to the end of the CV when no listed heading follows; fix round 6 made the
+    core sections safe: an experience, education, skills, certificates or languages section ends the
+    block also when its heading is inflected or a common synonym — `Deneyimlerim`, `İş Tecrübeleri`,
+    `Eğitim Bilgilerim`, `Sertifikalarım`, `Öğrenim Durumu`, `Experiences`, `Professional
+    Background`, `Areas of Expertise` — so the over-masking is left to sections such as `Sosyal
+    Kulüpler` or `Sports and Clubs`, or a heading inflected beyond one suffix); a singular `Referans:` /
+    `Reference:` label directly under a job line masks up to 5 lines after it, ending earlier at the next
+    line with a work-date range or a listed heading (fix round 7; fix round 6 masked 12) — a job whose
+    employer stands on a line above its dates within those 5 lines is masked; a line in a personal block holding a label stays masked even when it reads as
+    a heading; and a short line that reads exactly as a visa's validity or a degree of disability is
+    masked whatever it meant (`Visa until 2025` for a job at a card company, `Vize 2026'ya kadar`,
+    `Engelli 12` for a project with twelve participants; fix round 4). A year or range after `Visa`, `Health`, `Photo` or `Licence` without a colon is no longer
+    over-masked; with a colon it is (`Visa: 2019 – 2022`). **Residual risk (not caught by rules; the screen says
+    so):** identity and protected characteristics in free prose beyond the listed statements (`bir çocuk
+    sahibiyim`, `I moved here with my wife`, health or religion told in a sentence), nicknames, referees'
+    names in prose or in a table without a references or personal-details heading, the referees after
+    a referee's department standing alone on its line in the exact words of a section heading, or in
+    such words with one plural or possessive suffix (`Research`, `Training`, `Eğitim`, `Training &
+    Education`, `Eğitimler`, `Projelerimiz`: the block ends there, as at a real heading; their phones,
+    e-mails and links are still masked by their own rules; fix round 5, review round 5 L-1; fix round 6),
+    a referee past the 5th line after a singular `Referans:` label directly under a job line, or after a
+    line of it holding a work-date range (fix round 7; that dated line itself is kept too, so a
+    referee written with a year range on their own line keeps name and title, review round 8 L-1) — also when that label is in fact the
+    references section's heading: a singular title-case `Reference:` / `Referans:` directly after the
+    last job, with no blank line before it, is read as the job's label, so the referees after its end
+    are kept, their phones, e-mails and links still masked by their own rules (review round 7 Low-2,
+    pinned by a test; a plural, a capitalised or a colon-less heading, or a blank line before it, opens
+    the uncapped block), an unlabelled
+    city, a birth date outside the header and away from its label (the longer heading list of fix round
+    4 ends the CV header earlier, at the first listed heading, so a birth date after such a heading falls
+    under this residual — review round 5 I-3), an ambiguous label before a value the
+    lists do not know (`Health: fine` is caught by its colon, `Health fine` is not), a visa, health, photo or licence detail given only as a year or range without a colon and without a validity word (`Vize 2022 – 2025`; fix round 3), and a handle after a
+    platform's name with only a space when it is capitalized or an ordinary word.
+    **Fix round 3 (review M-2, L-1; VERIFY R3-F3).** A personal or references block ends only at a known
+    section or personal heading, or at a line that is visibly a heading: starting with a capital or in
+    capitals, one to five words of letters, at least half of them heading words, and not a label line
+    (checked first). Words that also form an institution's name are not heading words (`teknik`, `open`,
+    `work`, `community`, `research`, `açık`, `kaynak`, `ek`, `bilgiler`, `additional`,
+    `information`); the headings they form are listed whole (`Additional information`, `Ek bilgiler`,
+    `Research`, `Open source`). So `Orta Doğu Teknik Üniversitesi` and `Open University` under a
+    references heading, and `Work permit` in a personal block, no longer end the block (round 2 had let the
+    referee or value after them through). A number, a year, a range or a date is a value only of a label
+    about birth, age or military service (`Born 1991`, `Askerlik 2014 – 2015`); after `Visa`, `Health`,
+    `Photo` or `Licence` it is a project's or job's period and stays (`Visa 2019 – 2022`, `Health 2020
+    Programme lead`); a licence's class counts only standing as one (`Licence B`, `Class B`, `B sınıfı`,
+    `Full UK`; `Licence A2 English level` stays). A line saying references are given on request
+    (`Available on request.`, `İstenildiğinde sunulacaktır.`) stays, also inside a references block.
+    **Fix round 4 (R-06; review M-1, L-1, L-2, Info) — the exact block rule.** Inside a personal or
+    references block no line is guessed to be a heading (round 3's "at least half heading words" let
+    `Training Manager`, `Career Advisor`, `Faculty of Education`, `Eğitim Fakültesi` and `Kariyer
+    Merkezi` end the block and the next referee through). A block ends only at (a) a line that,
+    normalised — case folded (Turkish `İ`/`ı` included), diacritics dropped, a leading bullet and a
+    trailing colon removed, a hyphen, dash, slash or underscore read as a space, `&` read as `and` /
+    `ve` with or without spaces around it (`Courses&Seminars`, fix round 5, review round 5 I-4) — equals a listed section or personal heading (en + tr, about 190 section names: `Bilgisayar
+    Bilgisi`, `Yabancı Dil Bilgisi`, `Teknik Bilgiler`, `Dil Becerileri`, `Kurs ve Seminerler`,
+    `Computer Skills`, `Volunteer Work`, `Courses and Seminars`, …); (b) a line starting with a capital,
+    one to five words of letters, not a label line, whose words — `and`, `of`, `the`, `ve`, `ile`
+    aside — are **all** heading words (`Leadership Highlights`, `Mesleki Faaliyetler`); or (c) the
+    block's 12 lines. A degree of disability is a value of `Disability` / `Engelli` / `Engellilik`
+    without a colon (`Disability 40%`, `Engelli %40`, `Engellilik 40`, `Engellilik oranı %40`; a year
+    or a number before other words stays: `Disability 40 staff trained`), and a validity is a value of
+    `Visa` / `Vize` only (`Visa valid until 2027`, `Visa expires 2026`, `Vize 2026 sonuna kadar geçerli`,
+    on a line of at most eight words; `Visa 2019 – 2022` and `Health valid until 2027` stay). Guards: a
+    corpus generated from the heading-word list (each word × title and institution nouns, 2,072 lines
+    between two referees) and every listed heading ending a block (570 cases).
+    **Fix round 5 (review round 5 L-2, L-1, I-1…I-4; VERIFY R4-F1, R4-F2).** Rule (c) now holds for a
+    personal-details or contact block only: a **references** block has no line cap and runs to the next
+    listed heading, a heading-words line, or the end of the CV, across a page break (round 4's cap let a
+    fourth referee, or the tail of a third of five lines, through after the 12th line). A personal or
+    contact block keeps its 12 lines: its values carry their own labels or shapes (masked past the cap by
+    those rules), and it usually opens the CV, so an uncapped block would mask the whole CV after an
+    unlisted heading. Proven: four referees of four lines, six of five lines, numbered referees, a
+    references block to the end of the text and across a page, all masked; the section after a listed
+    heading kept.
+    **Fix round 6 (R-06; review round 6 M-1).** The uncapped references block made an incomplete heading
+    list cost every later section, and the list held canonical forms only. Rule (a) now also matches when
+    the line's key, with **one** suffix removed from its **last word**, equals a listed key as written —
+    Turkish plural and possessive `-ler/-lar`, `-lerim/-larım`, `-lerimiz/-larımız`, `-leri/-ları`,
+    `-(ı/i/u/ü)m`, `-(ı/i/u/ü)mız`, `-(ı/i/u/ü)` after a consonant, `-m`, `-mız`, `-sı` after a vowel;
+    English `-s`, `-es`; a stem of at least three letters (`Deneyimlerim` → `deneyim`, `Eğitim
+    Bilgilerim` → `eğitim bilgileri`, `Experiences` → `experience`). The list is never inflected, so
+    no new heading word appears (`Kurum`, `Deneyler` and `Kurs` stay in the block). The core-section
+    synonyms are listed whole (`Öğrenim Durumu`, `Çalışma Deneyimi`, `Profesyonel Deneyim`, `Kişisel
+    Yetenekler`, `Diğer`, `Professional Background`, `Employment Record`, `Areas of Expertise`,
+    `Programming Languages`, `Licenses & Certifications`, …). A one-word value after a label waiting
+    for it (`Cinsiyet` / `Diğer`) is the value, not a heading. **Opening the uncapped block:** a line
+    whose whole key (with or without a trailing colon) is a references heading opens it, except a job's
+    label — the singular `Referans:` / `Reference:` / `Referee:` with its colon, not in capitals, inside
+    an experience section, directly after a line of it (no blank line before, not the first line of a
+    page) — which opens a block of 12 lines (5 since fix round 7, below). `Referans: <name>` (a value on
+    the same line) opens no block. Guard: References → each core-heading variant (54 names and inflected forms, title case and
+    Turkish upper case, with and without a colon) → an employer line that is kept, beside fix round 4's
+    title and institution corpus.
+    **Fix round 7 (R-06; VERIFY round 5 R5-F1, R5-F2; review round 7 Low-1, Low-2).** Fix round 6's job
+    label kept the 12-line cap — a line count, not a structural end — and masked the next two jobs of a
+    Turkish CV. A job's label now ends at the first line holding a work-date range (`2017 – 2021`,
+    `Mart 2017 – Mart 2021`, `03/2017 – 03/2021`, `Jan 2019 – Present`, `2021 – halen` / `günümüz` /
+    `devam ediyor`; that line, the next job, is kept), at a listed heading, or after 5 lines (name,
+    title, company, phone, e-mail), whichever comes first; a date range does not end a section-level
+    references block. A references label with its value on the same line (`Referans: <name> —
+    <title>, <phone>`, `Reference: <name>, <title> at <company>`) keeps the label and masks the whole
+    value (`Referans: [personal detail]`); a line saying references are given on request stays. A
+    personal or contact heading inside an uncapped references block (`Contact:`) keeps it uncapped.
+    Spec 0016's engine instructions must forbid using
+    protected characteristics; model-assisted redaction stays backlog B-3 and HR's manual marks B-97.
+    `RedactionVersion` stays 1: nothing has shipped, so no stored masked text was made by the earlier rules.
 - **Prompt injection:** CV text enters the prompt as delimited *data*, separated from
   instructions. Engine output is read only through its schema (BR-05), and no engine output
   triggers an action (BR-01) — an injection can at most distort a label, whose evidence a human sees.
 - **Prompt boundary (spec 0013, A9):** every engine call goes through the one gateway
   (`IEngineGateway`); its input is a prompt input type (`IPromptInput`) that may hold only
   `PromptText` (made by named factories for listed sources: posting text, criterion text, criterion
-  note), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
+  note; spec 0016: a masked CV page, made only from the page type that `CvReading` alone constructs, and
+  a validated language tag), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
   named like identity data (name, e-mail, phone, consent, birth, age, gender, photo, …): the build
   fails. Name, age, gender, contact data and photo never reach the LLM (S2, S7). Instructions go as
   system text; the input as one delimited JSON data block; the answer is read only if it is exactly
@@ -217,6 +424,122 @@
   and decide suggestions; another organization's position or suggestion is not found, and each
   organization's request uses its own set-up only. Posting text, suggestions and edited criteria are
   never logged (`ToString` overrides on every carrier).
+- **Third caller: interview questions (spec 0018).** Its prompt input is, per criterion a person sees as
+  `Uncertain` on the newest assessment, the criterion (number, text, type, note), the row's explanation and its
+  accepted passages — made only from the opened row type `MatchAssessmentReading` alone constructs (prompt source
+  `MatchExplanation`; the passages stay `MaskedCvEvidence`) — and the question language tag. No other row, no
+  masked CV page, no human-verdict note, no candidate, business id, application or position is sent. The
+  instructions forbid asking about, referring to or hinting at a protected characteristic (named in the task) and
+  copying five or more CV words outside the criterion's passages, and say the engine only suggests. **The server
+  checks every suggestion and refuses rather than interprets:** an ambiguous or invisible character, a line break
+  or a length outside the rules, five consecutive masked-CV words outside that criterion's passages
+  (`ExplanationQuoteCheck`), a repeat or a fourth per criterion sets it aside by the rules; a listed
+  protected-characteristic word or phrase (English and Turkish, whole words in the shared fold, words of the
+  criterion's own text excepted — never its note, so a note warning against a question cannot let it through;
+  spec 0018 Revision 1) sets it aside on its own count. Set-aside text is never stored or shown.
+  Kept suggestions are sealed (`kit-suggestion`) and deleted with the CV upload the assessment read (`ON DELETE
+  CASCADE`); decisions, kit questions and scorecards stay (the kit is the organization's own text). Only HR asks,
+  decides and changes the kit; the position's Hiring Manager reads the kit (never a suggestion) and records their own
+  scorecard; another position's Hiring Manager and another organization do not find it. Questions, listen-for lines
+  and notes are never logged.
+- **Second caller: the match matrix (spec 0016).** Its prompt input is the CV's **masked** evidence text by
+  page (never the original file, never the unmasked text), the position's criteria (number, text, type,
+  note) and the asker's language tag; no candidate, business id, application, position title or posting is
+  sent (proven on the request the provider receives). The instructions forbid using, inferring or mentioning
+  protected characteristics, treat the CV as data, ask for passages copied exactly, and say the engine only
+  assesses — it does not rank, reject or recommend. An answer must cover every criterion once (checked by
+  the gateway, re-asked like a wrong shape); a passage counts only when the server finds it in one page.
+  **Explanations quote nothing outside the passages (AC-7).** The CV's own words reach a reader only inside
+  passages the server found. After the passages of a row are checked, the gateway's answer check
+  (`ExplanationQuoteCheck`, from `MatchAssessmentAnswer.Satisfies`) reads the explanation and the masked CV text
+  as **words** in the same comparison form the masking uses (`CompatibilityFold`, shared with
+  `EvidenceRedactor`; review round 2, L-1): compatibility forms unfolded (ligatures such as `ﬁ`, full-width
+  letters), lower case, the Turkish `İ`, `I`, `ı`, `i` folded to one letter, diacritics dropped; then every
+  maximal run of letters, digits and marks is a word, and white space, line breaks and punctuation only
+  separate. **An explanation holding an invisible character is not a valid answer** (review round 4, M-1; fix
+  round 5 under R-06). An invisible character — every format character (`Cf`: soft hyphen, zero-width space,
+  joiner and non-joiner, word joiner, `U+FEFF`, `U+180E`, bidi controls, tags) and the other default-ignorable
+  code points (combining grapheme joiner, variation selectors in and outside the BMP, Hangul fillers, Mongolian
+  free variation selectors, the reserved default-ignorable ranges), looked for after NFC and before the fold —
+  has no visible meaning, so it is ambiguous: a joiner inside a word or a separator between words. Every
+  interpretation of it in engine text either let a disguise through (a single reading, fix rounds 2–3) or cost
+  unbounded work (searching every reading, fix round 4: seconds and gigabytes per row on a crafted CV), so the
+  product refuses it at the boundary it controls instead of interpreting it: such an explanation, or one with a
+  control character (`Cc` other than tab `U+0009`, line feed `U+000A` and carriage return `U+000D` — e.g.
+  `U+0001`, `U+0008`, `U+007F`, `U+0085`, `U+009F`; review round 5, Info-1, the simplest fail-closed rule: how a
+  renderer would show one is not interpreted) or with an unpaired surrogate, fails the answer check and is
+  asked again like a quote (below). A well-behaved engine
+  writes none — the instructions say "Write explanations in plain text without invisible or formatting
+  characters" — so a refusal costs a re-ask, and masking is at least as strict as before (every explanation the
+  every-reading search caught because of an invisible character is now refused before any search). The
+  explanation then has exactly one reading. The CV text and the accepted passages are product-side and may hold
+  invisible characters: they are indexed in both global readings (every one a joiner; every one a separator), so
+  a plain explanation still matches a CV word written with a soft hyphen or CV words separated by a zero-width
+  space. Any run of **five consecutive words** of the explanation — the meaning of AC-7's
+  "distinctive phrase" (triage round 2, Info-2) — that also stands as consecutive words in the masked text
+  (all pages read as one, so a run across a page break counts) and does not stand inside one of that row's
+  **accepted** passages is a quote; longer runs are caught by their five-word windows, and a window spanning
+  two adjacent accepted passages stands inside neither and is a quote (conservative: a re-ask). Passages
+  themselves are matched exactly (NFC, white-space runs as one space — the spec's rule, since a passage is shown
+  as the CV's own words); the quote check folds wider on purpose, so a passage dropped for one character off
+  makes its echo in the explanation a quote and the answer is asked again. An
+  answer with a quote is an invalid answer: asked again within the three attempts, then *Engine unavailable
+  — invalid answer*, nothing stored, one audit entry (BR-05). The instructions say so, so a re-ask is not
+  blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost, linear in
+  every case, no search and no budget: the masked text (≤ 100,000 characters) is indexed once per answer — as
+  hashed five-word windows in both readings for this check, and as collapsed, position-mapped pages for the
+  passage check (`PassageMatcher.Index`), both passed to every row (review round 2, L-3) — O(C), a CV word cut
+  by any number of invisible characters included (joined with one builder per word, O(its length); review
+  round 5, L-1: repeated concatenation was quadratic); then each
+  explanation (≤ 500 code points) is scanned once for an invisible character, a refused control character or an
+  unpaired surrogate, and its
+  five-word windows (≤ 250) are one hash lookup each, O(E); each row's passages (≤ 3 × 500 characters) O(P); so
+  the check is O(C + Σ(E + P)) per answer, worst case included: at most 30 rows × (500 + 1,500) characters
+  after one pass over 100,000. A unit test times the adversarial input of review round 4 (a CV of about 99,000
+  characters of runs of `a` of random lengths 1 to 10 plus a 250-letter word; an explanation of 250 `a` joined
+  by `U+200B`, refused; a plain one of 250 one-letter words) against a 200 ms bound per check (measured: under
+  1 ms each); a second times a 100,000-character masked CV of one word cut 50,000 times by a soft hyphen
+  (`a`, `U+00AD`, repeated), indexed and checked once, against the same 200 ms bound (measured: 420 to 605 ms
+  before L-1's fix, 28 to 32 ms after). Finding a row's passages adds at most three ordinal searches of the indexed pages (as the store
+  does for the same answer).
+  **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
+  reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and
+  Employees are refused; another position's or organization's application is not found. Every answer is
+  `no-store` and names the candidate by business id only. **At rest:** passages and explanations are sealed
+  (`match-evidence` subkey) in `match_assessment_evidence`, never updated, and deleted with the CV upload
+  they came from (`ON DELETE CASCADE` on replace and remove); assessments, rows, human verdicts and notes
+  are append-only. Nothing of a CV, a passage, an explanation or a note is logged. **Residuals:** an
+  explanation may still paraphrase the masked CV or echo up to four consecutive words of it (inside the masked
+  boundary, shown only to HR and the position's Hiring Manager); a word hyphenated across a line end in the CV
+  (`devel-` / `oped`) is read as two words and is not joined, so an explanation writing `developed` there is not
+  matched across that point (joining would merge real compounds and line-end dashes; the run either side of the
+  break is still checked); a masked CV whose own text holds invisible characters of both meanings within five
+  words (a soft hyphen inside one word and a zero-width space between two others) is indexed in its two global
+  readings only, so an explanation writing those words plainly is not matched across that stretch (CV text is
+  extracted from the uploaded document, not chosen by the engine; the explanation side has no such residual —
+  it holds no invisible character or it is refused); an engine that keeps writing invisible characters costs
+  up to three paid calls and ends as *invalid answer* (the intended outcome for an unusable answer); letters outside the BMP (mathematical
+  alphanumerics such as `𝐀`) are not folded by `CompatibilityFold`, so an explanation written in them is not
+  matched, as a name written in them is not masked (B-140); passages and explanations have no server guard against protected characteristics left in the masked
+  prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
+- **Comparison (spec 0017, S1, S2, S5; S3, S4 touched):** `GET positions/{id}/comparison?applications=…` reads two to four
+  applications of one position side by side. **A pure read** of spec 0016's data: every column is read by
+  `MatchAssessmentReading` itself (the card's code), so it holds exactly what the card holds — the shown verdict, the
+  newest human verdict, accepted passages and explanations — and the comparison adds only the effective verdict (a
+  person's over the engine's). No engine call, no write, no audit entry; `NoSilentStageChangeTests` proves the comparison
+  never reaches the gateway, the audit log, the pipeline's write path or a unit of work (planted self-test).
+  **Who:** HR Specialists and HR Managers on every position, the position's Hiring Manager on own positions (the same
+  answer as HR); Administrators and Employees get 403 before any lookup or validation (`MatchAssessmentRolesTests`).
+  **Not found, never partial:** the position and every named application are found through `PositionVisibility` before
+  any assessment is read (tenant filter, row rule in each query; the position's criteria are read once); an unknown, malformed, another position's
+  or another organization's id answers 404 with no grid. 1 or 5 ids, or one twice, is a 400 (`comparison.count`,
+  `comparison.duplicate`, codes only). **Masking:** business ids only, for every role; `MaskedViewTests` (the one name
+  is a human verdict's staff author) and raw-body tests over the decoded JSON strings. **Evidence after deletion or the
+  retention end:** a column whose CV was replaced or removed carries its state and no verdict, passage or explanation; a
+  column whose candidate's retention end has passed reads nothing of the assessment. **Not a ranking (BR-01):** no score,
+  rank, weight or order member (`ComparisonNoRankingTests`, planted), columns in the order the applications were added.
+  Every answer is `no-store`. **Residual:** reading evidence is not recorded (who read whose evidence is an open
+  KVKK access-log decision, backlog B-116), as for the Application screen.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as

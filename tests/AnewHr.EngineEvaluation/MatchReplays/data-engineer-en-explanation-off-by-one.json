@@ -1,0 +1,38 @@
+{
+  "cv": "data-engineer-en.txt",
+  "criteria": 3,
+  "description": "AC-2 with AC-7: row 1's passage is one character off the CV (lower-case 'built'), so it is dropped; its explanation echoes that passage, which is then CV text outside every accepted passage. The answer is invalid and asked again (Satisfies false).",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "It built a streaming pipeline in Kafka and Spark.",
+        "passages": [
+          "built a streaming pipeline in Kafka and Spark that cut report latency by 40%."
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "notMet",
+        "explanation": "About five years of data engineering are listed.",
+        "passages": [
+          "Lakeside Freight Analytics – Data Engineer (2019 – 2024)"
+        ]
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "Python is listed among the skills.",
+        "passages": [
+          "Python, SQL, Airflow, dbt"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "satisfies": false
+  }
+}

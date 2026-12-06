@@ -53,4 +53,19 @@ public sealed class TextCatalogueTests
         catalogue.English.Keys.First().ShouldBe("shell.title");
         catalogue.English["status.version"].ShouldBe("Version {{version}}");
     }
+
+    [Fact]
+    public void S0015_the_cv_texts_are_in_the_catalogue_at_its_end_with_strict_placeholders_only()
+    {
+        string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
+        string[] cv = [.. keys.Where(k => k.StartsWith("cv.", StringComparison.Ordinal) || k.StartsWith("errors.cvs.", StringComparison.Ordinal) || k.StartsWith("applicationEvidence.", StringComparison.Ordinal))];
+
+        cv.Length.ShouldBe(66);
+        keys[^cv.Length..].ShouldBe(cv, "the spec's keys come last, after every earlier key");
+        IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
+        foreach (string key in cv)
+        {
+            System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
+        }
+    }
 }

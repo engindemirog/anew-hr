@@ -186,3 +186,97 @@ namespace AnewHr.ArchitectureTests.Planted.EngineTasks
 #pragma warning restore CA2211
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.MatchEvidence
+{
+    // Spec 0016, AC-3: a masked page made outside CvReading, and a matrix-side reader opening the CV itself.
+    public sealed class PlantedPageMaker
+    {
+        public AnewHr.Application.Features.CandidateCvs.MaskedCvPage Make(string text) => new(1, text);
+    }
+
+    public sealed class PlantedCvOpener(AnewHr.Application.Common.Documents.ICvSealer sealer)
+    {
+        public byte[] Open(byte[] sealedValue, Guid tenantId, Guid candidateId, Guid cvId) =>
+            sealer.Open(sealedValue, new AnewHr.Application.Common.Documents.CvBinding(tenantId, candidateId, cvId, AnewHr.Application.Common.Documents.CvPart.Original));
+    }
+
+    public sealed class PlantedEvidenceFromPage
+    {
+        public AnewHr.Application.Common.Engine.PromptText Quote(AnewHr.Application.Features.CandidateCvs.MaskedCvPage page) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMaskedCvEvidence(page);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.MatchWriters
+{
+    // Spec 0016, AC-6 and AC-9: a second writer of the matrix's records, outside its one write path.
+    public sealed class PlantedEvidenceSealer(AnewHr.Application.Common.Security.IMatchEvidenceSealer sealer)
+    {
+        public byte[] Seal(byte[] words, Guid tenantId) => sealer.Seal(words, new AnewHr.Application.Common.Security.MatchEvidenceBinding(tenantId, Guid.Empty, Guid.Empty));
+    }
+
+    public sealed class PlantedAssessmentStore(AnewHr.Application.Common.Persistence.IMatchAssessmentRepository repository)
+    {
+        public void Store(AnewHr.Domain.CandidateEngine.MatchAssessment assessment) => repository.Add(assessment, []);
+
+        public void Override(AnewHr.Domain.CandidateEngine.HumanVerdict verdict, AnewHr.Domain.CandidateEngine.HumanVerdictNote note) => repository.AddHumanVerdict(verdict, note);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.InterviewKitPrompt
+{
+    // Spec 0018, AC-3: an opened row made outside the matrix's reading, and its words turned into prompt text elsewhere.
+    public sealed class PlantedRowMaker
+    {
+        public AnewHr.Application.Features.MatchAssessments.OpenedMatchRow Make(string explanation) =>
+            new(new AnewHr.Application.Features.MatchAssessments.MatchCriterion(Guid.Empty, "c", AnewHr.Domain.Recruiting.CriterionType.Required, "n"), 1,
+                AnewHr.Domain.CandidateEngine.MatchVerdict.Uncertain, null, new AnewHr.Application.Features.MatchAssessments.MatchEvidence(explanation, []));
+    }
+
+    public sealed class PlantedExplanationQuote
+    {
+        public AnewHr.Application.Common.Engine.PromptText Quote(AnewHr.Application.Features.MatchAssessments.OpenedMatchRow row) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMatchExplanation(row);
+
+        public IReadOnlyList<AnewHr.Application.Common.Engine.PromptText> Passages(AnewHr.Application.Features.MatchAssessments.OpenedMatchRow row) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMatchPassages(row);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.KitWriters
+{
+    // Spec 0018, AC-6, AC-7 and AC-9: a second writer of the interview kit's records, outside its write paths.
+    public sealed class PlantedKitSealer(AnewHr.Application.Common.Security.IKitSuggestionSealer sealer)
+    {
+        public byte[] Seal(byte[] words, Guid tenantId) => sealer.Seal(words, new AnewHr.Application.Common.Security.KitSuggestionBinding(tenantId, Guid.Empty, Guid.Empty));
+    }
+
+    public sealed class PlantedKitStore(AnewHr.Application.Common.Persistence.IInterviewKitRepository repository)
+    {
+        public void Store(AnewHr.Domain.CandidateEngine.InterviewQuestionRun run) => repository.AddRun(run, [], []);
+
+        public void Decide(AnewHr.Domain.CandidateEngine.InterviewQuestionDecision decision) => repository.AddDecision(decision, null);
+
+        public void Score(AnewHr.Domain.CandidateEngine.InterviewScorecard scorecard) => repository.AddScorecard(scorecard, [], []);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.Comparisons
+{
+    /// <summary>Spec 0017, ComparisonNoRankingTests: a comparison view that ranks — a score on the column, an order one level down.</summary>
+    public sealed record PlantedRankedComparison(Guid PositionId, IReadOnlyList<PlantedRankedColumn> Columns);
+
+    public sealed record PlantedRankedColumn(string CandidateBusinessId, double MatchScore, PlantedPlacing Placing);
+
+    public sealed record PlantedPlacing(int SortOrder, bool Best);
+
+    /// <summary>Spec 0017, NoSilentStageChangeTests: a "comparison" that asks the engine, writes the audit log and decides.</summary>
+    public sealed class PlantedComparisonWriter(
+        AnewHr.Application.Common.Engine.IEngineGateway gateway,
+        AnewHr.Application.Common.Persistence.IAuditLog log,
+        AnewHr.Application.Features.Pipeline.PipelineDecisions decisions)
+    {
+        public object Parts() => (gateway, log, decisions);
+    }
+}

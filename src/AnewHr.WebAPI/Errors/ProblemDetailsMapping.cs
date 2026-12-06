@@ -23,6 +23,14 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             AccessDeniedException => (StatusCodes.Status403Forbidden, AccessDeniedException.Code, null),
             NotFoundException => (StatusCodes.Status404NotFound, NotFoundException.Code, null),
             ConflictException e => (StatusCodes.Status409Conflict, e.Code, null),
+            // Spec 0015: a CV file not kept, with its reason; nothing was stored or recorded.
+            FileRefusedException e => (StatusCodes.Status400BadRequest, e.Code, null),
+            // Spec 0015, AC-8: a stored CV that does not open is an error, never another person's file.
+            CvUnreadableException => (StatusCodes.Status500InternalServerError, CvUnreadableException.Code, null),
+            // Spec 0016: stored evidence that does not open is an error, never another row's words.
+            MatchEvidenceUnreadableException => (StatusCodes.Status500InternalServerError, MatchEvidenceUnreadableException.Code, null),
+            // Spec 0018: stored suggestion words that do not open are an error, never another suggestion's words.
+            AnewHr.Application.Features.InterviewKits.KitSuggestionUnreadableException => (StatusCodes.Status500InternalServerError, AnewHr.Application.Features.InterviewKits.KitSuggestionUnreadableException.Code, null),
             // The engine gave no answer (spec 0014, AC-7): the reason is shown to the person; nothing was stored.
             EngineUnavailableException => (StatusCodes.Status503ServiceUnavailable, EngineUnavailableException.Code, null),
             ValidationException e => (StatusCodes.Status400BadRequest, "validation", Errors(e)),

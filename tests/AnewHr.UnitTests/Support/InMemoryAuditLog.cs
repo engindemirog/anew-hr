@@ -85,6 +85,12 @@ public sealed class InMemoryAuditLog(InMemoryCandidateStore candidates, InMemory
                 .Select(e => new StoredHistoryLine(e.Entry.At, e.Entry.ActorUserId, ActionOf(e.Entry.Action), e.Entry.FromStage, e.Entry.ToStage!.Value, e.Entry.ArchiveReason, e.Rationale.Text)),
         ]);
 
+    /// <summary>Spec 0015: the CV evidence state of each candidate, as a test sets it; none by default.</summary>
+    public Dictionary<Guid, (CvEvidenceState State, DateTimeOffset? UploadedAt)> Evidence { get; } = [];
+
+    public Task<(CvEvidenceState State, DateTimeOffset? UploadedAt)> EvidenceAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        Task.FromResult(Evidence.TryGetValue(candidateId, out var evidence) ? evidence : (CvEvidenceState.None, (DateTimeOffset?)null));
+
     // Never handed to the engine gateway: only its own store reads these (spec 0014, B-85 guard).
     public bool HasOpenTransaction => false;
 

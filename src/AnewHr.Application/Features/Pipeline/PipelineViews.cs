@@ -13,6 +13,19 @@ public enum ApplicationHistoryAction
     Restored,
 }
 
+/// <summary>What the Application screen shows of the candidate's CV (spec 0015, Requirement 8): its state only, never its content.</summary>
+public enum CvEvidenceState
+{
+    /// <summary>The candidate has no CV.</summary>
+    None,
+
+    /// <summary>CV on file, its text read.</summary>
+    TextRead,
+
+    /// <summary>CV on file, no text found in it.</summary>
+    NoTextFound,
+}
+
 /// <summary>
 /// One application on a position's pipeline, masked for every role, HR included (spec 0011, Requirement 6; BR-04,
 /// S2): the application's id, the candidate's business id, the stage, the masked flag, the applied time, the time it
@@ -46,6 +59,7 @@ public sealed record HistoryLineView(DateTimeOffset At, string ActorName, Applic
 /// An application as its screen shows it (spec 0011, Requirement 6), masked: the candidate's business id, the
 /// position, the stage, the applied time, the archive state, whether the candidate's retention end has passed
 /// (a flag, never the date), the <see cref="Version"/> a decision sends back, and the full history oldest first.
+/// Spec 0015: the candidate's CV evidence state and its upload time, and nothing else of the CV (Requirement 8).
 /// </summary>
 public sealed record ApplicationView(
     Guid Id,
@@ -62,7 +76,9 @@ public sealed record ApplicationView(
     ArchiveReason? ArchiveReason,
     bool RetentionEnded,
     uint Version,
-    IReadOnlyList<HistoryLineView> History)
+    IReadOnlyList<HistoryLineView> History,
+    CvEvidenceState Evidence,
+    DateTimeOffset? EvidenceUploadedAt)
 {
     /// <summary>The history holds rationales, user content: the text form names the application only.</summary>
     public override string ToString() => $"{nameof(ApplicationView)} {{ Id = {Id}, CandidateBusinessId = {CandidateBusinessId}, Stage = {Stage}, Archived = {Archived} }}";
@@ -79,6 +95,7 @@ public sealed class ApplicationViews(IPipelineRepository pipeline, IStaffDirecto
         JobApplication application = found.Application;
         IReadOnlyList<StoredHistoryLine> lines = await pipeline.ListHistoryAsync(application.Id, cancellationToken);
         IReadOnlyDictionary<Guid, string> names = await staff.FullNamesAsync([.. lines.Select(l => l.ActorUserId).Distinct()], cancellationToken);
+        (CvEvidenceState evidence, DateTimeOffset? uploadedAt) = await pipeline.EvidenceAsync(application.CandidateId, cancellationToken);
         return new ApplicationView(
             application.Id,
             found.CandidateBusinessId,
@@ -94,6 +111,8 @@ public sealed class ApplicationViews(IPipelineRepository pipeline, IStaffDirecto
             application.ArchiveReason,
             found.RetentionEndsOn < Today,
             pipeline.VersionOf(application),
-            [.. lines.Select(l => new HistoryLineView(l.At, names.GetValueOrDefault(l.ActorUserId, string.Empty), l.Action, l.FromStage, l.ToStage, l.ArchiveReason, l.Rationale))]);
+            [.. lines.Select(l => new HistoryLineView(l.At, names.GetValueOrDefault(l.ActorUserId, string.Empty), l.Action, l.FromStage, l.ToStage, l.ArchiveReason, l.Rationale))],
+            evidence,
+            uploadedAt);
     }
 }
