@@ -32,6 +32,9 @@ public sealed class InMemoryKitStore(InMemoryMatchStore match) : IInterviewKitRe
 
     public bool HasPending => _pending.Count > 0;
 
+    /// <summary>Runs when the application lock is granted: what another transaction committed while this one waited for it.</summary>
+    public Action? OnLock { get; set; }
+
     public Task<bool> TryClaimAsync(Guid applicationId, Guid claimId, DateTimeOffset now, DateTimeOffset staleBefore, CancellationToken cancellationToken)
     {
         Calls.Add("claim");
@@ -59,6 +62,7 @@ public sealed class InMemoryKitStore(InMemoryMatchStore match) : IInterviewKitRe
     {
         Calls.Add("lock-application");
         RequireTransaction();
+        OnLock?.Invoke();
         return Task.FromResult(match.Subject?.ApplicationId == applicationId);
     }
 

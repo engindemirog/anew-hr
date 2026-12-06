@@ -123,6 +123,34 @@ public sealed class InterviewKitEditingTests
         bed.Kits.Questions.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task L3_an_archive_or_retention_end_committed_while_waiting_for_the_lock_is_refused()
+    {
+        // Review round 1 L-3: the subject is read after the application lock is granted, so its state is the committed one.
+        KitTestBed bed = await SuggestedAsync();
+        Guid added = await AddOneAsync(bed);
+        bed.Kits.OnLock = () => bed.Match.Subject = bed.Match.Subject with { Archived = true };
+
+        (await Should.ThrowAsync<ConflictException>(() => bed.Editing.AcceptAsync(bed.NewestSuggestions[0].Id, null, null, KitTestBed.Ct))).Code.ShouldBe(ConflictException.KitArchived);
+        (await Should.ThrowAsync<ConflictException>(() => bed.Editing.DismissAsync(bed.NewestSuggestions[0].Id, KitTestBed.Ct))).Code.ShouldBe(ConflictException.KitArchived);
+        (await Should.ThrowAsync<ConflictException>(() => bed.Editing.AddAsync(bed.ApplicationId, bed.Criteria[0].Id, "Which clusters did you run?", null, KitTestBed.Ct)))
+            .Code.ShouldBe(ConflictException.KitArchived);
+        (await Should.ThrowAsync<ConflictException>(() => bed.Editing.RemoveAsync(added, KitTestBed.Ct))).Code.ShouldBe(ConflictException.KitArchived);
+
+        bed.Kits.OnLock = () => bed.Match.Subject = bed.Match.Subject with { Archived = false, RetentionEndsOn = bed.Today.AddDays(-1) };
+        (await Should.ThrowAsync<ConflictException>(() => bed.Editing.AddAsync(bed.ApplicationId, bed.Criteria[0].Id, "Which clusters did you run?", null, KitTestBed.Ct)))
+            .Code.ShouldBe(ConflictException.KitRetentionEnded);
+        bed.Kits.Decisions.ShouldBeEmpty();
+        bed.Kits.Questions.Count.ShouldBe(1);
+        bed.Kits.Removals.ShouldBeEmpty();
+    }
+
+    private static async Task<Guid> AddOneAsync(KitTestBed bed)
+    {
+        await bed.Editing.AddAsync(bed.ApplicationId, bed.Criteria[3].Id, "Which clusters did you upgrade yourself?", null, KitTestBed.Ct);
+        return bed.Kits.Questions.ShouldHaveSingleItem().Question.Id;
+    }
+
     [Theory]
     [InlineData(10, 10, true)]
     [InlineData(500, 300, true)]

@@ -17,7 +17,7 @@ public sealed record SubmittedFinding(Guid CriterionId, InterviewFinding Finding
 
 /// <summary>
 /// Records a person's own interview scorecard (spec 0018, Requirement 6; BR-01, BR-10): in one short transaction the
-/// application is held <c>FOR NO KEY UPDATE</c> (plan amendment A-8), must not be archived nor past its retention end, the
+/// application is held <c>FOR NO KEY UPDATE</c> (plan amendment A-8) and only then read, must not be archived nor past its retention end, the
 /// findings must cover exactly the position's criteria in their order, and the scorecard the person names as the one it
 /// replaces must be their shown one (none for a first) — else <i>changed meanwhile</i>. Append-only: a new submission
 /// names the one it replaces, which stays stored. Nothing here changes a stage, the matrix or a human verdict.
@@ -40,11 +40,13 @@ public sealed partial class InterviewScorecards(
         (Guid scorecardId, string businessId) = await unitOfWork.InTransactionAsync(
             async token =>
             {
-                MatchSubject subject = await subjects.FindAsync(applicationId, visibility.Scope, token) ?? throw new NotFoundException();
-                if (!await kits.LockApplicationAsync(subject.ApplicationId, token))
+                // The lock first, then the read: the archive state and retention end are the committed ones (review round 1 L-3).
+                if (!await kits.LockApplicationAsync(applicationId, token))
                 {
                     throw new NotFoundException();
                 }
+
+                MatchSubject subject = await subjects.FindAsync(applicationId, visibility.Scope, token) ?? throw new NotFoundException();
 
                 KitRefusals.RequireOpenRecord(subject, CandidateDates.Today(clock));
                 if (!findings.Select(f => f.CriterionId).SequenceEqual(subject.Criteria.Select(c => c.Id)))

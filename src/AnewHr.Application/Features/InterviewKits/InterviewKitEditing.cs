@@ -116,16 +116,21 @@ public sealed partial class InterviewKitEditing(
         return run.ApplicationId;
     }
 
-    /// <summary>One short transaction: the application in scope and held, not archived, retention not ended; then the change, saved.</summary>
+    /// <summary>
+    /// One short transaction: the application held first, then read in scope — so its archive state and retention end are
+    /// the ones committed before the lock was granted (review round 1 L-3) — not archived, retention not ended; then the
+    /// change, saved.
+    /// </summary>
     private Task InKitTransactionAsync(Guid applicationId, Func<MatchSubject, CancellationToken, Task> change, CancellationToken cancellationToken) =>
         unitOfWork.InTransactionAsync(
             async token =>
             {
-                MatchSubject subject = await subjects.FindAsync(applicationId, visibility.Scope, token) ?? throw new NotFoundException();
-                if (!await kits.LockApplicationAsync(subject.ApplicationId, token))
+                if (!await kits.LockApplicationAsync(applicationId, token))
                 {
                     throw new NotFoundException();
                 }
+
+                MatchSubject subject = await subjects.FindAsync(applicationId, visibility.Scope, token) ?? throw new NotFoundException();
 
                 KitRefusals.RequireOpenRecord(subject, CandidateDates.Today(clock));
                 await change(subject, token);

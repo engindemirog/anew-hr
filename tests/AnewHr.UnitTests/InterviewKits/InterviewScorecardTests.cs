@@ -154,6 +154,18 @@ public sealed class InterviewScorecardTests
     }
 
     [Fact]
+    public async Task L3_an_archive_or_retention_end_committed_while_waiting_for_the_lock_is_refused()
+    {
+        // Review round 1 L-3: the subject is read after the application lock is granted, so its state is the committed one.
+        var bed = new KitTestBed();
+        bed.Kits.OnLock = () => bed.Match.Subject = bed.Match.Subject with { Archived = true };
+        (await Should.ThrowAsync<ConflictException>(() => bed.SubmitAsync(bed.Today, null, bed.AllNotCovered))).Code.ShouldBe(ConflictException.KitArchived);
+        bed.Kits.OnLock = () => bed.Match.Subject = bed.Match.Subject with { Archived = false, RetentionEndsOn = bed.Today.AddDays(-1) };
+        (await Should.ThrowAsync<ConflictException>(() => bed.SubmitAsync(bed.Today, null, bed.AllNotCovered))).Code.ShouldBe(ConflictException.KitRetentionEnded);
+        bed.Kits.Scorecards.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task AC7_a_closed_position_still_takes_scorecards()
     {
         var bed = new KitTestBed();
