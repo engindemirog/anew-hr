@@ -503,6 +503,24 @@
   alphanumerics such as `𝐀`) are not folded by `CompatibilityFold`, so an explanation written in them is not
   matched, as a name written in them is not masked (B-140); passages and explanations have no server guard against protected characteristics left in the masked
   prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
+- **Comparison (spec 0017, S1, S2, S5; S3, S4 touched):** `GET positions/{id}/comparison?applications=…` reads two to four
+  applications of one position side by side. **A pure read** of spec 0016's data: every column is read by
+  `MatchAssessmentReading` itself (the card's code), so it holds exactly what the card holds — the shown verdict, the
+  newest human verdict, accepted passages and explanations — and the comparison adds only the effective verdict (a
+  person's over the engine's). No engine call, no write, no audit entry; `NoSilentStageChangeTests` proves the comparison
+  never reaches the gateway, the audit log, the pipeline's write path or a unit of work (planted self-test).
+  **Who:** HR Specialists and HR Managers on every position, the position's Hiring Manager on own positions (the same
+  answer as HR); Administrators and Employees get 403 before any lookup or validation (`MatchAssessmentRolesTests`).
+  **Not found, never partial:** the position and every named application are found through `PositionVisibility` before
+  any assessment is read (tenant filter, row rule in each query; the position's criteria are read once); an unknown, malformed, another position's
+  or another organization's id answers 404 with no grid. 1 or 5 ids, or one twice, is a 400 (`comparison.count`,
+  `comparison.duplicate`, codes only). **Masking:** business ids only, for every role; `MaskedViewTests` (the one name
+  is a human verdict's staff author) and raw-body tests over the decoded JSON strings. **Evidence after deletion or the
+  retention end:** a column whose CV was replaced or removed carries its state and no verdict, passage or explanation; a
+  column whose candidate's retention end has passed reads nothing of the assessment. **Not a ranking (BR-01):** no score,
+  rank, weight or order member (`ComparisonNoRankingTests`, planted), columns in the order the applications were added.
+  Every answer is `no-store`. **Residual:** reading evidence is not recorded (who read whose evidence is an open
+  KVKK access-log decision, backlog B-116), as for the Application screen.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as

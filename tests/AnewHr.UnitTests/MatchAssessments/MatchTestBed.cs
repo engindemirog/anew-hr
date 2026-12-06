@@ -83,6 +83,9 @@ public sealed class MatchTestBed
     public MatchAssessmentReading Reading => new(
         new PositionVisibility(Hr), Store, Store, Sealer, Staff, ProductVersion, Engine.Time, NullLogger<MatchAssessmentReading>.Instance);
 
+    /// <summary>Spec 0017: the comparison over the same store, reading every column through <see cref="Reading"/>.</summary>
+    public MatchComparison Comparison => new(new PositionVisibility(Hr), Store, Reading, Engine.Time);
+
     public MatchHumanVerdicts Verdicts => new(Hr, new PositionVisibility(Hr), Store, Store, Store, Engine.Time, NullLogger<MatchHumanVerdicts>.Instance);
 
     /// <summary>An answer covering the three criteria: met with a real passage, not met with a real passage, uncertain without.</summary>

@@ -111,18 +111,26 @@ export function PipelinePage() {
       )}
       {pipeline && !draft && (
         <>
-          {choices.length > 0 && (
+          {(choices.length > 0 || pipeline.applications.length >= 2) && (
             <div className="pipeline-toolbar">
-              <label htmlFor={pickerId} className="picker-pill">
-                <span>{t('pipeline.picker')}:</span>
-                <select id={pickerId} value={pipeline.positionId} onChange={(event) => void navigate(`/positions/${encodeURIComponent(event.target.value)}/pipeline`)}>
-                  {choices.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {t('pipeline.pickerOption', { businessId: p.businessId, title: p.title })}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {choices.length > 0 && (
+                <label htmlFor={pickerId} className="picker-pill">
+                  <span>{t('pipeline.picker')}:</span>
+                  <select id={pickerId} value={pipeline.positionId} onChange={(event) => void navigate(`/positions/${encodeURIComponent(event.target.value)}/pipeline`)}>
+                    {choices.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {t('pipeline.pickerOption', { businessId: p.businessId, title: p.title })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {/* Spec 0017: two to four applications side by side; shown to everyone who sees the board (HR and the Hiring Manager). */}
+              {pipeline.applications.length >= 2 && (
+                <Link to={`/positions/${encodeURIComponent(pipeline.positionId)}/compare`} className="button-secondary pipeline-compare">
+                  {t('comparison.open')}
+                </Link>
+              )}
             </div>
           )}
           {pipeline.applications.length > 0 && (
