@@ -86,7 +86,7 @@ public sealed partial class SuggestQuestionsFlow(
 
             FilteredSuggestions filtered = SuggestionFilter.Apply(
                 result.Value!.Suggestions,
-                [.. uncertain.Select(r => new FilterCriterion(r.Place, r.CriterionId, r.Criterion.Text, r.Criterion.Note, [.. r.Passages.Select(p => p.Text)]))],
+                [.. uncertain.Select(r => new FilterCriterion(r.Place, r.CriterionId, r.Criterion.Text, [.. r.Passages.Select(p => p.Text)]))],
                 ExplanationQuoteCheck.Of(text.Pages.Select(p => p.Text)),
                 ProtectedWords.Product);
             (InterviewQuestionRun run, IReadOnlyList<InterviewQuestionSuggestion> suggestions, IReadOnlyList<InterviewQuestionSuggestionText> texts) =

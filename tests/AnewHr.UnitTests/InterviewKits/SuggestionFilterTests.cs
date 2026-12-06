@@ -18,8 +18,8 @@ public sealed class SuggestionFilterTests
 
     private static readonly ExplanationQuoteCheck Cv = ExplanationQuoteCheck.Of([Page]);
 
-    private static readonly FilterCriterion Leadership = new(2, Guid.NewGuid(), "Team leadership", "Ask for an example.", [Passage]);
-    private static readonly FilterCriterion Kubernetes = new(5, Guid.NewGuid(), "Production Kubernetes", "Ask about clusters.", []);
+    private static readonly FilterCriterion Leadership = new(2, Guid.NewGuid(), "Team leadership", [Passage]);
+    private static readonly FilterCriterion Kubernetes = new(5, Guid.NewGuid(), "Production Kubernetes", []);
 
     private static FilteredSuggestions Filter(params SuggestedQuestion[] suggestions) =>
         SuggestionFilter.Apply(suggestions, [Leadership, Kubernetes], Cv, ProtectedWords.Product);
@@ -144,7 +144,7 @@ public sealed class SuggestionFilterTests
     [Fact]
     public void AC2_the_thirty_first_in_the_answer_is_set_aside()
     {
-        FilterCriterion[] many = [.. Enumerable.Range(1, 11).Select(n => new FilterCriterion(n, Guid.NewGuid(), $"Skill {n}", "Ask.", []))];
+        FilterCriterion[] many = [.. Enumerable.Range(1, 11).Select(n => new FilterCriterion(n, Guid.NewGuid(), $"Skill {n}", []))];
         SuggestedQuestion[] suggestions = [.. many.SelectMany(c => Enumerable.Range(1, 3).Select(i => new SuggestedQuestion(c.Number, $"Question {i} about skill {c.Number}?", Listen)))];
 
         FilteredSuggestions result = SuggestionFilter.Apply(suggestions, many, Cv, ProtectedWords.Product);
@@ -176,7 +176,7 @@ public sealed class SuggestionFilterTests
     public void AC2_manage_is_kept_and_a_word_of_the_criterion_itself_is_kept()
     {
         Filter(Q("How did you manage the team's goals?")).Kept.Count.ShouldBe(1);
-        FilterCriterion health = new(7, Guid.NewGuid(), "Software for illness classification", "Ask about coding systems.", []);
+        FilterCriterion health = new(7, Guid.NewGuid(), "Software for illness classification", []);
         SuggestionFilter.Apply([new SuggestedQuestion(7, "Which illness classification did you code?", Listen)], [health], Cv, ProtectedWords.Product).Kept.Count.ShouldBe(1);
     }
 

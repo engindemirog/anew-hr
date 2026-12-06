@@ -6,14 +6,14 @@ namespace AnewHr.UnitTests.InterviewKits;
 /// <summary>
 /// Spec 0018, AC-2 (S7): the product's own protected-characteristic word check — whole words and phrases, case ignored,
 /// Turkish dotted and dotless i as one letter, compatibility forms unfolded; a listed word that stands in the criterion's
-/// own text or note does not count.
+/// own text does not count — its note does not exempt anything (spec Revision 1, review round 1 L-2).
 /// </summary>
 public sealed class ProtectedWordsTests
 {
     private static readonly ProtectedWords Words = ProtectedWords.Product;
 
-    private static bool Touches(string text, string criterion = "Production Kubernetes experience", string note = "Ask about clusters.") =>
-        Words.Touches(text, criterion, note);
+    private static bool Touches(string text, string criterion = "Production Kubernetes experience") =>
+        Words.Touches(text, criterion);
 
     [Theory]
     [InlineData("What is your age?")]
@@ -64,21 +64,18 @@ public sealed class ProtectedWordsTests
     [Fact]
     public void AC2_a_listed_word_in_the_criterion_s_own_text_does_not_count()
     {
-        Touches("Which illness classification systems have you coded against?", "Software for illness classification", "Ask about ICD.").ShouldBeFalse();
+        Touches("Which illness classification systems have you coded against?", "Software for illness classification").ShouldBeFalse();
         Touches("Which illness classification systems have you coded against?").ShouldBeTrue();
     }
 
     [Fact]
-    public void AC2_a_listed_phrase_in_the_criterion_s_note_does_not_count()
+    public void L2_only_the_criterion_s_own_text_exempts_a_listed_word()
     {
-        Touches("How did you report a health condition change in the patient record?", "Patient record software", "Health condition fields in EHR.").ShouldBeFalse();
-    }
-
-    [Fact]
-    public void AC2_a_phrase_is_not_matched_across_the_criterion_s_text_and_note()
-    {
-        // "date of" ends the text, "birth" starts the note: the phrase does not stand in the criterion.
-        Touches("What is your date of birth?", "Cut-over date of", "birth registry migration").ShouldBeTrue();
+        // The note is HR's guidance to the interviewer and is no input of the check (spec Revision 1, review round 1 L-2): a
+        // warning written there must not open the door it warns about. SuggestQuestionsFlowTests proves it end to end.
+        Touches("Are you married?", "Customer communication").ShouldBeTrue();
+        Touches("How did you report a health condition change in the patient record?", "Patient record software").ShouldBeTrue();
+        Touches("How did you report a health condition change in the patient record?", "Health condition fields in patient records").ShouldBeFalse();
     }
 
     [Fact]
@@ -92,6 +89,6 @@ public sealed class ProtectedWordsTests
     [Fact]
     public void AC2_deliberate_break_an_empty_list_touches_nothing()
     {
-        new ProtectedWords([]).Touches("What is your age?", "C#", "CV").ShouldBeFalse();
+        new ProtectedWords([]).Touches("What is your age?", "C#").ShouldBeFalse();
     }
 }

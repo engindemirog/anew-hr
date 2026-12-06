@@ -12,8 +12,10 @@ namespace AnewHr.Application.Features.InterviewKits;
 /// Compared in the one fold of engine text against product text (plan amendment A-5): <see cref="ExplanationQuoteCheck.Words"/>
 /// — compatibility forms unfolded, lower case, the Turkish <c>İ</c>, <c>I</c>, <c>ı</c>, <c>i</c> as one letter, diacritics
 /// dropped, every run of letters, digits and marks a word — so <c>YAŞ</c>, <c>yaş</c> and a full-width <c>ａｇｅ</c> are all
-/// found, and <c>manage</c> is not <c>age</c>. An entry that also stands in the criterion's own text or note does not count
-/// for that criterion (a criterion "Health-sector software" may get <i>health</i> back). Words ordinary in job talk are
+/// found, and <c>manage</c> is not <c>age</c>. An entry that also stands in the criterion's own text does not count for
+/// that criterion (a criterion "Health-sector software" may get <i>health</i> back); its note exempts nothing — a note
+/// warning "never ask whether the candidate is married" must not let that question through (spec Revision 1, review
+/// round 1 L-2). Words ordinary in job talk are
 /// listed only as phrases (<c>health condition</c>, not <c>health</c>; <c>racial</c>, not <c>race</c>; no <c>child</c>).
 /// Turkish is agglutinative and the match is whole-word: the common inflected forms are listed one by one; other
 /// inflections and paraphrases rely on the instructions and the person who accepts (B-119, B-139). The caller has refused
@@ -85,13 +87,12 @@ public sealed class ProtectedWords
 
     /// <summary>
     /// Whether <paramref name="text"/> holds a listed entry as whole consecutive words that does not also stand in
-    /// <paramref name="criterionText"/> or <paramref name="criterionNote"/>.
+    /// <paramref name="criterionText"/> (the criterion's own text only, never its note).
     /// </summary>
-    public bool Touches(string text, string criterionText, string criterionNote)
+    public bool Touches(string text, string criterionText)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(criterionText);
-        ArgumentNullException.ThrowIfNull(criterionNote);
         IReadOnlyList<string> words = ExplanationQuoteCheck.Words(text);
         if (words.Count == 0)
         {
@@ -103,7 +104,7 @@ public sealed class ProtectedWords
         {
             if (Holds(words, entry))
             {
-                criterionWords ??= [.. ExplanationQuoteCheck.Words(criterionText), "\n", .. ExplanationQuoteCheck.Words(criterionNote)];
+                criterionWords ??= ExplanationQuoteCheck.Words(criterionText);
                 if (!Holds(criterionWords, entry))
                 {
                     return true;

@@ -4,8 +4,11 @@ using AnewHr.Domain.CandidateEngine;
 
 namespace AnewHr.Application.Features.InterviewKits;
 
-/// <summary>A criterion as the filter knows it: its number in the prompt, id, own text and note, and its row's accepted passages.</summary>
-public sealed record FilterCriterion(int Number, Guid CriterionId, string Text, string Note, IReadOnlyList<string> Passages)
+/// <summary>
+/// A criterion as the filter knows it: its number in the prompt, id, own text (the only text that exempts a protected word,
+/// <see cref="ProtectedWords"/>) and its row's accepted passages.
+/// </summary>
+public sealed record FilterCriterion(int Number, Guid CriterionId, string Text, IReadOnlyList<string> Passages)
 {
     public override string ToString() => $"{nameof(FilterCriterion)} {{ Number = {Number}, CriterionId = {CriterionId} }}";
 }
@@ -80,7 +83,7 @@ public static class SuggestionFilter
                 continue;
             }
 
-            if (words.Touches(question, criterion.Text, criterion.Note) || words.Touches(listenFor, criterion.Text, criterion.Note))
+            if (words.Touches(question, criterion.Text) || words.Touches(listenFor, criterion.Text))
             {
                 protectedCount++;
                 continue;

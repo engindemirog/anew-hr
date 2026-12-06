@@ -435,7 +435,8 @@
   or a length outside the rules, five consecutive masked-CV words outside that criterion's passages
   (`ExplanationQuoteCheck`), a repeat or a fourth per criterion sets it aside by the rules; a listed
   protected-characteristic word or phrase (English and Turkish, whole words in the shared fold, words of the
-  criterion's own text and note excepted) sets it aside on its own count. Set-aside text is never stored or shown.
+  criterion's own text excepted — never its note, so a note warning against a question cannot let it through;
+  spec 0018 Revision 1) sets it aside on its own count. Set-aside text is never stored or shown.
   Kept suggestions are sealed (`kit-suggestion`) and deleted with the CV upload the assessment read (`ON DELETE
   CASCADE`); decisions, kit questions and scorecards stay (the kit is the organization's own text). Only HR asks,
   decides and changes the kit; the position's Hiring Manager reads the kit (never a suggestion) and records their own

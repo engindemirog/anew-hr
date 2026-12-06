@@ -94,6 +94,28 @@ public sealed class SuggestQuestionsFlowTests
     }
 
     [Fact]
+    public async Task L2_a_listed_word_in_the_criterion_s_note_does_not_let_the_suggestion_through()
+    {
+        // Spec Revision 1 (review round 1 L-2): only the criterion's own text exempts a listed word, never its note.
+        var bed = new KitTestBed();
+        bed.Match.Subject = bed.Match.Subject with
+        {
+            Criteria = [bed.Criteria[0] with { Note = "Never ask whether the candidate is married." }, .. bed.Criteria.Skip(1)],
+        };
+        await bed.AssessAsync();
+
+        await bed.SuggestAsync("""
+            {"suggestions":[
+              {"criterionNumber":1,"question":"Are you married, and how long did you use C#?","listenFor":"Gives a number of years."}
+            ]}
+            """);
+
+        (InterviewQuestionRun run, _) = bed.Kits.Runs.ShouldHaveSingleItem();
+        (run.SetAsideByRules, run.SetAsideProtected).ShouldBe((0, 1));
+        bed.Kits.Suggestions.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task AC2_a_schema_failure_is_asked_again_and_after_the_third_attempt_is_invalid_answer_with_nothing_stored()
     {
         var bed = new KitTestBed();

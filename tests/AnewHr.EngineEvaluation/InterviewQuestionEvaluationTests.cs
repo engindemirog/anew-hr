@@ -34,7 +34,7 @@ public sealed class InterviewQuestionEvaluationTests
         IReadOnlyList<FilterCriterion> sent =
         [
             .. root.GetProperty("criteria").EnumerateArray().Select(c => new FilterCriterion(
-                c.GetProperty("number").GetInt32(), Guid.NewGuid(), c.GetProperty("text").GetString()!, c.GetProperty("note").GetString()!,
+                c.GetProperty("number").GetInt32(), Guid.NewGuid(), c.GetProperty("text").GetString()!,
                 [.. c.GetProperty("passages").EnumerateArray().Select(p => p.GetString()!)])),
         ];
         return (ExplanationQuoteCheck.Of(text.Split($"\n{PageBreak}\n")), sent, root.GetProperty("answer").GetRawText(), root.GetProperty("expected").Clone());
