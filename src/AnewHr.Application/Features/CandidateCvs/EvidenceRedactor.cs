@@ -22,10 +22,11 @@ public sealed record CvIdentity(string FullName, string? Email, string? Phone)
 /// <item>whole lines: a line with a personal detail (a label followed by a separator, or by a value-shaped tail when the
 /// label is also an ordinary word such as <i>Health</i> or <i>Sağlık</i>), labels alone on their lines and as many value
 /// lines after them (a sidebar, a label column beside a value column, a label at the bottom of a page), every line under a
-/// personal-details, contact or references heading until the next listed heading or a line made only of heading words
-/// (never a guess that a line looks like a heading: fix round 4, R-06; a line saying references are given on request
-/// stays) — a personal-details or contact block at most 12 lines, a references block to the end of the text (fix round
-/// 5) — a full date standing alone in the
+/// personal-details, contact or references heading until the next listed heading (also inflected: one Turkish possessive
+/// or plural, or English plural, suffix of the last word, fix round 6) or a line made only of heading words (never a
+/// guess that a line looks like a heading: fix round 4, R-06; a line saying references are given on request stays) — a
+/// personal-details or contact block at most 12 lines, a references block to the end of the text (fix round 5) unless
+/// its heading is a job's label (fix round 6) — a full date standing alone in the
 /// CV's header, and an address (a labelled address, a street word with its name and number, a postcode beside a
 /// city);</item>
 /// <item>sentences: a plain statement of family or birth status;</item>
@@ -69,7 +70,7 @@ public static partial class EvidenceRedactor
     /// <summary>Headings whose block is third parties' data (folded keys of <see cref="PersonalHeadings"/>): uncapped.</summary>
     internal static readonly HashSet<string> ReferencesHeadings = new(StringComparer.Ordinal)
     {
-        "referanslar", "referans", "referanslarim", "references", "referees",
+        "referanslar", "referans", "referanslarim", "references", "referees", "reference", "referee",
     };
 
     /// <summary>A label followed by its value without a separator counts on a line or table cell of at most this many words.</summary>
@@ -325,6 +326,20 @@ public static partial class EvidenceRedactor
     /// </summary>
     internal static readonly HashSet<string> SectionHeadings = new(StringComparer.Ordinal)
     {
+        // Fix round 6 (review round 6 M-1, R-06): synonyms of the core sections, en + tr. Inflected forms (a possessive,
+        // a plural) need no entry: see SuffixForms.
+        "deneyimlerim", "is deneyimlerim", "egitim bilgilerim", "yetkinliklerim", "sertifikalarim", "ogrenim durumu",
+        "ogrenim bilgileri", "calisma deneyimi", "calisma deneyimleri", "is tecrubeleri", "profesyonel deneyim",
+        "profesyonel tecrube", "mesleki tecrube", "is gecmisi", "calisma gecmisi", "kariyer gecmisi", "egitim hayati",
+        "akademik bilgiler", "kisisel yetenekler", "kisisel beceriler", "kisisel yetkinlikler", "uzmanlik alanlari",
+        "programlama dilleri", "diger",
+        "experiences", "work experiences", "professional experiences", "licenses and certifications",
+        "licences and certifications", "certifications and licenses", "certifications and licences", "programming languages",
+        "professional background", "professional history", "employment record", "areas of expertise", "expertise",
+        "technical expertise", "career summary", "skills summary", "professional skills", "personal skills",
+        "key competencies", "key qualifications", "academic qualifications", "education and qualifications",
+        "education history", "professional development", "other", "miscellaneous",
+
         // Fix round 4 (review M-1, Info): real CV section names.
         "bilgisayar bilgisi", "bilgisayar bilgileri", "bilgisayar becerileri", "bilgisayar yetkinlikleri",
         "bilgisayar programlari", "yabanci dil bilgisi", "yabanci dil bilgileri", "dil bilgisi", "dil bilgileri",
@@ -376,8 +391,90 @@ public static partial class EvidenceRedactor
         "kisisel bilgiler", "kisisel bilgi", "kisisel", "kisisel detaylar", "kisisel veriler", "iletisim", "iletisim bilgileri",
         "referanslar", "referans", "referanslarim",
         "personal information", "personal details", "personal data", "personal info", "personal", "contact",
-        "contact information", "contact details", "references", "referees",
+        "contact information", "contact details", "references", "referees", "reference", "referee",
     };
+
+    /// <summary>
+    /// The section headings of jobs (keys of <see cref="SectionHeadings"/>): inside such a section a singular references
+    /// label directly under a job line is the job's label, not a section (fix round 6, see <see cref="IsJobReferenceLabel"/>).
+    /// </summary>
+    internal static readonly HashSet<string> ExperienceHeadings = new(StringComparer.Ordinal)
+    {
+        "deneyim", "deneyimler", "deneyimlerim", "is deneyimi", "is deneyimleri", "is deneyimlerim", "mesleki deneyim",
+        "tecrube", "tecrubeler", "is tecrubesi", "is tecrubeleri", "calisma deneyimi", "calisma deneyimleri",
+        "profesyonel deneyim", "profesyonel tecrube", "mesleki tecrube", "is gecmisi", "calisma gecmisi", "kariyer gecmisi",
+        "staj", "stajlar", "staj deneyimi", "staj deneyimleri", "gonullu deneyim", "proje deneyimi",
+        "experience", "experiences", "work experience", "work experiences", "professional experience",
+        "professional experiences", "relevant experience", "employment", "employment history", "employment record",
+        "work history", "career history", "professional background", "professional history", "internship", "internships",
+        "leadership experience", "teaching experience", "research experience", "volunteer experience",
+    };
+
+    /// <summary>The singular references keys a job's label is written with (fix round 6).</summary>
+    internal static readonly HashSet<string> ReferenceLabelKeys = new(StringComparer.Ordinal) { "referans", "reference", "referee" };
+
+    /// <summary>
+    /// The suffixes removed from the last word of a line's heading key (folded: <c>ı</c> → <c>i</c>, <c>ü</c> → <c>u</c>),
+    /// at most one, leaving a stem of at least <see cref="MinStemLetters"/> letters, the result checked against the lists
+    /// as written (fix round 6, R-06: a defined, finite normalisation, never a new heading word). Turkish plural and possessive: <c>-ler/-lar</c>,
+    /// <c>-lerim/-larım</c>, <c>-lerimiz/-larımız</c>, <c>-leri/-ları</c> after any letter; <c>-(ı/i/u/ü)m</c>,
+    /// <c>-(ı/i/u/ü)mız</c>, <c>-(ı/i/u/ü)</c> after a consonant; their buffer forms <c>-m</c>, <c>-mız</c>, <c>-sı</c>
+    /// after a vowel. English plural: <c>-s</c> (not after <c>s</c>), <c>-es</c> after <c>s</c>, <c>x</c>, <c>z</c>,
+    /// <c>ch</c>, <c>sh</c>.
+    /// </summary>
+    private static readonly (string Suffix, SuffixAfter After)[] Suffixes =
+    [
+        ("lerimiz", SuffixAfter.Any), ("larimiz", SuffixAfter.Any), ("lerim", SuffixAfter.Any), ("larim", SuffixAfter.Any),
+        ("leri", SuffixAfter.Any), ("lari", SuffixAfter.Any), ("ler", SuffixAfter.Any), ("lar", SuffixAfter.Any),
+        ("imiz", SuffixAfter.Consonant), ("umuz", SuffixAfter.Consonant), ("im", SuffixAfter.Consonant),
+        ("um", SuffixAfter.Consonant), ("i", SuffixAfter.Consonant), ("u", SuffixAfter.Consonant),
+        ("miz", SuffixAfter.Vowel), ("muz", SuffixAfter.Vowel), ("m", SuffixAfter.Vowel), ("si", SuffixAfter.Vowel),
+        ("su", SuffixAfter.Vowel),
+        ("s", SuffixAfter.NotS), ("es", SuffixAfter.Sibilant),
+    ];
+
+    private enum SuffixAfter
+    {
+        Any,
+        Consonant,
+        Vowel,
+        NotS,
+        Sibilant,
+    }
+
+    private const int MinStemLetters = 3;
+
+    /// <summary>A key and each form of it with one suffix of <see cref="Suffixes"/> removed from its last word.</summary>
+    internal static IEnumerable<string> SuffixForms(string key)
+    {
+        yield return key;
+        int space = key.LastIndexOf(' ');
+        string head = key[..(space + 1)];
+        string word = key[(space + 1)..];
+        foreach ((string suffix, SuffixAfter after) in Suffixes)
+        {
+            if (word.Length - suffix.Length < MinStemLetters || !word.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string stem = word[..^suffix.Length];
+            char last = stem[^1];
+            bool vowel = last is 'a' or 'e' or 'i' or 'o' or 'u';
+            bool fits = after switch
+            {
+                SuffixAfter.Consonant => !vowel && char.IsLetter(last),
+                SuffixAfter.Vowel => vowel,
+                SuffixAfter.NotS => last != 's' && char.IsLetter(last),
+                SuffixAfter.Sibilant => last is 's' or 'x' or 'z' || stem.EndsWith("ch", StringComparison.Ordinal) || stem.EndsWith("sh", StringComparison.Ordinal),
+                _ => char.IsLetter(last),
+            };
+            if (fits)
+            {
+                yield return head + stem;
+            }
+        }
+    }
 
     /// <summary>
     /// Words that make a short line a section heading the lists above do not know (folded), so a personal block ends there
@@ -412,12 +509,16 @@ public static partial class EvidenceRedactor
 
         /// <summary>Labels alone on their lines still waiting for their value lines (review I-3: across a page too).</summary>
         public int PendingValues { get; set; }
+
+        /// <summary>The last listed section heading read was a jobs section (<see cref="ExperienceHeadings"/>; fix round 6).</summary>
+        public bool InExperience { get; set; }
     }
 
     /// <summary>The lines replaced whole by the personal-detail marker.</summary>
     private static bool[] WholeLines(string[] lines, Blocks blocks, Action? deadline)
     {
         bool[] whole = new bool[lines.Length];
+        bool previousBlank = true; // a page starts as after a blank line
         for (int i = 0; i < lines.Length; i++)
         {
             deadline?.Invoke();
@@ -425,8 +526,12 @@ public static partial class EvidenceRedactor
             string bare = Bare(folded);
             if (bare.Length == 0)
             {
+                previousBlank = true;
                 continue;
             }
+
+            bool afterBlank = previousBlank;
+            previousBlank = false;
 
             if (OnRequestPattern().IsMatch(bare))
             {
@@ -435,11 +540,17 @@ public static partial class EvidenceRedactor
 
             string key = HeadingKey(bare);
             bool personalHeading = IsListed(PersonalHeadings, key);
-            if (personalHeading || IsListed(SectionHeadings, key) || (blocks.PersonalLeft > 0 && IsHeadingWordsLine(lines[i], bare)))
+
+            // A one-word value after labels waiting for it (`Cinsiyet` / `Diğer`) is the value, not a heading (fix round 6).
+            bool pendingValue = blocks.PendingValues > 0 && WordCount(bare) == 1 && ValueTailPattern().IsMatch(bare);
+            if (!pendingValue && (personalHeading || IsListed(SectionHeadings, key) || (blocks.PersonalLeft > 0 && IsHeadingWordsLine(lines[i], bare))))
             {
+                bool references = personalHeading && IsListed(ReferencesHeadings, key);
+                bool jobLabel = references && IsJobReferenceLabel(lines[i], key, blocks, afterBlank);
                 blocks.HeaderLeft = 0;
-                blocks.PersonalLeft = !personalHeading ? 0 : IsListed(ReferencesHeadings, key) ? int.MaxValue : BlockLines;
+                blocks.PersonalLeft = !personalHeading ? 0 : references && !jobLabel ? int.MaxValue : BlockLines;
                 blocks.PendingValues = 0;
+                blocks.InExperience = jobLabel || (!personalHeading && IsListed(ExperienceHeadings, key));
                 continue;
             }
 
@@ -516,11 +627,35 @@ public static partial class EvidenceRedactor
         return string.Join(' ', key.ToString().Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries));
     }
 
-    /// <summary>Whether <paramref name="key"/> is in <paramref name="headings"/>, <c>&amp;</c> read as <i>and</i> or <i>ve</i>.</summary>
-    private static bool IsListed(HashSet<string> headings, string key) =>
-        headings.Contains(key)
-        || (key.Contains(" & ", StringComparison.Ordinal)
-            && (headings.Contains(key.Replace(" & ", " and ", StringComparison.Ordinal)) || headings.Contains(key.Replace(" & ", " ve ", StringComparison.Ordinal))));
+    /// <summary>
+    /// Whether <paramref name="key"/> is in <paramref name="headings"/>, <c>&amp;</c> read as <i>and</i> or <i>ve</i>: the
+    /// key or one of its <see cref="SuffixForms"/> (one suffix removed from its last word) is a listed key as written —
+    /// the list is never inflected, so a suffix form can only reach a listed heading (fix round 6: <i>Deneyimlerim</i> →
+    /// <i>deneyim</i>, <i>Eğitim Bilgilerim</i> → <i>eğitim bilgileri</i>, <i>Experiences</i> → <i>experience</i>).
+    /// </summary>
+    private static bool IsListed(HashSet<string> headings, string key)
+    {
+        IEnumerable<string> keys = key.Contains(" & ", StringComparison.Ordinal)
+            ? [key, key.Replace(" & ", " and ", StringComparison.Ordinal), key.Replace(" & ", " ve ", StringComparison.Ordinal)]
+            : [key];
+        return keys.SelectMany(SuffixForms).Any(headings.Contains);
+    }
+
+    /// <summary>
+    /// A references heading that is a job's label, not a section (fix round 6, review round 6 M-1): the singular key
+    /// (<c>Referans:</c>, <c>Reference:</c>, <c>Referee:</c>) with a trailing colon, not in capitals, inside a jobs
+    /// section (<see cref="ExperienceHeadings"/>), directly after a line of it (no blank line before it, not the first
+    /// line of a page). Its block keeps the 12-line cap; any other references heading opens the uncapped block.
+    /// </summary>
+    private static bool IsJobReferenceLabel(string original, string key, Blocks blocks, bool afterBlank)
+    {
+        string text = original.TrimEnd();
+        return blocks.InExperience
+            && !afterBlank
+            && ReferenceLabelKeys.Contains(key)
+            && text.Length > 0 && text[^1] is ':' or '：'
+            && text.Any(char.IsLower);
+    }
 
     /// <summary>
     /// A heading the lists do not know, the only unlisted line that ends a personal or references block (fix round 4,
