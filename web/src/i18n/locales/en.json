@@ -888,5 +888,87 @@
     "decided": "This suggestion was already decided. Reload to see the current suggestions.",
     "replaced": "This suggestion was replaced by newer suggestions. Reload to see them.",
     "serverError": "The suggestion could not be accepted. Please try again."
+  },
+  "cv": {
+    "title": "CV",
+    "loading": "Loading the CV…",
+    "loadError": "The CV could not be loaded.",
+    "retry": "Try again",
+    "none": "No CV yet",
+    "formats": "PDF or DOCX, up to 5 MB and 20 pages",
+    "upload": "Upload CV",
+    "replace": "Replace CV",
+    "uploadingShort": "Uploading…",
+    "uploading": "Uploading and reading…",
+    "uploaded": "CV uploaded.",
+    "replaced": "CV replaced.",
+    "removed": "CV removed.",
+    "serverError": "The CV could not be saved. Please try again.",
+    "downloadError": "The original could not be downloaded. Please try again.",
+    "reload": "Reload",
+    "format": "Format",
+    "formatName": {
+      "Pdf": "PDF",
+      "Docx": "DOCX"
+    },
+    "size": "Size",
+    "pages": "Pages",
+    "uploadedOn": "Uploaded",
+    "uploadedValue": "{{date}} by {{name}}",
+    "text": "Text",
+    "textState": {
+      "TextRead": "Text read",
+      "NoTextFound": "No text found"
+    },
+    "noTextNotice": "The engine cannot read this CV. Upload a text-based PDF or DOCX.",
+    "download": "Download original",
+    "removeButton": "Remove",
+    "retentionEnded": "Retention period ended — the CV can only be removed",
+    "retentionEndedNoCv": "Retention period ended — no CV can be uploaded",
+    "evidence": {
+      "show": "Show masked evidence text",
+      "hide": "Hide masked evidence text",
+      "label": "Masked evidence text",
+      "loading": "Loading the masked text…",
+      "error": "The masked text could not be loaded. Please try again.",
+      "page": "Page {{number}}",
+      "risk": "Name, contact data, links, address and personal details are replaced automatically. Other identifying details may remain — check before use."
+    },
+    "remove": {
+      "title": "Remove CV",
+      "body": "Remove the CV of {{businessId}}? The file and its evidence text are deleted.",
+      "confirm": "Remove",
+      "removing": "Removing…",
+      "changed": "This CV was replaced or removed meanwhile. Nothing was removed. Reload to see the current CV.",
+      "notFound": "This candidate is no longer there.",
+      "serverError": "The CV could not be removed. Please try again."
+    }
+  },
+  "errors": {
+    "cvs": {
+      "empty": "The file is empty. Choose a PDF or DOCX file.",
+      "too-large": "The file is larger than 5 MB. Choose a smaller file.",
+      "unsupported-format": "Only PDF and DOCX files can be uploaded. This file is neither.",
+      "macros": "This DOCX file contains macros. Save it without macros and upload it again.",
+      "too-many-pages": "The PDF has more than 20 pages. Upload a shorter CV.",
+      "protected": "The PDF is password-protected or encrypted and was not read. Ask the candidate for an unprotected copy and upload that.",
+      "damaged": "The file is damaged and could not be read.",
+      "archive-limits": "The DOCX file is too large when unpacked and was not read.",
+      "doctype": "The DOCX file declares a document type and was not read.",
+      "too-slow": "Reading the file took too long. Upload a simpler copy.",
+      "text-too-long": "The file holds more than 100,000 characters of text. Upload a shorter CV.",
+      "already-exists": "This candidate already has a CV. Reload, then use Replace CV.",
+      "retention-ended": "The retention period has ended: the CV can only be removed.",
+      "changed": "The CV was replaced or removed meanwhile. Nothing was changed. Reload to see the current CV.",
+      "no-text": "No text was found in this CV, so there is no evidence text.",
+      "unreadable": "The stored CV could not be opened. Please contact your administrator.",
+      "pdf-limits": "The PDF file is too large when decompressed and was not read."
+    }
+  },
+  "applicationEvidence": {
+    "label": "Evidence",
+    "TextRead": "CV on file — text read · {{date}}",
+    "NoTextFound": "CV on file — no text found · {{date}}",
+    "None": "No CV"
   }
 }

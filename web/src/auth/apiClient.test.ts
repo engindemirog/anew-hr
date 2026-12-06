@@ -55,3 +55,40 @@ describe('session exchange across tabs (spec 0002, AC-6; review round 1, M-2)', 
     expect(await createApiClient().continueSession()).toEqual({ kind: 'continued' });
   });
 });
+
+describe('forms and files (spec 0015)', () => {
+  it('sends a form as multipart with its own boundary, never as JSON', async () => {
+    let contentType: string | null = null;
+    let body = '';
+    server.use(
+      http.post('/api/v1/upload-probe', async ({ request }) => {
+        contentType = request.headers.get('Content-Type');
+        body = await request.text();
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    const form = new FormData();
+    form.append('file', new File(['%PDF-1.4'], 'cv.pdf', { type: 'application/pdf' }));
+
+    await createApiClient().request('/api/v1/upload-probe', { method: 'POST', body: form });
+
+    expect(contentType).toMatch(/^multipart\/form-data; boundary=/);
+    expect(body).toContain('name="file"');
+    expect(body).toContain('%PDF-1.4');
+  });
+
+  it('answers a file with the name the server gave it, and a refusal as an ApiError', async () => {
+    server.use(
+      http.get('/api/v1/file-probe', () =>
+        new HttpResponse('bytes', { headers: { 'Content-Disposition': "attachment; filename=A-0001-cv.pdf; filename*=UTF-8''A-0001-cv.pdf" } }),
+      ),
+      http.get('/api/v1/file-refused', () => HttpResponse.json({ code: 'cvs.retention-ended' }, { status: 409 })),
+    );
+    const client = createApiClient();
+
+    const { blob, fileName } = await client.requestFile('/api/v1/file-probe');
+    expect(fileName).toBe('A-0001-cv.pdf');
+    expect(blob.size).toBe(5);
+    await expect(client.requestFile('/api/v1/file-refused')).rejects.toMatchObject({ status: 409, code: 'cvs.retention-ended' });
+  });
+});

@@ -11,4 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\AnewHr.WebAPI\AnewHr.WebAPI.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Spec 0015: the synthetic CV fixtures are generated in code, shared with the unit tests rather than committed as binaries. -->
+    <Compile Include="../AnewHr.UnitTests/CandidateCvs/Fixtures/*.cs" Link="CandidateCvs/Fixtures/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

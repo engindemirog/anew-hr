@@ -1,6 +1,8 @@
+using AnewHr.Application.Common.Documents;
 using AnewHr.Application.Common.Engine;
 using AnewHr.Application.Common.Localization;
 using AnewHr.Application.Common.Security;
+using AnewHr.Infrastructure.Documents;
 using AnewHr.Infrastructure.Engine;
 using AnewHr.Infrastructure.Localization;
 using AnewHr.Infrastructure.Security;
@@ -11,7 +13,7 @@ namespace AnewHr.Infrastructure;
 
 /// <summary>
 /// The seam for external providers: security primitives, the engine provider adapters (spec 0013) behind
-/// Microsoft.Extensions.AI; later e-mail and file parsing. LLM provider SDKs may be referenced only from
+/// Microsoft.Extensions.AI; CV text extraction and sealing (spec 0015); later e-mail. LLM provider SDKs may be referenced only from
 /// <c>AnewHr.Infrastructure.Engine</c> (docs/architecture.md, A3).
 /// </summary>
 public static class InfrastructureServiceRegistration
@@ -29,6 +31,10 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IQrCodeRenderer, QrCodeSvg>();
         services.AddSingleton<ITextCatalogue, EmbeddedTextCatalogue>();
         services.AddSingleton<IProviderKeyProtector, AesGcmProviderKeyProtector>();
+
+        // Spec 0015: CV files are read with managed code only and sealed under a subkey of Auth:SecretKey.
+        services.AddSingleton<ICvTextExtractor, CvTextExtractor>();
+        services.AddSingleton<ICvSealer, AesGcmCvSealer>();
 
         // Spec 0013: one HttpClient for the provider, with no logging handler (a request line can carry nothing
         // secret, but nothing is logged at all) and no HttpClient timeout of its own (the SDK and the gateway bound

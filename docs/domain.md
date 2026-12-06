@@ -83,6 +83,9 @@ Code, database and API use the **English** term. Turkish is the UI translation (
 | Engine unavailable | The result of an engine call that gave no valid answer (not set up, key rejected, model not available, unreachable, rate limited, time limit, invalid answer). A result for a human; it changes nothing. | TR: Motor kullanılamıyor. Never a silent rejection. |
 | Prompt input / Prompt text | What an engine call may send: a typed input holding only prompt texts from listed sources (posting text, criterion text, criterion note), numbers, flags and lists — never identity (A9). | TR: İstem girdisi |
 | Language / Translation / Resource key / Default language | A tenant-enabled UI language / the text of a key in a language / the stable key `<module>.<screen>.<element>` / the tenant's fallback language. | BR-12 |
+| CV | The one current file (PDF or DOCX) a candidate's record holds, uploaded by HR; replaced or removed, never versioned (spec 0015). Its text state is *Text read* (at least 50 letters or digits found) or *No text found* (a scan or image: kept, but the engine cannot use it). | TR: Özgeçmiş · Metin okundu · Metin bulunamadı |
+| Masked evidence text | A CV's text with the recorded name (and its variants), contact data, links, national ids, address and personal details (labelled lines, table rows, personal-details blocks, a birth date in the header) replaced by markers (`[name]`, `[e-mail]`, `[phone]`, `[link]`, `[address]`, `[personal detail]`), page by page for a PDF; the only CV text the engine may use (spec 0016). Other identifying details may remain. | TR: Maskelenmiş kanıt metni |
+| Evidence (Application screen) | Whether the candidate has a CV on file and its text was read, with the upload date; never the CV's content (spec 0015). | TR: Kanıt |
 
 ## Business rules
 

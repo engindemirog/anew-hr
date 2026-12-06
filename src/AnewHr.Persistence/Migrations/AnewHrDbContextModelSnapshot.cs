@@ -335,6 +335,91 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("candidate_change_records", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.CandidateCvRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<string>("Arrival")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("arrival");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<Guid>("CvId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cv_id");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("format");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TextState")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("text_state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_candidate_cv_records");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_candidate_cv_records_actor_user_id");
+
+                    b.HasIndex("CandidateId")
+                        .HasDatabaseName("ix_candidate_cv_records_candidate_id");
+
+                    b.HasIndex("Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_candidate_cv_records_sequence");
+
+                    b.HasIndex("TenantId", "CandidateId", "Sequence")
+                        .HasDatabaseName("ix_candidate_cv_records_tenant_id_candidate_id_sequence");
+
+                    b.ToTable("candidate_cv_records", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_candidate_cv_records_arrival", "arrival IN ('Upload','Import')");
+
+                            t.HasCheckConstraint("ck_candidate_cv_records_format", "format IN ('Pdf','Docx')");
+
+                            t.HasCheckConstraint("ck_candidate_cv_records_kind", "kind IN ('Uploaded','Replaced','Removed')");
+
+                            t.HasCheckConstraint("ck_candidate_cv_records_text_state", "text_state IN ('TextRead','NoTextFound')");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.CriterionChangeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1061,6 +1146,96 @@ namespace AnewHr.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.CandidateCv", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Arrival")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("arrival");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<byte[]>("EvidenceSealed")
+                        .HasColumnType("bytea")
+                        .HasColumnName("evidence_sealed");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("format");
+
+                    b.Property<byte[]>("OriginalSealed")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("original_sealed");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("page_count");
+
+                    b.Property<int>("RedactionVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("redaction_version");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("TextState")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("text_state");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploadedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_candidate_cvs");
+
+                    b.HasIndex("CandidateId")
+                        .HasDatabaseName("ix_candidate_cvs_candidate_id");
+
+                    b.HasIndex("UploadedByUserId")
+                        .HasDatabaseName("ix_candidate_cvs_uploaded_by_user_id");
+
+                    b.HasIndex("TenantId", "CandidateId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_candidate_cvs_tenant_id_candidate_id");
+
+                    b.ToTable("candidate_cvs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_candidate_cvs_arrival", "arrival IN ('Upload','Import')");
+
+                            t.HasCheckConstraint("ck_candidate_cvs_evidence", "(text_state = 'TextRead') = (evidence_sealed IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_candidate_cvs_format", "format IN ('Pdf','Docx')");
+
+                            t.HasCheckConstraint("ck_candidate_cvs_pages", "(format = 'Pdf') = (page_count IS NOT NULL) AND (page_count IS NULL OR page_count BETWEEN 1 AND 20)");
+
+                            t.HasCheckConstraint("ck_candidate_cvs_size", "size_bytes BETWEEN 1 AND 5242880");
+
+                            t.HasCheckConstraint("ck_candidate_cvs_text_state", "text_state IN ('TextRead','NoTextFound')");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Recruiting.CriteriaSuggestionRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1681,6 +1856,30 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_candidate_change_records_candidates_candidate_id");
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.CandidateCvRecord", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_cv_records_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_cv_records_candidates_candidate_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_cv_records_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.CriterionChangeRecord", b =>
                 {
                     b.HasOne("AnewHr.Domain.Identity.User", null)
@@ -1842,6 +2041,30 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_candidates_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Recruiting.CandidateCv", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Recruiting.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_cvs_candidates_candidate_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_cvs_tenants_tenant_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_candidate_cvs_users_uploaded_by_user_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Recruiting.CriteriaSuggestionRun", b =>

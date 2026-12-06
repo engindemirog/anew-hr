@@ -52,6 +52,8 @@ public static class PersistenceServiceRegistration
         services.AddScoped<IEngineProviderSetupRepository, EngineProviderSetupRepository>();
         services.AddScoped<ICriteriaSuggestionRepository, CriteriaSuggestionRepository>();
         services.AddScoped<ISuggestionDecisionLog, SuggestionDecisionLog>();
+        services.AddScoped<ICandidateCvRepository, CandidateCvRepository>();
+        services.AddScoped<ICandidateCvLog, CandidateCvLog>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

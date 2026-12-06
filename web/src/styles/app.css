@@ -2701,3 +2701,78 @@ a.button-secondary:hover {
 .engine-notice {
   margin: 0;
 }
+
+/* ---------- CV card (spec 0015): the KVKK card's key–value layout; the masked evidence text as written ---------- */
+.cv-note,
+.cv-formats {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.cv-formats {
+  font-size: var(--text-sm);
+}
+
+.cv-status:empty {
+  display: none;
+}
+
+/* As tall as the card's other actions (42 px: the buttons' padding and border), VERIFY F5. */
+.cv-disclosure {
+  align-self: flex-start;
+  padding-block: var(--space-2);
+  border: 1px solid transparent;
+}
+
+/* The CV card takes the whole row of the record's cards, so the masked text is read at the card's full width, never in a
+   narrow third column (VERIFY F6). */
+.candidate-cards > .cv-card {
+  grid-column: 1 / -1;
+}
+
+/* A long text scrolls inside the card (the region takes keyboard focus), VERIFY F6. */
+.cv-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 40rem;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+}
+
+.cv-evidence[hidden] {
+  display: none;
+}
+
+.cv-evidence-risk {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.cv-evidence-page {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The masked text as written: line breaks and spaces kept, long words (links, markers) wrapped (BR-12b). */
+.cv-evidence-text {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cv-text-TextRead {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.cv-text-NoTextFound {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
