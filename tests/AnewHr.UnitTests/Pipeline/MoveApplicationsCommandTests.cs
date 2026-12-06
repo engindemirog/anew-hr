@@ -62,6 +62,8 @@ public sealed class MoveApplicationsCommandTests
         PipelineTestBed.StateOf(unticked).ShouldBe(untickedBefore);
         var written = bed.Log.Entries.Skip(entries).ToList();
         written.Select(e => e.Entry.ApplicationId).ShouldBe([applications[0].Id, applications[2].Id, applications[3].Id]);
+        // EF Core inserts one table's rows in key order: the ids ascend along the oldest-first order (integration: the sequence).
+        written.Select(e => e.Entry.Id).ShouldBe(written.Select(e => e.Entry.Id).Order());
         written.ShouldAllBe(e => e.Entry.MoveReason == reason && e.Entry.FromStage == from && e.Entry.ToStage == from + 1 && e.Entry.ActorUserId == bed.Actor.UserId);
         written.Select(e => e.Entry.BulkMoveId).Distinct().ShouldHaveSingleItem().ShouldNotBeNull();
         written.Select(e => e.Rationale.ShouldNotBeNull()).ShouldAllBe(r => r.Text == Note);

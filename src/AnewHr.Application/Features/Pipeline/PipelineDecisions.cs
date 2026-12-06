@@ -160,7 +160,13 @@ public sealed partial class PipelineDecisions(
                 Guid bulkMoveId = Guid.CreateVersion7(now);
                 string? text = CandidateText(note);
                 ApplicationStage to = from + 1;
-                foreach (PipelineApplication application in found.Values.OrderBy(f => f.Application.AppliedAt).ThenBy(f => f.Application.Id))
+
+                // The entries are written oldest application first (spec 0020, Self-critique). EF Core orders the inserts
+                // of one table by key, not by the order they were added, so the ids are handed out in ascending order
+                // along the applications' order: the key order and the intended order are then the same.
+                PipelineApplication[] oldestFirst = [.. found.Values.OrderBy(f => f.Application.AppliedAt).ThenBy(f => f.Application.Id)];
+                Queue<Guid> entryIds = new(Enumerable.Range(0, oldestFirst.Length).Select(_ => Guid.CreateVersion7(now)).Order());
+                foreach (PipelineApplication application in oldestFirst)
                 {
                     ApplicationDecision decision;
                     try
@@ -172,7 +178,7 @@ public sealed partial class PipelineDecisions(
                         throw Refusal(refusal.Reason);
                     }
 
-                    var entry = AuditLogEntry.ForApplication(Guid.CreateVersion7(now), ActorId, application.Application, application.CandidateBusinessId, decision, bulkMoveId);
+                    var entry = AuditLogEntry.ForApplication(entryIds.Dequeue(), ActorId, application.Application, application.CandidateBusinessId, decision, bulkMoveId);
                     auditLog.Append(entry, text is null ? null : new AuditRationale(entry.Id, entry.TenantId, text));
                 }
 
