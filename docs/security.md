@@ -436,7 +436,10 @@
   `no-store` and names the candidate by business id only. **At rest:** passages and explanations are sealed
   (`match-evidence` subkey) in `match_assessment_evidence`, never updated, and deleted with the CV upload
   they came from (`ON DELETE CASCADE` on replace and remove); assessments, rows, human verdicts and notes
-  are append-only. Nothing of a CV, a passage, an explanation or a note is logged.
+  are append-only. Nothing of a CV, a passage, an explanation or a note is logged. **Residuals:** an
+  explanation is engine text and may quote the masked CV outside the accepted passages (no server check yet,
+  B-138); passages and explanations have no server guard against protected characteristics left in the masked
+  prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as

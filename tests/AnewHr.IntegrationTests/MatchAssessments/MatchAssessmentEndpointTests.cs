@@ -25,13 +25,19 @@ public sealed class MatchAssessmentEndpointTests(PostgresFixture postgres) : ICl
     // ---- AC-1 ----
 
     [Theory]
-    [InlineData("sena@acme.test")]
-    [InlineData("mert@acme.test")]
-    public async Task AC1_HR_assesses_and_reads_the_rows_in_criteria_order_with_passages_model_and_version_and_the_stage_is_unchanged(string email)
+    [InlineData("sena@acme.test", ApplicationStage.Screening)]
+    [InlineData("mert@acme.test", ApplicationStage.Interview)]
+    public async Task AC1_HR_assesses_and_reads_the_rows_in_criteria_order_with_passages_model_and_version_and_the_stage_is_unchanged(string email, ApplicationStage stage)
     {
         await using MatchInstall install = await MatchInstall.CreateAsync(postgres.NewInstallation());
         string hr = await install.TokenAsync(email);
         MatchInstall.Ready ready = await install.ReadyAsync(hr);
+        if (stage != ApplicationStage.Screening)
+        {
+            await install.Pipeline.MovedAsync(hr, ready.Application, stage);
+        }
+
+        (await install.Pipeline.StoredAsync(ready.Application)).Stage.ShouldBe(stage);
         var before = await install.Pipeline.StateAsync(ready.Application);
         int entriesBefore = (await install.Pipeline.EntriesAsync()).Count;
 

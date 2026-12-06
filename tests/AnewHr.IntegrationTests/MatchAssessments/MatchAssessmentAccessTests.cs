@@ -87,6 +87,34 @@ public sealed class MatchAssessmentAccessTests(PostgresFixture postgres) : IClas
         (await install.HumanVerdictsAsync()).ShouldBeEmpty();
     }
 
+    /// <summary>A phrase of the masked CV that the replayed answer quotes in no passage and no explanation (AC-7, Revision 1).</summary>
+    private const string UnquotedPhrase = "tuned the slowest queries";
+
+    [Fact]
+    public async Task AC7_no_matrix_body_for_HR_or_the_Hiring_Manager_holds_a_CV_phrase_outside_the_accepted_passages_and_explanations()
+    {
+        await using MatchInstall install = await MatchInstall.CreateAsync(postgres.NewInstallation());
+        string sena = await install.TokenAsync("sena@acme.test");
+        string mert = await install.TokenAsync("mert@acme.test");
+        string hilal = await install.TokenAsync("hilal@acme.test");
+        string[] page = [.. SyntheticCvs.EnglishPage, "Also tuned the slowest queries of the reporting warehouse every quarter."];
+        MatchInstall.Ready ready = await install.ReadyAsync(sena, cv: SyntheticPdf.Text(page));
+
+        ApiResult assessed = await install.AssessedAsync(sena, ready.Application);
+        ApiResult recorded = await install.HumanVerdictAsync(mert, MatchInstall.AssessmentId(assessed), ready.CriterionIds[0], "Met", "Checked by a person.");
+        ApiResult[] bodies = [assessed, recorded, await install.GetAsync(sena, ready.Application), await install.GetAsync(mert, ready.Application), await install.GetAsync(hilal, ready.Application)];
+
+        install.DataSent().GetProperty("cvPages")[0].GetProperty("text").GetString().ShouldNotBeNull().ShouldContain(UnquotedPhrase, Case.Sensitive, "the phrase is in the masked text the engine read");
+        MatchInstall.Typical.ShouldNotContain(UnquotedPhrase, Case.Insensitive);
+        foreach (ApiResult body in bodies)
+        {
+            body.Status.ShouldBe(HttpStatusCode.OK, body.Body);
+            body.Body.ShouldContain(MatchInstall.PipelinePassage);
+            body.Body.ShouldNotContain(UnquotedPhrase, Case.Insensitive);
+            body.Body.ShouldNotContain("reporting warehouse", Case.Insensitive);
+        }
+    }
+
     [Fact]
     public async Task AC9_bodies_name_the_candidate_by_business_id_only_the_stored_words_are_sealed_and_the_logs_hold_no_CV_word_or_note()
     {
