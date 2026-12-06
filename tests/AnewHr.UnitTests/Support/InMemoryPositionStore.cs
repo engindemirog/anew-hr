@@ -11,8 +11,10 @@ namespace AnewHr.UnitTests.Support;
 /// a saved change gives the position a new version, and a failed transaction gives its numbers back, as
 /// with PostgreSQL.
 /// </summary>
-public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumberAllocator, IPositionChangeLog, ICriterionChangeLog, IStaffDirectory, IUnitOfWork
+public sealed class InMemoryPositionStore
+    : IPositionRepository, IPositionNumberAllocator, IPositionChangeLog, ICriterionChangeLog, IStaffDirectory, ICriteriaSuggestionRepository, ISuggestionDecisionLog, IUnitOfWork
 {
+    private int _openTransactions;
     private readonly List<object> _pending = [];
     private readonly Dictionary<Guid, uint> _versions = [];
     private readonly Dictionary<Guid, uint> _loadedVersions = [];
@@ -23,6 +25,14 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
     public List<PositionChangeRecord> ChangeRecords { get; } = [];
 
     public List<CriterionChangeRecord> CriterionRecords { get; } = [];
+
+    /// <summary>Spec 0014: the stored engine answers, oldest first, and the decisions on their suggestions.</summary>
+    public List<CriteriaSuggestionRun> SuggestionRuns { get; } = [];
+
+    public List<SuggestionDecision> Decisions { get; } = [];
+
+    /// <summary>Set to have a position's status change under the store's row lock, as another session's commit would (spec 0014).</summary>
+    public Action<Guid>? OnSuggestionLock { get; set; }
 
     /// <summary>What the store was asked, in order (<c>lock:</c>, <c>find:</c>, <c>save</c>): the lock order of a change.</summary>
     public List<string> Calls { get; } = [];
@@ -93,9 +103,44 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
     public Task<IReadOnlyDictionary<Guid, string>> FullNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyDictionary<Guid, string>>(Staff.Where(u => userIds.Contains(u.Id)).ToDictionary(u => u.Id, u => u.FullName));
 
+    // What the engine gateway's guard reads (spec 0014, B-85): a converter must call it outside any transaction.
+    public bool HasOpenTransaction => _openTransactions > 0;
+
+    public bool HasPendingChanges => _pending.Count > 0;
+
+    public void Add(CriteriaSuggestionRun run) => _pending.Add(run);
+
+    public void Append(SuggestionDecision decision) => _pending.Add(decision);
+
+    public Task<PositionStatus?> LockPositionStatusAsync(Guid positionId, CancellationToken cancellationToken)
+    {
+        Calls.Add($"lock-status:{positionId}");
+        OnSuggestionLock?.Invoke(positionId);
+        return Task.FromResult(Positions.Find(p => p.Id == positionId)?.Status);
+    }
+
+    public Task<CriteriaSuggestionRun?> NewestAsync(Guid positionId, CancellationToken cancellationToken) =>
+        Task.FromResult(SuggestionRuns.LastOrDefault(r => r.PositionId == positionId));
+
+    public Task<IReadOnlyDictionary<Guid, SuggestionDecisionKind>> DecisionsAsync(IReadOnlyCollection<Guid> suggestionIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, SuggestionDecisionKind>>(
+            Decisions.Where(d => suggestionIds.Contains(d.SuggestionId)).ToDictionary(d => d.SuggestionId, d => d.Kind));
+
+    public Task<SuggestionState?> FindAsync(Guid positionId, Guid suggestionId, CancellationToken cancellationToken)
+    {
+        CriteriaSuggestionRun? run = SuggestionRuns.Find(r => r.PositionId == positionId && r.Suggestions.Any(s => s.Id == suggestionId));
+        return Task.FromResult(run is null
+            ? null
+            : new SuggestionState(
+                run.Suggestions.Single(s => s.Id == suggestionId),
+                ReferenceEquals(run, SuggestionRuns.Last(r => r.PositionId == positionId)),
+                Decisions.Exists(d => d.SuggestionId == suggestionId)));
+    }
+
     public async Task<T> InTransactionAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken cancellationToken)
     {
         Transactions++;
+        _openTransactions++;
         var counters = new Dictionary<(Guid, int), int>(Counters);
         try
         {
@@ -112,6 +157,10 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
 
             _pending.Clear();
             throw;
+        }
+        finally
+        {
+            _openTransactions--;
         }
     }
 
@@ -146,6 +195,18 @@ public sealed class InMemoryPositionStore : IPositionRepository, IPositionNumber
                     break;
                 case CriterionChangeRecord r:
                     CriterionRecords.Add(r);
+                    break;
+                case CriteriaSuggestionRun r:
+                    SuggestionRuns.Add(r);
+                    break;
+                case SuggestionDecision d:
+                    // The table's key: a second decision on one suggestion fails, as PostgreSQL's would.
+                    if (Decisions.Exists(x => x.SuggestionId == d.SuggestionId))
+                    {
+                        throw new InvalidOperationException("Duplicate key: criteria_suggestion_decisions.");
+                    }
+
+                    Decisions.Add(d);
                     break;
             }
         }

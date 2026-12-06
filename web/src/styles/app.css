@@ -1780,6 +1780,162 @@ a.button-secondary:hover {
   }
 }
 
+/* ---------- engine suggestions (spec 0014): the converter's card under Criteria, drawn like its rows; tokens only ---------- */
+/* Suggest from posting beside Add criterion; the two wrap together on a narrow card. */
+.criteria-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Unavailable (empty posting text, 30 criteria) or running: announced, looks it, keeps focus (as Add criterion at the limit). */
+.criteria-suggest[aria-disabled='true'] {
+  border-color: var(--color-border);
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
+  cursor: not-allowed;
+}
+
+.criteria-suggest[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* "From engine suggestion" on a criterion: plain muted words after the badge, never a colour alone. */
+.criterion-origin {
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* The rows follow the card's own width, not the viewport's (as the Criteria card). */
+.suggestions-card {
+  container: suggestions-card / inline-size;
+}
+
+.suggestions-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.suggestions-card-title {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.suggestions-counts {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.suggestions-meta {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.suggestions-line,
+.suggestions-empty,
+.suggestions-message {
+  padding: var(--space-4) var(--space-5) 0;
+  color: var(--color-text-muted);
+}
+
+.suggestions-empty {
+  padding-bottom: var(--space-4);
+}
+
+.suggestion-list {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One row per suggestion, as the Criteria card's rows: text, badge and pill left, the note right, then the
+   passage it rests on and the row's actions across the row. */
+.suggestion-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.suggestion-row[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* Long unbroken engine text wraps inside its column (Known traps). */
+.suggestion-main {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+/* The passage in the muted style of the brief's evidence column, its own line breaks kept. */
+.suggestion-passage {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.suggestion-actions > button[aria-disabled='true'] {
+  cursor: progress;
+}
+
+/* The violet ENGINE SUGGESTION pill: a process state (Badges), never the green, amber or red of a verdict. */
+.engine-suggestion-pill {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-violet-bg);
+  color: var(--color-violet-text);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+/* The violet notice strip at the card's foot (brief Screen 1). */
+.suggestions-notice {
+  margin: 0;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-tint-border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-tint);
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+}
+
+.replace-suggestions-body {
+  overflow-wrap: anywhere;
+}
+
+/* Below a 718 px card, as the Criteria card: the row stacks — text, badge and pill, the note, the passage, the actions. */
+@container suggestions-card (width < 44.875rem) {
+  .suggestion-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .suggestion-actions {
+    justify-content: flex-start;
+  }
+}
+
 /* ---------- candidates (spec 0010): list, form, record, dialogs, the masked Applications card; tokens only ---------- */
 /* Consent: Given green, Not given grey, Withdrawn amber; the word is always shown. */
 .consent-status-Given {
@@ -2544,4 +2700,79 @@ a.button-secondary:hover {
 
 .engine-notice {
   margin: 0;
+}
+
+/* ---------- CV card (spec 0015): the KVKK card's key–value layout; the masked evidence text as written ---------- */
+.cv-note,
+.cv-formats {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.cv-formats {
+  font-size: var(--text-sm);
+}
+
+.cv-status:empty {
+  display: none;
+}
+
+/* As tall as the card's other actions (42 px: the buttons' padding and border), VERIFY F5. */
+.cv-disclosure {
+  align-self: flex-start;
+  padding-block: var(--space-2);
+  border: 1px solid transparent;
+}
+
+/* The CV card takes the whole row of the record's cards, so the masked text is read at the card's full width, never in a
+   narrow third column (VERIFY F6). */
+.candidate-cards > .cv-card {
+  grid-column: 1 / -1;
+}
+
+/* A long text scrolls inside the card (the region takes keyboard focus), VERIFY F6. */
+.cv-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: 40rem;
+  overflow-y: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+}
+
+.cv-evidence[hidden] {
+  display: none;
+}
+
+.cv-evidence-risk {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.cv-evidence-page {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The masked text as written: line breaks and spaces kept, long words (links, markers) wrapped (BR-12b). */
+.cv-evidence-text {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cv-text-TextRead {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.cv-text-NoTextFound {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
 }

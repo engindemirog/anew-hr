@@ -82,6 +82,10 @@ public sealed class PositionTestBed
         return Store.Seed(position);
     }
 
+    /// <summary>Spec 0014's converter, with the engine the test gives it.</summary>
+    public AnewHr.Application.Features.Criteria.Suggestions.CriteriaSuggestionManagement Suggestions(AnewHr.Application.Common.Engine.IEngineGateway engine) =>
+        new(Management, Criteria, Store, Store, engine, Store, Time);
+
     /// <summary>The version a screen that loaded the position now would send back.</summary>
     public uint VersionOf(Position position) => Store.VersionOf(position);
 }

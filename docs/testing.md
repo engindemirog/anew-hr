@@ -241,4 +241,28 @@ obvious gets an ADR.
 - **Manual real-key check** (not automated, never in CI, never with a key in the repository or the
   chat): an Administrator of a local installation sets up a real key on the Engine provider screen and
   runs **Test connection** for each model; expected: *Connected*, then *Key rejected* after replacing
-  the key with a revoked one. The first real structured answer is checked by the converter (B-47).
+  the key with a revoked one. The first real structured answer is checked by the converter (below).
+
+## Engine evaluation (spec 0014)
+- **The evaluation set** is `tests/AnewHr.EngineEvaluation` (trait `Integration`, so it runs in the full
+  profile): synthetic postings in English and Turkish (`Postings/`, no real person, organization or contact)
+  and replayed answers (`Replays/*.json`), each with its expected outcome — whether the answer is read at all,
+  which suggestions are kept, in order, and how many are set aside. The replays are authored, not recorded
+  (B-88): they prove the converter's handling of answers, not a model's quality. No test reaches a provider.
+- **Converter tests elsewhere:** the offline request shape (`AnthropicProviderAdapterTests`), the handlers on a
+  scripted engine (`SuggestionCommandTests`), and the endpoints on PostgreSQL with `FakeProviderAdapter`'s
+  `Script` (answers or failure reasons in order), `DuringCall` (hold a call open or wait for a cancellation)
+  and `MessagesSeen` (what reached the provider).
+- **Manual real-key check of the converter** (not automated, never in CI, never with a key in the repository or
+  the chat): on a local installation with a real key set up, create a Draft whose posting text is
+  `tests/AnewHr.EngineEvaluation/Postings/backend-en.txt` and press **Suggest from posting**; expected: a list
+  in English whose every passage is a sentence of the posting, few or none set aside, and an audit entry with
+  purpose *Criteria suggestion*, outcome *Succeeded*. Repeat with `muhasebe-tr.txt` (Turkish suggestions). The
+  result also decides spec 0013's 400 `invalid_request_error` mapping (B-88).
+  **Long posting** (review round 1, M-1): repeat with a synthetic posting of about 20,000 characters in English
+  and one in Turkish (the two postings above repeated with numbered sections until they reach that length — no
+  real name, organization or contact); record for each the duration, the output tokens and the stop reason
+  (the provider console or a local debugger on the adapter, never a log of the answer). Expected: stop reason
+  `end_turn` well within the 16,000-token limit at medium effort. A `max_tokens` stop ends the call at once as
+  *Engine unavailable* (invalid answer, one attempt on the audit entry, no re-ask); if it happens, lowering the
+  effort or raising the limit with streaming is decided with these figures (B-88).

@@ -58,6 +58,18 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     public DbSet<EngineProviderSetup> EngineProviderSetups => Set<EngineProviderSetup>();
 
+    public DbSet<CriteriaSuggestionRun> CriteriaSuggestionRuns => Set<CriteriaSuggestionRun>();
+
+    public DbSet<CriterionSuggestion> CriterionSuggestions => Set<CriterionSuggestion>();
+
+    public DbSet<SuggestionDecision> SuggestionDecisions => Set<SuggestionDecision>();
+
+    /// <summary>Spec 0015: a candidate's current CV, sealed.</summary>
+    public DbSet<CandidateCv> CandidateCvs => Set<CandidateCv>();
+
+    /// <summary>Spec 0015: the append-only record of CV changes.</summary>
+    public DbSet<CandidateCvRecord> CandidateCvRecords => Set<CandidateCvRecord>();
+
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 
     internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();

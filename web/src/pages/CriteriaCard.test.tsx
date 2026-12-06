@@ -1,13 +1,17 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
-import type { CurrentUser } from '../auth/useAuth';
+import { I18nextProvider } from 'react-i18next';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthProvider } from '../auth/AuthProvider';
+import type { CurrentUser, Role } from '../auth/useAuth';
+import { createI18n } from '../i18n/i18n';
 import { aCriterion, aPosition, criteriaNamed, hilal, meReturns, mert, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { isInsideInert } from '../test/inert';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+import { CriteriaCard } from './CriteriaCard';
 import type { Criterion } from './criterionBadges';
 import { POSITIONS_URL, type PositionDetails } from './positionBadges';
 
@@ -349,5 +353,100 @@ describe('Criteria card (spec 0009, AC-1, AC-4, AC-6, AC-9)', () => {
       expect(screen.getByText('Pozisyon açıldıktan sonra kriterler değişmez.')).toBeInTheDocument();
       expect(screen.getByText('Bu pozisyon için kriter belirlenmedi.')).toBeInTheDocument();
     }
+  });
+});
+
+describe('Criteria card → Suggest from posting (spec 0014, AC-1, AC-2, AC-8, AC-10)', () => {
+  it('offers Suggest from posting to HR on a draft, beside Add criterion', async () => {
+    show(sena);
+
+    const region = await cardNamed(/^Criteria/);
+    const buttons = within(region.querySelector<HTMLElement>('.criteria-card-actions')!).getAllByRole('button');
+    expect(buttons.map((b) => b.textContent)).toEqual(['Suggest from posting', 'Add criterion']);
+    expect(buttons[0]).not.toHaveAttribute('aria-disabled');
+  });
+
+  it.each([
+    ['empty', ''],
+    ['spaces only', '   \n  '],
+  ])('makes it unavailable when the posting text is %s and says why, while focus can rest on it', async (_, postingText) => {
+    const { user, organization, i18n } = show(sena, { postingText });
+
+    const suggest = await within(await cardNamed(/^Criteria/)).findByRole('button', { name: 'Suggest from posting' });
+    expect(suggest).toHaveAttribute('aria-disabled', 'true');
+    expect(suggest).toHaveAccessibleDescription('Suggestions need a posting text: add it to the draft first.');
+    await user.click(suggest);
+    expect(suggest).toHaveFocus();
+    expect(organization.requests).toEqual([]);
+
+    await i18n.changeLanguage('tr');
+    await waitFor(() => expect(within(card()).getByRole('button', { name: 'İlandan öner' })).toHaveAccessibleDescription('Öneri için ilan metni gerekir: önce taslağa ekleyin.'));
+  });
+
+  it('makes it unavailable at 30 criteria, saying why', async () => {
+    const { user, organization } = show(sena, { criteria: criteriaNamed(30) });
+
+    const suggest = await within(await cardNamed(/^Criteria · 30/)).findByRole('button', { name: 'Suggest from posting' });
+    expect(suggest).toHaveAttribute('aria-disabled', 'true');
+    expect(suggest).toHaveAccessibleDescription('This position has 30 criteria, the most it can have. Remove one to add another.');
+    await user.click(suggest);
+    expect(organization.requests).toEqual([]);
+  });
+
+  it.each([
+    ['the hiring manager on a draft', hilal, 'Draft'],
+    ['HR on an open position', sena, 'Open'],
+    ['HR on a closed position', mert, 'Closed'],
+  ] as const)('is not offered to %s', async (_, person, status) => {
+    show(person, { status });
+
+    await cardNamed(/^Criteria/);
+    expect(within(card()).queryByRole('button', { name: 'Suggest from posting' })).not.toBeInTheDocument();
+  });
+
+  it('marks a criterion that came from an engine suggestion, in words, for everyone who sees the criteria', async () => {
+    const criteria = [aCriterion({ id: 'c-1', text: 'Docker' }), aCriterion({ id: 'c-2', text: 'Go', fromSuggestion: true })];
+    const { i18n } = show(hilal, { criteria, status: 'Open' });
+
+    await cardNamed(/^Criteria/);
+    expect(rows().map((row) => row.querySelector('.criterion-origin')?.textContent ?? null)).toEqual([null, 'From engine suggestion']);
+    await i18n.changeLanguage('tr');
+    await waitFor(() => expect(rows()[1].querySelector('.criterion-origin')).toHaveTextContent('Motor önerisinden'));
+  });
+});
+
+describe('Criteria card on its own: its own HR-and-draft check (spec 0014, VERIFY round 1, Info-3)', () => {
+  function renderCard(role: Role, status: PositionDetails['status'], postingText = 'We are hiring.') {
+    server.use(sessionContinues(), meReturns(sena));
+    const i18n = createI18n({});
+    const onSuggest = vi.fn();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AuthProvider>
+          <CriteriaCard position={aPosition({ status, postingText })} role={role} onChanged={() => {}} onReload={() => {}} suggest={{ running: false, pending: 0, onSuggest }} />
+        </AuthProvider>
+      </I18nextProvider>,
+    );
+    return { onSuggest };
+  }
+
+  it.each([
+    ['a hiring manager on a draft', 'HiringManager', 'Draft'],
+    ['an administrator on a draft', 'Admin', 'Draft'],
+    ['HR on an open position', 'HrSpecialist', 'Open'],
+    ['HR on a closed position', 'HrManager', 'Closed'],
+  ] as const)('offers no Suggest button, and no word about it, to %s even when the page hands it the control', async (_, role, status) => {
+    renderCard(role, status, '  ');
+
+    expect(await screen.findByRole('region', { name: /^Criteria/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Suggest from posting' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Suggestions need a posting text: add it to the draft first.')).not.toBeInTheDocument();
+  });
+
+  it('offers it to HR on a draft, and a press asks', async () => {
+    const { onSuggest } = renderCard('HrSpecialist', 'Draft');
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Suggest from posting' }));
+    expect(onSuggest).toHaveBeenCalledTimes(1);
   });
 });

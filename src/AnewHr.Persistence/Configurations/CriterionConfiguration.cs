@@ -22,6 +22,12 @@ internal sealed class CriterionConfiguration : IEntityTypeConfiguration<Criterio
         builder.Property(c => c.Type).HasConversion<string>().HasMaxLength(16);
         builder.Property(c => c.VerifiabilityNote).HasMaxLength(Criterion.VerifiabilityNoteMaxLength).IsRequired();
         builder.Ignore(c => c.IsRemoved);
+        builder.Ignore(c => c.FromSuggestion);
+
+        // Spec 0014: the suggestion a criterion was accepted from; at most one criterion per suggestion.
+        builder.Property(c => c.SuggestionId);
+        builder.HasIndex(c => c.SuggestionId).IsUnique().HasFilter("suggestion_id IS NOT NULL");
+        builder.HasOne<CriterionSuggestion>().WithMany().HasForeignKey(c => c.SuggestionId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(c => new { c.TenantId, c.PositionId, c.SortOrder }).HasFilter("removed_at IS NULL");
         builder.HasOne<Tenant>().WithMany().HasForeignKey(c => c.TenantId).OnDelete(DeleteBehavior.Restrict);
     }

@@ -11,6 +11,8 @@ import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus
 import { APPLICATIONS_URL, nextStage, previousStage, rationaleLength, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
 import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
+import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
+import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
@@ -142,7 +144,20 @@ export function positionOrganization({
   positions = [aPosition()],
   hiringManagers = [HILAL, OYA],
   applications = {},
-}: { positions?: PositionDetails[]; hiringManagers?: Array<{ id: string; fullName: string }>; applications?: Record<string, MaskedApplication[]> } = {}) {
+  suggestions = {},
+  nextRuns = [],
+}: {
+  positions?: PositionDetails[];
+  hiringManagers?: Array<{ id: string; fullName: string }>;
+  applications?: Record<string, MaskedApplication[]>;
+  /** Spec 0014: each position's newest engine answer. */
+  suggestions?: Record<string, SuggestionRun | null>;
+  /** Spec 0014: what the engine answers to the next requests for suggestions, in order. */
+  nextRuns?: SuggestionRun[];
+} = {}) {
+  const runs: Record<string, SuggestionRun | null> = { ...suggestions };
+  const answers = [...nextRuns];
+  const view = (id: string) => HttpResponse.json({ latest: runs[id] ?? null });
   let rows = positions.map((p) => ({ ...p }));
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   const find = (id: unknown) => rows.find((p) => p.id === id);
@@ -168,7 +183,46 @@ export function positionOrganization({
   return {
     rows: () => rows,
     requests,
+    runs: () => runs,
     handlers: [
+      // Spec 0014: the engine's suggestions, under the position; registered before `/:id/:change`.
+      http.get(`${POSITIONS_URL}/:id/criteria-suggestions`, ({ params }) => (find(params.id) ? view(String(params.id)) : problem(404, 'not-found'))),
+      http.post(`${POSITIONS_URL}/:id/criteria-suggestions`, async ({ params, request }) => {
+        requests.push({ method: 'POST', path: `${POSITIONS_URL}/${String(params.id)}/criteria-suggestions`, body: await request.json() });
+        const row = find(params.id);
+        if (!row) return problem(404, 'not-found');
+        if (row.status !== 'Draft') return problem(409, 'positions.not-draft');
+        if (row.postingText.trim() === '') return problem(409, 'criteria-suggestions.posting-empty');
+        if (row.criteria.length >= 30) return problem(409, 'criteria.limit');
+        runs[row.id] = answers.shift() ?? runs[row.id] ?? null;
+        return view(row.id);
+      }),
+      http.post(`${POSITIONS_URL}/:id/criteria-suggestions/:suggestionId/:decision`, async ({ params, request }) => {
+        const body = (await request.json()) as { version?: number; text?: string; type?: CriterionType; note?: string };
+        requests.push({ method: 'POST', path: `${POSITIONS_URL}/${String(params.id)}/criteria-suggestions/${String(params.suggestionId)}/${String(params.decision)}`, body });
+        const row = find(params.id);
+        const run = row ? runs[row.id] : undefined;
+        const suggestion = run?.pending.find((s) => s.id === params.suggestionId);
+        if (!row || !run || !suggestion) return problem(409, 'criteria-suggestions.replaced');
+        if (row.status !== 'Draft') return problem(409, 'positions.not-draft');
+        const left: SuggestionRun = { ...run, pending: run.pending.filter((s) => s.id !== suggestion.id) };
+        if (params.decision === 'dismiss') {
+          runs[row.id] = { ...left, dismissed: run.dismissed + 1 };
+          return view(row.id);
+        }
+        if (row.version !== body.version) return problem(409, 'positions.changed');
+        if (row.criteria.length >= 30) return problem(409, 'criteria.limit');
+        const text = (body.text ?? suggestion.text).trim();
+        if (duplicate(row, text)) return problem(409, 'criteria.duplicate');
+        const type = body.type ?? suggestion.type;
+        const note = (body.note ?? suggestion.note).trim();
+        const changedWords = text !== suggestion.text || type !== suggestion.type || note !== suggestion.note;
+        runs[row.id] = changedWords ? { ...left, acceptedWithChanges: run.acceptedWithChanges + 1 } : { ...left, accepted: run.accepted + 1 };
+        nextCriterion += 1;
+        const next = { ...row, criteria: [...row.criteria, { id: `c-${nextCriterion}`, text, type, note, fromSuggestion: true }], version: row.version + 1 };
+        rows = rows.map((p) => (p.id === row.id ? next : p));
+        return HttpResponse.json({ position: next, suggestions: { latest: runs[row.id] } });
+      }),
       http.get(POSITIONS_URL, () =>
         HttpResponse.json({
           positions: rows.map(({ id, businessId, title, unit, hiringManager, status, createdAt }) => ({ id, businessId, title, unit, hiringManager, status, createdAt })),
@@ -262,6 +316,30 @@ export function positionOrganization({
   };
 }
 
+/** Spec 0014: one suggestion of the engine; any field can be overridden. */
+export function aSuggestion(overrides: Partial<CriterionSuggestion> = {}): CriterionSuggestion {
+  return { id: 's-1', text: '5+ years backend', type: 'Required', note: 'CV, experience section', passage: 'at least five years of backend development', ...overrides };
+}
+
+/** Spec 0014: an engine answer; any field can be overridden. */
+export function aSuggestionRun(overrides: Partial<SuggestionRun> = {}): SuggestionRun {
+  return {
+    id: 'r-1',
+    model: 'claude-opus-5-5',
+    requestedAt: '2026-12-05T14:02:00Z',
+    setAsideCount: 0,
+    accepted: 0,
+    acceptedWithChanges: 0,
+    dismissed: 0,
+    pending: [
+      aSuggestion(),
+      aSuggestion({ id: 's-2', text: 'PostgreSQL', type: 'Preferred', note: 'Interview, technical part', passage: 'PostgreSQL is a plus' }),
+      aSuggestion({ id: 's-3', text: 'English B2+', type: 'Required', note: 'Reference call', passage: 'fluent English (B2 or above)' }),
+    ],
+    ...overrides,
+  };
+}
+
 /** Spec 0009: a criterion as the details answer it; any field can be overridden. */
 export function aCriterion(overrides: Partial<Criterion> = {}): Criterion {
   return { id: 'c-1', text: '5+ years of backend experience', type: 'Required', note: 'CV, experience section; reference call', ...overrides };
@@ -304,8 +382,9 @@ export function aMaskedApplication(overrides: Partial<MaskedApplication> = {}): 
  * checks the position (from `positions`) is Open and not applied to already. Tests that need another
  * refusal put their own handler in front.
  */
-export function candidateOrganization({ candidates = [aCandidate()], positions = [] as PositionDetails[] } = {}) {
+export function candidateOrganization({ candidates = [aCandidate()], positions = [] as PositionDetails[], cvs = {} as Record<string, CvView> } = {}) {
   let rows = candidates.map((c) => ({ ...c, applications: [...c.applications] }));
+  const files: Record<string, CvView> = { ...cvs };
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   const find = (id: unknown) => rows.find((c) => c.id === id);
   const replace = (next: CandidateDetails) => {
@@ -315,7 +394,9 @@ export function candidateOrganization({ candidates = [aCandidate()], positions =
   return {
     rows: () => rows,
     requests,
+    cvs: () => files,
     handlers: [
+      ...cvHandlers(files, (id) => find(id), requests),
       http.get(CANDIDATES_URL, () =>
         HttpResponse.json({
           candidates: rows.map(({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded }) => ({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded })),
@@ -363,6 +444,104 @@ export function candidateOrganization({ candidates = [aCandidate()], positions =
   };
 }
 
+// Spec 0015: a candidate's CV.
+
+/** A CV on file as its card receives it; any field can be overridden. */
+export function aCv(overrides: Partial<CvView> = {}): CvView {
+  return {
+    cvId: 'cv-1',
+    format: 'Pdf',
+    sizeBytes: 250_880,
+    pageCount: 2,
+    uploadedAt: '2026-12-04T10:00:00Z',
+    uploadedByName: 'Sena Specialist',
+    textState: 'TextRead',
+    ...overrides,
+  };
+}
+
+/** The masked evidence text of a two-page PDF: markers, line breaks and markup as written. */
+export const anEvidenceText = (cvId = 'cv-1'): CvEvidenceText => ({
+  cvId,
+  format: 'Pdf',
+  sections: [
+    { number: 1, text: '[name] [name]\nKıdemli Muhasebe Uzmanı\n[e-mail] · [phone]' },
+    { number: 2, text: 'Beceriler: SAP FI, <b>IFRS</b>\nDiller: İngilizce (C1)' },
+  ],
+});
+
+/**
+ * The CV endpoints over `files` (candidate id → CV): one CV per candidate, replace and remove only of the CV shown,
+ * nothing but removal after the retention end. A new file is a PDF of two pages read, or a DOCX by its name.
+ */
+function cvHandlers(files: Record<string, CvView>, find: (id: unknown) => CandidateDetails | undefined, requests: Array<{ method: string; path: string; body: unknown }>) {
+  let next = Object.keys(files).length + 1;
+  const answer = (candidate: CandidateDetails): CandidateCv => {
+    const cv = files[candidate.id];
+    return { candidateId: candidate.id, retentionEnded: candidate.retentionEnded, cvId: cv?.cvId ?? null, cv: cv && !candidate.retentionEnded ? cv : null };
+  };
+  const stored = async (request: Request): Promise<CvView> => {
+    // Read as text: the test runtime's multipart parser does not take jsdom's File (test/formDataFetch.ts).
+    const body = await request.text();
+    const name = /name="file"; filename="([^"]*)"/.exec(body)?.[1] ?? '';
+    const content = body.slice(body.indexOf('\r\n\r\n') + 4, body.lastIndexOf('\r\n--'));
+    const docx = name.endsWith('.docx');
+    const file = { size: new TextEncoder().encode(content).length };
+    return aCv({ cvId: `cv-${++next}`, format: docx ? 'Docx' : 'Pdf', pageCount: docx ? null : 2, sizeBytes: file.size, uploadedAt: '2026-12-05T09:00:00Z' });
+  };
+  return [
+    http.get(`${CANDIDATES_URL}/:id/cv`, ({ params }) => {
+      const candidate = find(params.id);
+      return candidate ? HttpResponse.json(answer(candidate)) : problem(404, 'not-found');
+    }),
+    http.post(`${CANDIDATES_URL}/:id/cv`, async ({ params, request }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/cv`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (files[candidate.id]) return problem(409, 'cvs.already-exists');
+      files[candidate.id] = await stored(request);
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.post(`${CANDIDATES_URL}/:id/cv/:cvId/replace`, async ({ params, request }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/cv/${String(params.cvId)}/replace`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (files[candidate.id]?.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      files[candidate.id] = await stored(request);
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.delete(`${CANDIDATES_URL}/:id/cv/:cvId`, ({ params }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'DELETE', path: `${CANDIDATES_URL}/${String(params.id)}/cv/${String(params.cvId)}`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (files[candidate.id]?.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      delete files[candidate.id];
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.get(`${CANDIDATES_URL}/:id/cv/:cvId/evidence-text`, ({ params }) => {
+      const candidate = find(params.id);
+      const cv = candidate && files[candidate.id];
+      if (!candidate || !cv) return problem(404, 'not-found');
+      if (cv.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (cv.textState === 'NoTextFound') return problem(409, 'cvs.no-text');
+      return HttpResponse.json(anEvidenceText(cv.cvId));
+    }),
+    http.get(`${CANDIDATES_URL}/:id/cv/:cvId/original`, ({ params }) => {
+      const candidate = find(params.id);
+      const cv = candidate && files[candidate.id];
+      if (!candidate || !cv) return problem(404, 'not-found');
+      if (cv.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      const name = `${candidate.businessId}-cv.${cv.format === 'Pdf' ? 'pdf' : 'docx'}`;
+      return new HttpResponse('%PDF-1.4 synthetic', {
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename=${name}; filename*=UTF-8''${name}` },
+      });
+    }),
+  ];
+}
+
 // Spec 0011: the pipeline and its decisions.
 
 /** An application as its Application screen receives it (masked); any field can be overridden. */
@@ -383,6 +562,8 @@ export function anApplication(overrides: Partial<ApplicationDetails> = {}): Appl
     retentionEnded: false,
     version: 11,
     history: [{ at: '2026-12-01T09:00:00Z', actorName: 'Sena Specialist', action: 'Added', fromStage: null, toStage: 'Screening', archiveReason: null, rationale: null }],
+    evidence: 'None',
+    evidenceUploadedAt: null,
     ...overrides,
   };
 }

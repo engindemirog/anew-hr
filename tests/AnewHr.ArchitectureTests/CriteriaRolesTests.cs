@@ -26,6 +26,7 @@ public sealed class CriteriaRolesTests
     private static IReadOnlyList<Type> CriteriaTypes() =>
         ApplicationAssembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && t.Namespace?.StartsWith(CriteriaFeature, StringComparison.Ordinal) == true)
+            .Where(t => !CriteriaSuggestionRolesTests.IsSuggestionType(t)) // spec 0014's requests: CriteriaSuggestionRolesTests
             .ToList();
 
     private static IReadOnlyList<Type> CriteriaRequests() => CriteriaTypes().Where(t => typeof(IBaseRequest).IsAssignableFrom(t)).ToList();

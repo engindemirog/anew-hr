@@ -120,8 +120,10 @@ public sealed class AuthApi(HttpClient client)
         }
     }
 
-    public async Task<ApiResult> SendAsync(HttpMethod method, string path, object? body = null, string? accessToken = null, string? cookie = null)
+    /// <param name="cancellationToken">Spec 0014: a request the caller abandons, as a person leaving the screen; the test's own by default.</param>
+    public async Task<ApiResult> SendAsync(HttpMethod method, string path, object? body = null, string? accessToken = null, string? cookie = null, CancellationToken? cancellationToken = null)
     {
+        CancellationToken token = cancellationToken ?? Ct;
         using var request = new HttpRequestMessage(method, path);
         if (body is not null)
         {
@@ -138,9 +140,21 @@ public sealed class AuthApi(HttpClient client)
             request.Headers.Add("Cookie", $"{RefreshCookie.Name}={cookie}");
         }
 
-        using HttpResponseMessage response = await client.SendAsync(request, Ct);
-        string text = await response.Content.ReadAsStringAsync(Ct);
+        using HttpResponseMessage response = await client.SendAsync(request, token);
+        string text = await response.Content.ReadAsStringAsync(token);
         return new ApiResult(response.StatusCode, text, ReadSessionCookie(response), response.Headers.CacheControl?.ToString());
+    }
+
+    /// <summary>Spec 0015: a request with any content (a multipart upload), answering the whole response; the caller disposes it.</summary>
+    public async Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string path, HttpContent? content, string? accessToken)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = content };
+        if (accessToken is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        return await client.SendAsync(request, Ct);
     }
 
     private static string? ReadSessionCookie(HttpResponseMessage response)

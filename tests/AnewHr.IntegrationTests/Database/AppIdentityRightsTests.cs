@@ -21,11 +21,15 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
 {
     private static readonly DateTimeOffset Now = CandidatePersistenceTests.Now;
 
-    /// <summary>The five change-record tables (specs 0005–0010), spec 0011's audit log and spec 0013's engine details.</summary>
+    /// <summary>
+    /// The five change-record tables (specs 0005–0010), spec 0011's audit log, spec 0013's engine details and spec 0014's
+    /// suggestion answers, suggestions and decisions, and spec 0015's CV records.
+    /// </summary>
     private static readonly string[] AppendOnlyTables =
     [
         "user_change_records", "position_change_records", "criterion_change_records", "candidate_change_records",
         "application_change_records", "audit_log_entries", "audit_rationales", "audit_engine_details",
+        "criteria_suggestion_runs", "criteria_suggestions", "criteria_suggestion_decisions", "candidate_cv_records",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -103,6 +107,16 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
 
         AuditLogEntry engineEntry = AuditLogEntry.ForEngine(Guid.CreateVersion7(), admin.TenantId, admin.Id, AuditAction.EngineProviderSaved, Now);
         await bed.StoreAsync(engineEntry, AuditEngineDetail.ForSetupChange(engineEntry, EngineProvider.Anthropic, "claude-opus-5-5"));
+
+        // Spec 0014: one answer with one suggestion (on the draft: "Soon." is its posting) and one decision on it.
+        CriteriaSuggestionRun run = CriteriaSuggestionRun.FromAnswer(
+            Guid.CreateVersion7(), draft, admin.Id, Now, "claude-opus-5-5", "1.0.0/criteria-suggestion-1", [new SuggestedCriterion("Starts soon", CriterionType.Preferred, "Interview", "Soon.")], Guid.CreateVersion7);
+        await bed.StoreAsync(run);
+        await bed.StoreAsync(SuggestionDecision.Dismiss(run.Suggestions.Single(), admin.Id, Now));
+
+        // Spec 0015: one CV record (the record holds no file and no text; the CV row itself is an ordinary table).
+        await bed.StoreAsync(new CandidateCvRecord(
+            Guid.CreateVersion7(), admin.TenantId, admin.Id, candidate.Id, Guid.CreateVersion7(), CandidateCvRecordKind.Uploaded, CvArrival.Upload, CvFormat.Pdf, CvTextState.TextRead, Now));
     }
 
     [Fact]

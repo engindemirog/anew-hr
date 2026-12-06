@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { aCriterion, aPosition, criteriaNamed, meReturns, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
+import { aCriterion, aPosition, aSuggestionRun, criteriaNamed, meReturns, positionOrganization, problem, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -243,5 +243,115 @@ describe('Criterion dialog (spec 0009, AC-1, AC-2, AC-3, AC-9)', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Nasıl doğrulanır' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Vazgeç' })).toBeInTheDocument();
     expect(missingKeys).toEqual([]);
+  });
+});
+
+/** Opens a suggestion's Edit and accept on HR's draft (spec 0014); extra handlers go in front of the organization's. */
+async function openAccept(opener = 'Edit and accept “PostgreSQL”', { version = 100, before = [] as Parameters<typeof server.use> } = {}) {
+  const organization = positionOrganization({ positions: [aPosition({ criteria: TWO, version })], suggestions: { 'p-1': aSuggestionRun() } });
+  server.use(sessionContinues(), meReturns(sena), ...before, ...organization.handlers);
+  const rendered = renderApp(undefined, { route: '/positions/p-1' });
+  const user = userEvent.setup();
+  const button = await screen.findByRole('button', { name: opener });
+  await user.click(button);
+  return { ...rendered, organization, user, opener: button, dialog: await screen.findByRole('dialog') };
+}
+
+const suggestionTexts = () => Array.from(document.querySelectorAll('.suggestion-list .criterion-text'), (e) => e.textContent);
+
+describe('Criterion dialog → Edit and accept suggestion (spec 0014, AC-4, AC-10)', () => {
+  it('opens with the suggestion’s values, accepts the edited ones as a new criterion, and moves focus to the next row’s Accept', async () => {
+    const { organization, user, dialog, container } = await openAccept(undefined, { version: 12 });
+
+    expect(dialog).toHaveAccessibleName('Edit and accept suggestion');
+    const text = within(dialog).getByRole('textbox', { name: 'Criterion' });
+    expect(text).toHaveValue('PostgreSQL');
+    expect(within(dialog).getByRole('radio', { name: 'Nice-to-have' })).toBeChecked();
+    expect(within(dialog).getByRole('textbox', { name: 'How it is verified' })).toHaveValue('Interview, technical part');
+
+    await user.clear(text);
+    await user.type(text, 'PostgreSQL 15');
+    await user.click(within(dialog).getByRole('radio', { name: 'Must-have' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Accept' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(organization.requests).toEqual([
+      { method: 'POST', path: `${POSITIONS_URL}/p-1/criteria-suggestions/s-2/accept`, body: { version: 12, text: 'PostgreSQL 15', type: 'Required', note: 'Interview, technical part' } },
+    ]);
+    expect(texts()).toEqual(['5+ years of backend experience', 'English B2+', 'PostgreSQL 15']);
+    expect(suggestionTexts()).toEqual(['5+ years backend', 'English B2+']);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Accept “English B2+”' })).toHaveFocus());
+    expect(document.querySelector('.suggestions-status')).toHaveTextContent('“PostgreSQL 15” added to the criteria.');
+    expect(rawKeysIn(container)).toEqual([]);
+  });
+
+  it('shows a validation refusal at its field and clears it on edit', async () => {
+    const before = [http.post(`${POSITIONS_URL}/p-1/criteria-suggestions/:sid/accept`, () => problem(400, 'validation', { text: ['validation.too-long'] }))];
+    const { user, dialog } = await openAccept(undefined, { before });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Accept' }));
+
+    const text = await within(dialog).findByRole('textbox', { name: 'Criterion', description: /This is too long: at most 200 characters\./ });
+    expect(text).toHaveAttribute('aria-invalid', 'true');
+    await user.type(text, 'x');
+    expect(text).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('waits while accepting: the button says so and nothing is sent twice', async () => {
+    let sent = 0;
+    const before = [
+      http.post(`${POSITIONS_URL}/p-1/criteria-suggestions/:sid/accept`, async () => {
+        sent += 1;
+        await delay(100);
+        return problem(409, 'criteria-suggestions.decided');
+      }),
+    ];
+    const { user, dialog } = await openAccept(undefined, { before });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Accept' }));
+    const saving = await within(dialog).findByRole('button', { name: 'Accepting…' });
+    await user.click(saving);
+    await within(dialog).findByRole('alert');
+    expect(sent).toBe(1);
+  });
+
+  it.each([
+    ['criteria-suggestions.decided', 'This suggestion was already decided. Reload to see the current suggestions.'],
+    ['criteria-suggestions.replaced', 'This suggestion was replaced by newer suggestions. Reload to see them.'],
+    ['positions.changed', 'Someone else changed this position meanwhile. Nothing was accepted. Reload to see the current criteria.'],
+  ])('explains the refusal %s, and Reload closes the dialog and loads again', async (code, message) => {
+    const before = [http.post(`${POSITIONS_URL}/p-1/criteria-suggestions/:sid/accept`, () => problem(409, code))];
+    const { user, dialog } = await openAccept(undefined, { before });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Accept' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(message);
+    await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(suggestionTexts()).toHaveLength(3);
+  });
+
+  it('cancels with Escape, sends nothing and returns focus to Edit and accept', async () => {
+    const { user, organization, opener } = await openAccept();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(organization.requests).toEqual([]);
+  });
+
+  it('reads in Turkish', async () => {
+    const organization = positionOrganization({ positions: [aPosition({ criteria: TWO })], suggestions: { 'p-1': aSuggestionRun() } });
+    server.use(sessionContinues(), meReturns(sena), ...organization.handlers);
+    const { i18n } = renderApp(undefined, { route: '/positions/p-1' });
+    await i18n.changeLanguage('tr');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '“PostgreSQL” önerisini düzenleyip kabul et' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Öneriyi düzenleyip kabul et');
+    expect(within(dialog).getByRole('button', { name: 'Kabul et' })).toBeInTheDocument();
   });
 });

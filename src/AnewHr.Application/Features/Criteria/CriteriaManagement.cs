@@ -15,12 +15,17 @@ namespace AnewHr.Application.Features.Criteria;
 public sealed class CriteriaManagement(PositionManagement positions, ICriterionChangeLog changeLog, IUnitOfWork unitOfWork, TimeProvider timeProvider)
 {
     /// <param name="criterionId">The criterion the change is about; none when one is added.</param>
+    /// <param name="check">
+    /// What else must hold, with the position's row held, before the version is compared (spec 0014: the suggestion an
+    /// acceptance is about is still decidable); it refuses by throwing.
+    /// </param>
     public Task<PositionDetails> ChangeAsync(
         Guid positionId,
         Guid? criterionId,
         uint version,
         Func<Position, DateTimeOffset, CriterionChange> change,
-        CancellationToken cancellationToken) =>
+        CancellationToken cancellationToken,
+        Func<Position, CancellationToken, Task>? check = null) =>
         unitOfWork.InTransactionAsync(
             async token =>
             {
@@ -33,6 +38,11 @@ public sealed class CriteriaManagement(PositionManagement positions, ICriterionC
                 if (criterionId is { } id && position.FindCriterion(id) is null)
                 {
                     throw new NotFoundException();
+                }
+
+                if (check is not null)
+                {
+                    await check(position, token);
                 }
 
                 positions.RequireVersion(position, version);

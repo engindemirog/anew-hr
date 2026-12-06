@@ -108,5 +108,26 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>There is no engine provider set-up to test (spec 0013, AC-4).</summary>
     public const string EngineProviderNotConfigured = "engine-provider.not-configured";
 
+    /// <summary>Criteria are suggested only from a posting text that is not blank (spec 0014, Requirement 1).</summary>
+    public const string SuggestionPostingEmpty = "criteria-suggestions.posting-empty";
+
+    /// <summary>The suggestion is already accepted or dismissed, also by someone else meanwhile (spec 0014, AC-5).</summary>
+    public const string SuggestionDecided = "criteria-suggestions.decided";
+
+    /// <summary>The suggestion belongs to an earlier answer: a newer one replaced it (spec 0014, AC-6).</summary>
+    public const string SuggestionReplaced = "criteria-suggestions.replaced";
+
+    /// <summary>The candidate already has a CV: replace it instead (spec 0015, Requirement 2, AC-6).</summary>
+    public const string CvAlreadyExists = "cvs.already-exists";
+
+    /// <summary>The CV the screen showed was replaced or removed meanwhile: nothing is changed (spec 0015, Requirement 6).</summary>
+    public const string CvChanged = "cvs.changed";
+
+    /// <summary>The candidate's retention end has passed: a CV is only removed, never uploaded, replaced, shown or downloaded (spec 0015, Requirement 6).</summary>
+    public const string CvRetentionEnded = "cvs.retention-ended";
+
+    /// <summary>The CV has no masked evidence text: no text was found in it (spec 0015, Requirement 3).</summary>
+    public const string CvNoText = "cvs.no-text";
+
     public string Code { get; } = code;
 }

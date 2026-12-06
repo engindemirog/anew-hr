@@ -1,5 +1,6 @@
 import type { ApiClient } from '../auth/apiClient';
 import type { ApplicationStage } from './candidateApi';
+import type { CvEvidenceState } from './cvApi';
 import { POSITIONS_URL, type PositionStatus } from './positionBadges';
 
 export const APPLICATIONS_URL = '/api/v1/applications';
@@ -61,6 +62,9 @@ export interface ApplicationDetails {
   /** Sent back with every decision: one from an older view is refused as changed meanwhile (Requirement 2). */
   version: number;
   history: HistoryLine[];
+  /** Spec 0015: whether a CV is on file and its text was read, with its upload time; never its content. */
+  evidence: CvEvidenceState;
+  evidenceUploadedAt: string | null;
 }
 
 export const pipelineUrl = (positionId: string) => `${POSITIONS_URL}/${encodeURIComponent(positionId)}/pipeline`;
