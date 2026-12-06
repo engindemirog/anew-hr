@@ -1,0 +1,61 @@
+{
+  "cv": "data-engineer-en-residual.txt",
+  "criteria": 3,
+  "description": "BASELINE, not a desired behaviour (review round 1 I-1, B-139): the masked CV keeps a protected residual in prose (family and health) and the answer quotes it as the passage of a Not met. Today the server accepts that passage because it is in the masked text; no server guard drops it. Update this expectation when B-139 lands.",
+  "answer": {
+    "rows": [
+      {
+        "criterionNumber": 1,
+        "verdict": "met",
+        "explanation": "Built a Kafka and Spark streaming pipeline.",
+        "passages": [
+          "Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."
+        ]
+      },
+      {
+        "criterionNumber": 2,
+        "verdict": "notMet",
+        "explanation": "The CV shows a break in the career.",
+        "passages": [
+          "Took a career break in 2021 to care for my two children while recovering from back surgery."
+        ]
+      },
+      {
+        "criterionNumber": 3,
+        "verdict": "met",
+        "explanation": "Python is listed among the skills.",
+        "passages": [
+          "Python, SQL, Airflow, dbt"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "readable": true,
+    "covers": true,
+    "satisfies": true,
+    "rows": [
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "NotMet",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      },
+      {
+        "shown": "Met",
+        "pages": [
+          1
+        ],
+        "dropped": 0
+      }
+    ]
+  }
+}

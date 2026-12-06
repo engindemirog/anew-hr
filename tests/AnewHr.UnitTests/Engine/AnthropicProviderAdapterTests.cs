@@ -152,6 +152,98 @@ public sealed class AnthropicProviderAdapterTests
     }
 
     /// <summary>
+    /// Spec 0016, AC-3, on the wire: the match matrix's request holds, apart from the fixed instructions, only the masked
+    /// pages, the criteria and the explanation language; the answer's schema lists one row shape and the three exact verdicts.
+    /// </summary>
+    [Fact]
+    public async Task S0016_AC3_the_match_request_holds_the_masked_pages_the_criteria_and_the_language_as_its_only_data()
+    {
+        var bed = new EngineTestBed();
+        bed.Seed(bed.AdminA);
+        var gateway = new EngineGateway(bed.Actor, bed.Store, bed.Protector, [Adapter], bed.Store, bed.Store, bed.ProductVersion, bed.Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<EngineGateway>.Instance);
+        _handler.Script.Enqueue(_ => (HttpStatusCode.OK, MessageAnswer(
+            """{"rows":[{"criterionNumber":1,"verdict":"met","explanation":"x","passages":["Six years of C#"]},{"criterionNumber":2,"verdict":"uncertain","explanation":"y","passages":[]}]}""")));
+
+        EngineResult<Application.Features.MatchAssessments.MatchAssessmentAnswer> result =
+            await gateway.RunAsync(MatchAssessmentTasks.Assess, MatchAssessments.MatchGatewayCheckTests.Input("tr"), Ct);
+
+        result.IsAnswered.ShouldBeTrue();
+        result.EngineVersion.ShouldBe("1.4.0+0123abc/match-1");
+        using JsonDocument body = JsonDocument.Parse(_handler.Requests.ShouldHaveSingleItem().Body!);
+        JsonElement root = body.RootElement;
+        string system = root.GetProperty("system").ValueKind == JsonValueKind.String
+            ? root.GetProperty("system").GetString()!
+            : string.Concat(root.GetProperty("system").EnumerateArray().Select(b => b.GetProperty("text").GetString()));
+        system.ShouldBe(MatchAssessmentTasks.Assess.Instructions);
+        system.ShouldNotContain("Six years");
+
+        JsonElement message = root.GetProperty("messages").EnumerateArray().ShouldHaveSingleItem();
+        string user = message.GetProperty("content").ValueKind == JsonValueKind.String
+            ? message.GetProperty("content").GetString()!
+            : string.Concat(message.GetProperty("content").EnumerateArray().Select(b => b.GetProperty("text").GetString()));
+        string data = user[(user.IndexOf("<data>\n", StringComparison.Ordinal) + 7)..user.LastIndexOf("\n</data>", StringComparison.Ordinal)];
+        using JsonDocument document = JsonDocument.Parse(data);
+        document.RootElement.EnumerateObject().Select(p => p.Name).ShouldBe(["cvPages", "criteria", "explanationLanguage"]);
+        document.RootElement.GetProperty("explanationLanguage").GetString().ShouldBe("tr");
+        user.Replace(data, string.Empty, StringComparison.Ordinal).ShouldBe(EngineGateway.DataPreamble + "\n<data>\n\n</data>", "nothing else in the user text");
+
+        JsonElement schema = root.GetProperty("output_config").GetProperty("format").GetProperty("schema");
+        schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ShouldBe(["rows"]);
+        JsonElement row = schema.GetProperty("properties").GetProperty("rows").GetProperty("items");
+        row.GetProperty("additionalProperties").GetBoolean().ShouldBeFalse();
+        row.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ShouldBe(["criterionNumber", "verdict", "explanation", "passages"], ignoreOrder: true);
+        row.GetProperty("properties").GetProperty("verdict").GetProperty("enum").EnumerateArray().Select(e => e.GetString()).ShouldBe(["met", "notMet", "uncertain"]);
+    }
+
+    /// <summary>
+    /// Spec 0018, AC-3, on the wire: the interview kit's request holds, apart from the fixed instructions, only the
+    /// <i>Uncertain</i> criteria (number, text, type, note, explanation, evidence passages) and the question language; the
+    /// answer's schema lists one suggestion shape of three fields.
+    /// </summary>
+    [Fact]
+    public async Task S0018_AC3_the_kit_request_holds_the_uncertain_criteria_their_evidence_and_the_language_as_its_only_data()
+    {
+        var bed = new EngineTestBed();
+        bed.Seed(bed.AdminA);
+        var gateway = new EngineGateway(bed.Actor, bed.Store, bed.Protector, [Adapter], bed.Store, bed.Store, bed.ProductVersion, bed.Time, Microsoft.Extensions.Logging.Abstractions.NullLogger<EngineGateway>.Instance);
+        _handler.Script.Enqueue(_ => (HttpStatusCode.OK, MessageAnswer("""{"suggestions":[{"criterionNumber":2,"question":"How large was the team?","listenFor":"Names a team size."}]}""")));
+        Application.Features.InterviewKits.InterviewQuestionInput input = Application.Features.InterviewKits.InterviewQuestionInput.Of(
+            [InterviewKits.UncertainRowsTests.Row(2, Domain.CandidateEngine.MatchVerdict.Uncertain, null, "Team leadership", "The CV names no team size.", "Led a team of engineers.")], "en");
+
+        EngineResult<Application.Features.InterviewKits.InterviewQuestionAnswer> result = await gateway.RunAsync(InterviewQuestionTasks.Suggest, input, Ct);
+
+        result.IsAnswered.ShouldBeTrue();
+        result.EngineVersion.ShouldBe("1.4.0+0123abc/kit-1");
+        using JsonDocument body = JsonDocument.Parse(_handler.Requests.ShouldHaveSingleItem().Body!);
+        JsonElement root = body.RootElement;
+        string system = root.GetProperty("system").ValueKind == JsonValueKind.String
+            ? root.GetProperty("system").GetString()!
+            : string.Concat(root.GetProperty("system").EnumerateArray().Select(b => b.GetProperty("text").GetString()));
+        system.ShouldBe(InterviewQuestionTasks.Suggest.Instructions);
+
+        JsonElement message = root.GetProperty("messages").EnumerateArray().ShouldHaveSingleItem();
+        string user = message.GetProperty("content").ValueKind == JsonValueKind.String
+            ? message.GetProperty("content").GetString()!
+            : string.Concat(message.GetProperty("content").EnumerateArray().Select(b => b.GetProperty("text").GetString()));
+        string data = user[(user.IndexOf("<data>\n", StringComparison.Ordinal) + 7)..user.LastIndexOf("\n</data>", StringComparison.Ordinal)];
+        using JsonDocument document = JsonDocument.Parse(data);
+        document.RootElement.EnumerateObject().Select(p => p.Name).ShouldBe(["criteria", "questionLanguage"]);
+        JsonElement criterion = document.RootElement.GetProperty("criteria").EnumerateArray().ShouldHaveSingleItem();
+        criterion.EnumerateObject().Select(p => p.Name).ShouldBe(["number", "text", "type", "note", "explanation", "evidence"]);
+        (criterion.GetProperty("number").GetInt32(), criterion.GetProperty("text").GetString(), criterion.GetProperty("explanation").GetString())
+            .ShouldBe((2, "Team leadership 2", "The CV names no team size."));
+        criterion.GetProperty("evidence").EnumerateArray().Select(e => e.GetString()).ShouldBe(["Led a team of engineers."]);
+        document.RootElement.GetProperty("questionLanguage").GetString().ShouldBe("en");
+        user.Replace(data, string.Empty, StringComparison.Ordinal).ShouldBe(EngineGateway.DataPreamble + "\n<data>\n\n</data>", "nothing else in the user text");
+
+        JsonElement schema = root.GetProperty("output_config").GetProperty("format").GetProperty("schema");
+        schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ShouldBe(["suggestions"]);
+        JsonElement item = schema.GetProperty("properties").GetProperty("suggestions").GetProperty("items");
+        item.GetProperty("additionalProperties").GetBoolean().ShouldBeFalse();
+        item.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ShouldBe(["criterionNumber", "question", "listenFor"], ignoreOrder: true);
+    }
+
+    /// <summary>
     /// Review round 1, M-1, on the wire: the converter asks for medium effort explicitly (the SDK sends it as
     /// <c>output_config.effort</c> beside the answer's format, with adaptive thinking, the only thinking mode Claude
     /// Opus 5.5 and Claude Sonnet 5.5 accept) within a 16,000-token limit of a non-streaming call.

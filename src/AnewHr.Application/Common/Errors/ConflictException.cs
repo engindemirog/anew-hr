@@ -117,5 +117,77 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The suggestion belongs to an earlier answer: a newer one replaced it (spec 0014, AC-6).</summary>
     public const string SuggestionReplaced = "criteria-suggestions.replaced";
 
+    /// <summary>The candidate already has a CV: replace it instead (spec 0015, Requirement 2, AC-6).</summary>
+    public const string CvAlreadyExists = "cvs.already-exists";
+
+    /// <summary>The CV the screen showed was replaced or removed meanwhile: nothing is changed (spec 0015, Requirement 6).</summary>
+    public const string CvChanged = "cvs.changed";
+
+    /// <summary>The candidate's retention end has passed: a CV is only removed, never uploaded, replaced, shown or downloaded (spec 0015, Requirement 6).</summary>
+    public const string CvRetentionEnded = "cvs.retention-ended";
+
+    /// <summary>The CV has no masked evidence text: no text was found in it (spec 0015, Requirement 3).</summary>
+    public const string CvNoText = "cvs.no-text";
+
+    /// <summary>The application is archived: it is not assessed (spec 0016, Requirement 3).</summary>
+    public const string MatchArchived = "match.archived";
+
+    /// <summary>The candidate's retention end has passed: no assessment, no evidence shown (spec 0016, Requirements 3 and 6).</summary>
+    public const string MatchRetentionEnded = "match.retention-ended";
+
+    /// <summary>Only an application of an Open position is assessed (spec 0016, Requirement 3).</summary>
+    public const string MatchPositionNotOpen = "match.position-not-open";
+
+    /// <summary>The position has no criteria to assess against (spec 0016, Requirement 3).</summary>
+    public const string MatchNoCriteria = "match.no-criteria";
+
+    /// <summary>The candidate has no CV (spec 0016, Requirement 3).</summary>
+    public const string MatchNoCv = "match.no-cv";
+
+    /// <summary>The candidate's CV has no text to read (spec 0016, Requirement 3).</summary>
+    public const string MatchNoText = "match.no-text";
+
+    /// <summary>An assessment of the application is already running (spec 0016, Requirement 3, AC-4).</summary>
+    public const string MatchRunning = "match.running";
+
+    /// <summary>
+    /// What the request rests on changed meanwhile: the CV, the position or the application changed during the engine call,
+    /// or a human verdict targets an assessment that is no longer the newest or whose evidence was deleted (spec 0016, AC-6).
+    /// </summary>
+    public const string MatchChanged = "match.changed";
+
+    /// <summary>The application is archived: no questions are suggested, decided, added or removed and no scorecard is recorded (spec 0018).</summary>
+    public const string KitArchived = "kit.archived";
+
+    /// <summary>The candidate's retention end has passed: nothing of the kit is shown or recorded (spec 0018, Requirement 8).</summary>
+    public const string KitRetentionEnded = "kit.retention-ended";
+
+    /// <summary>Questions are suggested only for an application of an <i>Open</i> position (spec 0018, Requirement 3).</summary>
+    public const string KitPositionNotOpen = "kit.position-not-open";
+
+    /// <summary>The application has no match assessment yet (spec 0018, Requirement 3).</summary>
+    public const string KitNoAssessment = "kit.no-assessment";
+
+    /// <summary>The newest assessment's evidence was deleted with its CV (spec 0018, Requirement 3).</summary>
+    public const string KitEvidenceDeleted = "kit.evidence-deleted";
+
+    /// <summary>No row of the newest assessment is <i>Uncertain</i> as a person sees it (spec 0018, Requirement 3).</summary>
+    public const string KitNoUncertain = "kit.no-uncertain";
+
+    /// <summary>A question request for the application is already running (spec 0018, Requirement 3, AC-4).</summary>
+    public const string KitRunning = "kit.running";
+
+    /// <summary>What the request rests on changed meanwhile (spec 0018): the assessment, CV, application, a question or a scorecard.</summary>
+    public const string KitChanged = "kit.changed";
+
+    /// <summary>The suggestion was already decided (spec 0018, AC-6).</summary>
+    public const string KitDecided = "kit.decided";
+
+    /// <summary>The suggestion belongs to an earlier answer: a newer one replaced it (spec 0018, AC-5, AC-6).</summary>
+    public const string KitReplaced = "kit.replaced";
+
+    /// <summary>The kit already holds 40 questions (spec 0018, Limits).</summary>
+    public const string KitFull = "kit.full";
+
     public string Code { get; } = code;
 }

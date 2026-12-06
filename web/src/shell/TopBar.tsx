@@ -36,7 +36,7 @@ export function TopBar({ user, menuOpen, menuControls, menuButtonRef, onMenuTogg
         ? t('engineProvider.nav')
       : pathname.startsWith('/security')
         ? t('nav.security')
-        : /^\/positions\/[^/]+\/pipeline$/.test(pathname) || pathname.startsWith('/applications')
+        : /^\/positions\/[^/]+\/(pipeline|compare)$/.test(pathname) || pathname.startsWith('/applications')
           ? t('pipeline.nav')
           : pathname.startsWith('/positions')
             ? t('recruiting.nav')

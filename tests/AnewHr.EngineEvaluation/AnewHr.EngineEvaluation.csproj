@@ -11,5 +11,8 @@
   <ItemGroup>
     <None Include="Postings\*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Replays\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="MaskedCvs\*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="MatchReplays\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="KitReplays\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

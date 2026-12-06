@@ -68,4 +68,16 @@ internal sealed class PipelineRepository(AnewHrDbContext context) : IPipelineRep
         .. await new ApplicationChangeLog(context).AddedAsync(applicationId, cancellationToken),
         .. await new AuditLog(context).HistoryAsync(applicationId, cancellationToken),
     ];
+
+    /// <summary>Spec 0015: the CV row's text state and upload time only; its sealed parts are never read here.</summary>
+    public async Task<(CvEvidenceState State, DateTimeOffset? UploadedAt)> EvidenceAsync(Guid candidateId, CancellationToken cancellationToken)
+    {
+        var cv = await context.CandidateCvs.AsNoTracking()
+            .Where(c => c.CandidateId == candidateId)
+            .Select(c => new { c.TextState, c.UploadedAt })
+            .SingleOrDefaultAsync(cancellationToken);
+        return cv is null
+            ? (CvEvidenceState.None, null)
+            : (cv.TextState == CvTextState.TextRead ? CvEvidenceState.TextRead : CvEvidenceState.NoTextFound, cv.UploadedAt);
+    }
 }

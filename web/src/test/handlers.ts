@@ -11,8 +11,12 @@ import { CANDIDATES_URL, NEXT_CONSENT, type CandidateDetails, type ConsentStatus
 import { APPLICATIONS_URL, nextStage, previousStage, rationaleLength, type ApplicationDetails, type ArchiveReason, type PipelineCard } from '../pages/pipelineApi';
 import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
+import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
 import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
+import type { Finding, InterviewKitView, KitCriterion, KitQuestion, KitSuggestion, ScorecardView } from '../pages/kitApi';
+import { noteLength, VERDICTS, type MatchAssessmentDetails, type MatchAssessmentView, type MatchRow, type Verdict } from '../pages/matchApi';
+import type { ComparisonCell, ComparisonColumn, ComparisonCriterion, ComparisonView } from '../pages/comparisonApi';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
 export const sam: CurrentUser = { fullName: 'Sam Staff', email: 'sam@acme.test', role: 'Employee', organizationName: 'Acme' };
@@ -381,8 +385,9 @@ export function aMaskedApplication(overrides: Partial<MaskedApplication> = {}): 
  * checks the position (from `positions`) is Open and not applied to already. Tests that need another
  * refusal put their own handler in front.
  */
-export function candidateOrganization({ candidates = [aCandidate()], positions = [] as PositionDetails[] } = {}) {
+export function candidateOrganization({ candidates = [aCandidate()], positions = [] as PositionDetails[], cvs = {} as Record<string, CvView> } = {}) {
   let rows = candidates.map((c) => ({ ...c, applications: [...c.applications] }));
+  const files: Record<string, CvView> = { ...cvs };
   const requests: Array<{ method: string; path: string; body: unknown }> = [];
   const find = (id: unknown) => rows.find((c) => c.id === id);
   const replace = (next: CandidateDetails) => {
@@ -392,7 +397,9 @@ export function candidateOrganization({ candidates = [aCandidate()], positions =
   return {
     rows: () => rows,
     requests,
+    cvs: () => files,
     handlers: [
+      ...cvHandlers(files, (id) => find(id), requests),
       http.get(CANDIDATES_URL, () =>
         HttpResponse.json({
           candidates: rows.map(({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded }) => ({ id, businessId, fullName, source, consentStatus, retentionEndsOn, retentionEnded })),
@@ -440,6 +447,104 @@ export function candidateOrganization({ candidates = [aCandidate()], positions =
   };
 }
 
+// Spec 0015: a candidate's CV.
+
+/** A CV on file as its card receives it; any field can be overridden. */
+export function aCv(overrides: Partial<CvView> = {}): CvView {
+  return {
+    cvId: 'cv-1',
+    format: 'Pdf',
+    sizeBytes: 250_880,
+    pageCount: 2,
+    uploadedAt: '2026-12-04T10:00:00Z',
+    uploadedByName: 'Sena Specialist',
+    textState: 'TextRead',
+    ...overrides,
+  };
+}
+
+/** The masked evidence text of a two-page PDF: markers, line breaks and markup as written. */
+export const anEvidenceText = (cvId = 'cv-1'): CvEvidenceText => ({
+  cvId,
+  format: 'Pdf',
+  sections: [
+    { number: 1, text: '[name] [name]\nKıdemli Muhasebe Uzmanı\n[e-mail] · [phone]' },
+    { number: 2, text: 'Beceriler: SAP FI, <b>IFRS</b>\nDiller: İngilizce (C1)' },
+  ],
+});
+
+/**
+ * The CV endpoints over `files` (candidate id → CV): one CV per candidate, replace and remove only of the CV shown,
+ * nothing but removal after the retention end. A new file is a PDF of two pages read, or a DOCX by its name.
+ */
+function cvHandlers(files: Record<string, CvView>, find: (id: unknown) => CandidateDetails | undefined, requests: Array<{ method: string; path: string; body: unknown }>) {
+  let next = Object.keys(files).length + 1;
+  const answer = (candidate: CandidateDetails): CandidateCv => {
+    const cv = files[candidate.id];
+    return { candidateId: candidate.id, retentionEnded: candidate.retentionEnded, cvId: cv?.cvId ?? null, cv: cv && !candidate.retentionEnded ? cv : null };
+  };
+  const stored = async (request: Request): Promise<CvView> => {
+    // Read as text: the test runtime's multipart parser does not take jsdom's File (test/formDataFetch.ts).
+    const body = await request.text();
+    const name = /name="file"; filename="([^"]*)"/.exec(body)?.[1] ?? '';
+    const content = body.slice(body.indexOf('\r\n\r\n') + 4, body.lastIndexOf('\r\n--'));
+    const docx = name.endsWith('.docx');
+    const file = { size: new TextEncoder().encode(content).length };
+    return aCv({ cvId: `cv-${++next}`, format: docx ? 'Docx' : 'Pdf', pageCount: docx ? null : 2, sizeBytes: file.size, uploadedAt: '2026-12-05T09:00:00Z' });
+  };
+  return [
+    http.get(`${CANDIDATES_URL}/:id/cv`, ({ params }) => {
+      const candidate = find(params.id);
+      return candidate ? HttpResponse.json(answer(candidate)) : problem(404, 'not-found');
+    }),
+    http.post(`${CANDIDATES_URL}/:id/cv`, async ({ params, request }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/cv`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (files[candidate.id]) return problem(409, 'cvs.already-exists');
+      files[candidate.id] = await stored(request);
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.post(`${CANDIDATES_URL}/:id/cv/:cvId/replace`, async ({ params, request }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'POST', path: `${CANDIDATES_URL}/${String(params.id)}/cv/${String(params.cvId)}/replace`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (files[candidate.id]?.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      files[candidate.id] = await stored(request);
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.delete(`${CANDIDATES_URL}/:id/cv/:cvId`, ({ params }) => {
+      const candidate = find(params.id);
+      requests.push({ method: 'DELETE', path: `${CANDIDATES_URL}/${String(params.id)}/cv/${String(params.cvId)}`, body: null });
+      if (!candidate) return problem(404, 'not-found');
+      if (files[candidate.id]?.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      delete files[candidate.id];
+      return HttpResponse.json(answer(candidate));
+    }),
+    http.get(`${CANDIDATES_URL}/:id/cv/:cvId/evidence-text`, ({ params }) => {
+      const candidate = find(params.id);
+      const cv = candidate && files[candidate.id];
+      if (!candidate || !cv) return problem(404, 'not-found');
+      if (cv.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      if (candidate.retentionEnded) return problem(409, 'cvs.retention-ended');
+      if (cv.textState === 'NoTextFound') return problem(409, 'cvs.no-text');
+      return HttpResponse.json(anEvidenceText(cv.cvId));
+    }),
+    http.get(`${CANDIDATES_URL}/:id/cv/:cvId/original`, ({ params }) => {
+      const candidate = find(params.id);
+      const cv = candidate && files[candidate.id];
+      if (!candidate || !cv) return problem(404, 'not-found');
+      if (cv.cvId !== params.cvId) return problem(409, 'cvs.changed');
+      const name = `${candidate.businessId}-cv.${cv.format === 'Pdf' ? 'pdf' : 'docx'}`;
+      return new HttpResponse('%PDF-1.4 synthetic', {
+        headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename=${name}; filename*=UTF-8''${name}` },
+      });
+    }),
+  ];
+}
+
 // Spec 0011: the pipeline and its decisions.
 
 /** An application as its Application screen receives it (masked); any field can be overridden. */
@@ -460,6 +565,8 @@ export function anApplication(overrides: Partial<ApplicationDetails> = {}): Appl
     retentionEnded: false,
     version: 11,
     history: [{ at: '2026-12-01T09:00:00Z', actorName: 'Sena Specialist', action: 'Added', fromStage: null, toStage: 'Screening', archiveReason: null, rationale: null }],
+    evidence: 'None',
+    evidenceUploadedAt: null,
     ...overrides,
   };
 }
@@ -531,6 +638,16 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
       http.get(`${APPLICATIONS_URL}/:id`, ({ params }) => {
         const row = find(params.id);
         return row ? HttpResponse.json(row) : problem(404, 'not-found');
+      }),
+      // Spec 0018: an empty interview kit, unless a test brings its own kit handlers first.
+      http.get(`${APPLICATIONS_URL}/:id/interview-kit`, ({ params }) => {
+        const row = find(params.id);
+        return row ? HttpResponse.json(emptyKit(row.id, row.candidateBusinessId)) : problem(404, 'not-found');
+      }),
+      // Spec 0016: an application nobody assessed yet, unless a test brings its own match handlers first.
+      http.get(`${APPLICATIONS_URL}/:id/match-assessment`, ({ params }) => {
+        const row = find(params.id);
+        return row ? HttpResponse.json(notAssessed(row.id, row.candidateBusinessId)) : problem(404, 'not-found');
       }),
       http.post(`${APPLICATIONS_URL}/:id/moves`, async ({ params, request }) => {
         const { row, body, refused } = await decide(params, request, 'moves');
@@ -634,6 +751,417 @@ export function engineOrganization(initial?: Partial<EngineProviderSetup>) {
         if (changed(body.version)) return problem(409, 'engine-provider.changed');
         bump({ lastTestOutcome: outcome, lastTestedAt: '2026-12-05T11:00:00Z' });
         return HttpResponse.json({ outcome, testedAt: '2026-12-05T11:00:00Z', kept: true });
+      }),
+    ],
+  };
+}
+
+// Spec 0016: the match matrix of an application.
+
+/** An application nobody has assessed, with the reason a new assessment cannot be asked now, if any. */
+export const notAssessed = (applicationId = 'app-1', candidateBusinessId = 'A-0001', unavailable: MatchAssessmentView['unavailable'] = null): MatchAssessmentView => ({
+  applicationId,
+  candidateBusinessId,
+  unavailable,
+  assessment: null,
+});
+
+/** A row of Screen 1, met on a page-2 passage by default; any field can be overridden. */
+export function aMatchRow(overrides: Partial<MatchRow> = {}): MatchRow {
+  return {
+    criterionId: 'c-1',
+    place: 1,
+    criterionText: '5+ years of backend development in C#',
+    criterionType: 'Required',
+    verdict: 'Met',
+    passageNotFound: false,
+    explanation: 'Six years of backend work in C# are listed.',
+    passages: [{ text: 'Backend developer, C# and .NET (2018 – 2024)', page: 2 }],
+    humanVerdict: null,
+    ...overrides,
+  };
+}
+
+/** The usual rows: met, uncertain (no passage found), not met. */
+export const MATCH_ROWS: MatchRow[] = [
+  aMatchRow(),
+  aMatchRow({ criterionId: 'c-2', place: 2, criterionText: 'Kubernetes in production', verdict: 'Uncertain', passageNotFound: true, explanation: 'A container platform is named without a project.', passages: [] }),
+  aMatchRow({ criterionId: 'c-3', place: 3, criterionText: 'React experience', criterionType: 'Preferred', verdict: 'NotMet', explanation: 'Only server-side work is listed.', passages: [{ text: 'Front end: none', page: 1 }] }),
+];
+
+const summaryOf = (rows: MatchRow[]) => {
+  const shown = rows.map((r) => r.humanVerdict?.verdict ?? r.verdict);
+  return { met: shown.filter((v) => v === 'Met').length, total: rows.length, uncertain: shown.filter((v) => v === 'Uncertain').length, byPerson: rows.filter((r) => r.humanVerdict).length };
+};
+
+/** An assessment as the card receives it; the summary follows the rows unless given. */
+export function anAssessment(overrides: Partial<MatchAssessmentDetails> = {}): MatchAssessmentDetails {
+  const rows = overrides.rows ?? MATCH_ROWS;
+  return {
+    id: 'ma-1',
+    model: 'claude-opus-5-5',
+    engineVersion: '1.4.0/match-1',
+    earlierEngineVersion: false,
+    assessedAt: '2026-12-05T09:30:00Z',
+    assessedBy: 'Sena Specialist',
+    evidence: 'Present',
+    summary: summaryOf(rows),
+    rows,
+    ...overrides,
+  };
+}
+
+export const assessedView = (assessment: MatchAssessmentDetails = anAssessment(), unavailable: MatchAssessmentView['unavailable'] = null): MatchAssessmentView => ({
+  ...notAssessed('app-1', 'A-0001', unavailable),
+  assessment,
+});
+
+/**
+ * The match API of one application (spec 0016): the read answers the current view; each assessment request takes the
+ * next scripted answer (a view to show, or a response such as a refusal), else assesses with {@link anAssessment}; a
+ * human verdict is checked as the server checks it (verdict, note 10–1000 characters, newest assessment) and recorded
+ * on its row. Every request is recorded.
+ */
+export function matchOrganization({ view = notAssessed(), script = [] as Array<MatchAssessmentView | Response | (() => Promise<Response>)> } = {}) {
+  let current = view;
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  return {
+    get view() {
+      return current;
+    },
+    script,
+    requests,
+    handlers: [
+      http.get(`${APPLICATIONS_URL}/:id/match-assessment`, ({ request }) => {
+        requests.push({ method: 'GET', url: new URL(request.url).pathname, body: null });
+        return HttpResponse.json(current);
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/match-assessments`, async ({ request }) => {
+        requests.push({ method: 'POST', url: new URL(request.url).pathname, body: await request.json() });
+        const next = script.shift() ?? assessedView(anAssessment({ id: `ma-${requests.length}` }));
+        if (typeof next === 'function') return next();
+        if (next instanceof Response) return next;
+        current = next;
+        return HttpResponse.json(current);
+      }),
+      http.post('/api/v1/match-assessments/:assessmentId/criteria/:criterionId/human-verdicts', async ({ params, request }) => {
+        const body = (await request.json()) as { verdict: unknown; note: unknown };
+        requests.push({ method: 'POST', url: new URL(request.url).pathname, body });
+        const errors: Record<string, string[]> = {};
+        if (!VERDICTS.includes(body.verdict as Verdict)) errors.verdict = ['match.verdict-required'];
+        const length = typeof body.note === 'string' ? noteLength(body.note) : 0;
+        if (length < 10 || length > 1000) errors.note = ['match.note-length'];
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        const assessment = current.assessment;
+        if (!assessment || assessment.id !== params.assessmentId || assessment.evidence !== 'Present') return problem(409, 'match.changed');
+        const rows = assessment.rows.map((row) =>
+          row.criterionId === params.criterionId
+            ? { ...row, humanVerdict: { verdict: body.verdict as Verdict, note: String(body.note).trim(), actorName: 'Mert Manager', at: '2026-12-05T10:00:00Z' } }
+            : row,
+        );
+        current = { ...current, assessment: { ...assessment, rows, summary: summaryOf(rows) } };
+        return HttpResponse.json(current);
+      }),
+    ],
+  };
+}
+
+/** A 503 engine-unavailable answer with its reason (spec 0014). */
+export const engineUnavailable = (reason: string) =>
+  HttpResponse.json({ status: 503, title: 'engine-unavailable', code: 'engine-unavailable', reason }, { status: 503 });
+
+// Spec 0018: the interview kit and scorecards of an application.
+
+/** An interview kit with no question, no suggestion and no scorecard; HR may not ask yet (no assessment). */
+export const emptyKit = (applicationId = 'app-1', candidateBusinessId = 'A-0001'): InterviewKitView => ({
+  applicationId,
+  candidateBusinessId,
+  archived: false,
+  retentionEnded: false,
+  suggest: { unavailable: 'NoAssessment', uncertain: 0 },
+  run: null,
+  criteria: [],
+  kitCount: 0,
+  scorecards: [],
+  myScorecardId: null,
+});
+
+/** A kit question; any field can be overridden. */
+export const aKitQuestion = (overrides: Partial<KitQuestion> = {}): KitQuestion => ({
+  id: 'q-1',
+  question: 'Which clusters did you run in production, and how large were they?',
+  listenFor: 'Names the cluster size, the upgrades and an incident.',
+  origin: 'EngineAccepted',
+  addedBy: 'Sena Specialist',
+  addedAt: '2026-12-05T09:40:00Z',
+  ...overrides,
+});
+
+/** An engine suggestion; any field can be overridden. */
+export const aKitSuggestion = (overrides: Partial<KitSuggestion> = {}): KitSuggestion => ({
+  id: 's-1',
+  question: 'How did you roll out a change to a production cluster?',
+  listenFor: 'Describes the rollout steps and how they checked it.',
+  ...overrides,
+});
+
+/** The criteria of the usual match rows (Required met, Required uncertain, Preferred not met), none with a question. */
+export const KIT_CRITERIA: KitCriterion[] = [
+  { criterionId: 'c-1', place: 1, text: '5+ years of backend development in C#', type: 'Required', verdict: 'Met', questions: [], suggestions: [] },
+  { criterionId: 'c-2', place: 2, text: 'Kubernetes in production', type: 'Required', verdict: 'Uncertain', questions: [], suggestions: [] },
+  { criterionId: 'c-3', place: 3, text: 'React experience', type: 'Preferred', verdict: 'NotMet', questions: [], suggestions: [] },
+];
+
+/** HR's kit of the usual criteria: questions and suggestions on criterion c-2 as given, one uncertain criterion. */
+export function aKit({ questions = [] as KitQuestion[], suggestions = [] as KitSuggestion[], overrides = {} as Partial<InterviewKitView> } = {}): InterviewKitView {
+  const criteria = KIT_CRITERIA.map((c) => (c.criterionId === 'c-2' ? { ...c, questions, suggestions } : c));
+  return {
+    ...emptyKit(),
+    suggest: { unavailable: null, uncertain: 1 },
+    run:
+      suggestions.length > 0
+        ? { id: 'run-1', model: 'claude-opus-5-5', suggestedAt: '2026-12-05T09:35:00Z', suggestedBy: 'Sena Specialist', kept: suggestions.length, setAsideByRules: 0, setAsideProtected: 0, undecided: suggestions.length, fromEarlierAssessment: false }
+        : null,
+    criteria,
+    kitCount: criteria.reduce((sum, c) => sum + c.questions.length, 0),
+    ...overrides,
+  };
+}
+
+// Spec 0017: the comparison of a position's applications.
+
+/** The rows of a comparison, as the position holds them now (Must-have first): the criteria of {@link MATCH_ROWS}. */
+export const COMPARISON_CRITERIA: ComparisonCriterion[] = MATCH_ROWS.map((row) => ({ id: row.criterionId, text: row.criterionText, type: row.criterionType }));
+
+/** The cells of a card's rows: a person's newest verdict over the engine's shown one, the row itself as evidence. */
+export const cellsOf = (rows: MatchRow[]): ComparisonCell[] =>
+  rows.map((row) => ({ criterionId: row.criterionId, verdict: row.humanVerdict?.verdict ?? row.verdict, byPerson: row.humanVerdict !== null, evidence: row }));
+
+/** An assessed column of an application (its masked card), with the usual rows; any field can be overridden. */
+export function aColumn(application: ApplicationDetails, overrides: Partial<ComparisonColumn> = {}): ComparisonColumn {
+  return {
+    applicationId: application.id,
+    candidateBusinessId: application.candidateBusinessId,
+    stage: application.stage,
+    archived: application.archived,
+    state: 'Assessed',
+    earlierEngineVersion: false,
+    summary: summaryOf(MATCH_ROWS),
+    cells: cellsOf(MATCH_ROWS),
+    ...overrides,
+  };
+}
+
+/** The kit as a Hiring Manager reads it: no suggest state, no run, no suggestion. */
+export const asHiringManager = (view: InterviewKitView): InterviewKitView => ({
+  ...view,
+  suggest: null,
+  run: null,
+  criteria: view.criteria.map((c) => ({ ...c, suggestions: [] })),
+});
+
+/** Line feed, carriage return, next line, line separator, paragraph separator (as the server counts them). */
+const LINE_BREAKS = [0x0a, 0x0d, 0x85, 0x2028, 0x2029];
+
+const textError = (text: unknown, min: number, max: number, optional: boolean): string | undefined => {
+  if (optional && (typeof text !== 'string' || text.trim() === '')) return undefined;
+  if (typeof text !== 'string') return 'length';
+  if ([...text].some((c) => LINE_BREAKS.includes(c.codePointAt(0)!))) return 'line-break';
+  const length = rationaleLength(text);
+  return length < min || length > max ? 'length' : undefined;
+};
+
+/**
+ * The kit API of one application (spec 0018): the read answers the current kit; each question request takes the next
+ * scripted answer (a kit to show, or a response such as a refusal), else adds one suggestion to c-2; decisions, added
+ * and removed questions and scorecards are checked as the server checks them (lengths, line breaks, 40 questions, a
+ * decided or replaced suggestion, the interview date, notes) and change the kit. Every request is recorded.
+ */
+export function kitOrganization({
+  view = aKit(),
+  script = [] as Array<InterviewKitView | Response | (() => Promise<Response>)>,
+  scorecards = {} as Record<string, ScorecardView>,
+  today = '2026-12-05',
+} = {}) {
+  let current = view;
+  const stored = { ...scorecards };
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  const record = async (request: Request) => {
+    const body = request.method === 'GET' ? null : await request.json();
+    requests.push({ method: request.method, url: new URL(request.url).pathname, body });
+    return body as Record<string, unknown>;
+  };
+  const set = (next: InterviewKitView) => {
+    current = { ...next, kitCount: next.criteria.reduce((sum, c) => sum + c.questions.length, 0) };
+    return HttpResponse.json(current);
+  };
+  const ownerOf = (suggestionId: string) => current.criteria.find((c) => c.suggestions.some((s) => s.id === suggestionId));
+  const undecided = (criteria: KitCriterion[]) => criteria.reduce((sum, c) => sum + c.suggestions.length, 0);
+  const decide = (suggestionId: string, question?: KitQuestion) =>
+    set({
+      ...current,
+      criteria: current.criteria.map((c) => ({
+        ...c,
+        suggestions: c.suggestions.filter((s) => s.id !== suggestionId),
+        questions: question && c.suggestions.some((s) => s.id === suggestionId) ? [...c.questions, question] : c.questions,
+      })),
+      run: current.run ? { ...current.run, undecided: current.run.undecided - 1 } : null,
+    });
+  const textErrors = (body: Record<string, unknown>, listenOptional: boolean) => {
+    const errors: Record<string, string[]> = {};
+    const question = textError(body.question, 10, 500, false);
+    if (question) errors.question = [question === 'line-break' ? 'kit.line-break' : 'kit.question-length'];
+    const listen = textError(body.listenFor, 10, 300, listenOptional);
+    if (listen) errors.listenFor = [listen === 'line-break' ? 'kit.line-break' : 'kit.listen-for-length'];
+    return errors;
+  };
+  let added = 0;
+  return {
+    get view() {
+      return current;
+    },
+    script,
+    requests,
+    stored,
+    handlers: [
+      http.get(`${APPLICATIONS_URL}/:id/interview-kit`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(current);
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/interview-question-runs`, async ({ request }) => {
+        await record(request);
+        const next = script.shift();
+        if (typeof next === 'function') return next();
+        if (next instanceof Response) return next;
+        if (next) return set(next);
+        const fresh = aKitSuggestion({ id: `s-run-${requests.length}`, question: `How did you size the production cluster, round ${requests.length}?` });
+        const criteria = current.criteria.map((c) => (c.criterionId === 'c-2' ? { ...c, suggestions: [fresh] } : { ...c, suggestions: [] }));
+        return set({
+          ...current,
+          criteria,
+          run: { id: `run-${requests.length}`, model: 'claude-opus-5-5', suggestedAt: '2026-12-05T10:00:00Z', suggestedBy: 'Sena Specialist', kept: 1, setAsideByRules: 0, setAsideProtected: 0, undecided: undecided(criteria), fromEarlierAssessment: false },
+        });
+      }),
+      http.post('/api/v1/interview-question-suggestions/:sid/accept', async ({ params, request }) => {
+        const body = await record(request);
+        const edited = body.question !== undefined || body.listenFor !== undefined;
+        if (edited) {
+          const errors = textErrors(body, false);
+          if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        }
+        const owner = ownerOf(String(params.sid));
+        if (!owner) return problem(409, 'kit.replaced');
+        if (current.kitCount >= 40) return problem(409, 'kit.full');
+        const suggestion = owner.suggestions.find((s) => s.id === params.sid)!;
+        return decide(
+          suggestion.id,
+          aKitQuestion({
+            id: `q-from-${suggestion.id}`,
+            question: edited ? String(body.question).trim() : suggestion.question,
+            listenFor: edited ? String(body.listenFor).trim() : suggestion.listenFor,
+            origin: edited ? 'EngineEdited' : 'EngineAccepted',
+          }),
+        );
+      }),
+      http.post('/api/v1/interview-question-suggestions/:sid/dismiss', async ({ params, request }) => {
+        await record(request);
+        if (!ownerOf(String(params.sid))) return problem(409, 'kit.replaced');
+        return decide(String(params.sid));
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/interview-kit/questions`, async ({ request }) => {
+        const body = await record(request);
+        const errors = textErrors(body, true);
+        if (typeof body.criterionId !== 'string' || body.criterionId === '') errors.criterionId = ['kit.criterion-required'];
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        if (current.kitCount >= 40) return problem(409, 'kit.full');
+        if (!current.criteria.some((c) => c.criterionId === body.criterionId)) return problem(409, 'kit.changed');
+        const listenFor = typeof body.listenFor === 'string' && body.listenFor.trim() !== '' ? body.listenFor.trim() : null;
+        const question = aKitQuestion({ id: `q-added-${++added}`, question: String(body.question).trim(), listenFor, origin: 'Human', addedBy: 'Sena Specialist' });
+        return set({ ...current, criteria: current.criteria.map((c) => (c.criterionId === body.criterionId ? { ...c, questions: [...c.questions, question] } : c)) });
+      }),
+      http.post('/api/v1/interview-kit/questions/:qid/removal', async ({ params, request }) => {
+        await record(request);
+        if (!current.criteria.some((c) => c.questions.some((q) => q.id === params.qid))) return problem(409, 'kit.changed');
+        return set({ ...current, criteria: current.criteria.map((c) => ({ ...c, questions: c.questions.filter((q) => q.id !== params.qid) })) });
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/scorecards`, async ({ request }) => {
+        const body = await record(request);
+        const errors: Record<string, string[]> = {};
+        const date = String(body.interviewDate ?? '');
+        const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(days) || days < 0 || days > 90) errors.interviewDate = ['scorecard.date'];
+        const findings = (body.findings ?? []) as Array<{ criterionId: string; finding: Finding | null; note: string }>;
+        findings.forEach((f, index) => {
+          if (!f.finding) errors[`findings[${index}].Finding`] = ['scorecard.finding-required'];
+          const note = typeof f.note === 'string' ? f.note : '';
+          const length = rationaleLength(note);
+          const needs = f.finding === 'Met' || f.finding === 'NotMet';
+          if (needs && note.trim() === '') errors[`findings[${index}].Note`] = ['scorecard.note-required'];
+          else if (length > 1000 || (needs && length < 10)) errors[`findings[${index}].Note`] = ['scorecard.note-length'];
+        });
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        if (current.archived) return problem(409, 'kit.archived');
+        if ((body.replaces ?? null) !== current.myScorecardId) return problem(409, 'kit.changed');
+        const id = `sc-${Object.keys(stored).length + 1}`;
+        const count = (kind: Finding) => findings.filter((f) => f.finding === kind).length;
+        stored[id] = {
+          id,
+          applicationId: current.applicationId,
+          candidateBusinessId: current.candidateBusinessId,
+          author: 'Sena Specialist',
+          mine: true,
+          interviewDate: date,
+          submittedAt: '2026-12-05T10:00:00Z',
+          blocks: findings.map((f) => {
+            const criterion = current.criteria.find((c) => c.criterionId === f.criterionId)!;
+            return { criterionId: f.criterionId, place: criterion.place, criterionText: criterion.text, criterionType: criterion.type, finding: f.finding!, note: f.note.trim() || null };
+          }),
+        };
+        const summary = { id, author: 'Sena Specialist', mine: true, interviewDate: date, submittedAt: '2026-12-05T10:00:00Z', met: count('Met'), notMet: count('NotMet'), stillUnclear: count('StillUnclear'), notCovered: count('NotCovered') };
+        return set({ ...current, scorecards: [...current.scorecards.filter((s) => s.id !== current.myScorecardId), summary], myScorecardId: id });
+      }),
+      http.get('/api/v1/scorecards/:sid', async ({ params, request }) => {
+        await record(request);
+        const card = stored[String(params.sid)];
+        return card ? HttpResponse.json(card) : problem(404, 'not-found');
+      }),
+    ],
+  };
+}
+
+/**
+ * The comparison API (spec 0017) over the pipeline's applications: refuses a count outside 2–4 or a repeat (400), answers
+ * not found for an id that is not an application of the position (404), else the columns in the order the applications
+ * were added, each as {@link aColumn} with its overrides. Every request's ids are recorded.
+ */
+export function comparisonOrganization({
+  applications = [] as ApplicationDetails[],
+  columns = {} as Record<string, Partial<ComparisonColumn>>,
+  criteria = COMPARISON_CRITERIA,
+  respond = undefined as ((ids: string[]) => Response | undefined) | undefined,
+} = {}) {
+  const requests: string[][] = [];
+  return {
+    requests,
+    handlers: [
+      http.get(`${POSITIONS_URL}/:id/comparison`, ({ params, request }) => {
+        const ids = new URL(request.url).searchParams.getAll('applications');
+        requests.push(ids);
+        const given = respond?.(ids);
+        if (given) return given;
+        if (ids.length < 2 || ids.length > 4) return problem(400, 'validation', { applicationIds: ['comparison.count'] });
+        if (new Set(ids).size !== ids.length) return problem(400, 'validation', { applicationIds: ['comparison.duplicate'] });
+        const found = applications.filter((a) => a.positionId === params.id && ids.includes(a.id));
+        if (found.length !== ids.length) return problem(404, 'not-found');
+        const ordered = [...found].sort((a, b) => Date.parse(a.appliedAt) - Date.parse(b.appliedAt) || a.candidateBusinessId.localeCompare(b.candidateBusinessId));
+        const view: ComparisonView = {
+          positionId: String(params.id),
+          positionBusinessId: 'POZ-2026-001',
+          positionTitle: 'Backend Developer',
+          criteria,
+          columns: ordered.map((a) => aColumn(a, columns[a.id])),
+        };
+        return HttpResponse.json(view);
       }),
     ],
   };

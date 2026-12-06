@@ -1,22 +1,27 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
 import { RetentionEndedBadge, StageBadge } from './candidateBadges';
+import { CriteriaMatchCard } from './CriteriaMatchCard';
 import { DecisionDialog, type Decision } from './DecisionDialog';
 import { HistoryCard } from './HistoryCard';
+import { InterviewKitCard } from './InterviewKitCard';
+import { useInterviewKit } from './kitApi';
+import { useMatchAssessment } from './matchApi';
 import { ArchivedBadge, MaskedScreeningBadge } from './pipelineBadges';
 import { applicationUrl, nextStage, previousStage, type ApplicationDetails } from './pipelineApi';
 import { managesPositions } from './positionBadges';
+import { SuggestQuestionsButton } from './SuggestQuestionsButton';
 
 type ApplicationState = { kind: 'loading' } | { kind: 'loaded'; application: ApplicationDetails } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
 
 /**
- * Recruiting → Pipeline → an application (spec 0011, Requirement 6), drawn as brief Screen 1 without the engine:
- * the masked heading with its pills, the History card where the matrix will sit, and on the right the Assessment
- * information card and, for HR, the Human decision panel with the decisions the current state allows. A Hiring
- * Manager reads it all, with no decision.
+ * Recruiting → Pipeline → an application (spec 0011, Requirement 6), drawn as brief Screen 1: the masked heading with
+ * its pills, the Criteria match card (spec 0016) above the History card, and on the right the Assessment information
+ * card — with the engine version and date once assessed — and, for HR, the Human decision panel with the decisions the
+ * current state allows. A Hiring Manager reads it all, with no decision and no engine request.
  */
 export function ApplicationPage({ role }: { role: Role }) {
   const { t, i18n } = useTranslation();
@@ -25,6 +30,12 @@ export function ApplicationPage({ role }: { role: Role }) {
   const infoId = useId();
   const decisionId = useId();
   const [state, setState] = useState<ApplicationState>({ kind: 'loading' });
+  const match = useMatchAssessment(api, id);
+  const kit = useInterviewKit(api, id);
+  // Spec 0018: back from a submitted scorecard, the screen says so once the application is shown.
+  const location = useLocation();
+  const [scorecardSubmitted] = useState(() => (location.state as { scorecardSubmitted?: boolean } | null)?.scorecardSubmitted === true);
+  const seenMatch = useRef<unknown>(undefined);
   const [attempt, setAttempt] = useState(0);
   const [deciding, setDeciding] = useState<Decision>();
   const [done, setDone] = useState<string>();
@@ -65,10 +76,20 @@ export function ApplicationPage({ role }: { role: Role }) {
     }
   }, [state, deciding]);
 
+  // A new assessment or a human verdict changes which criteria are Uncertain: the kit is read again (spec 0018).
+  const { reload: reloadKit } = kit;
+  useEffect(() => {
+    if (match.load.kind !== 'loaded') return;
+    if (seenMatch.current !== undefined && seenMatch.current !== match.load) reloadKit();
+    seenMatch.current = match.load;
+  }, [match.load, reloadKit]);
+
   const reload = () => setAttempt((value) => value + 1);
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
   const application = state.kind === 'loaded' ? state.application : undefined;
   const stageName = (stage: string) => t(`applicationStage.${stage}`);
+  const assessed = match.load.kind === 'loaded' ? match.load.view.assessment : null;
+  const kitQuestions = kit.load.kind === 'loaded' ? Object.fromEntries(kit.load.view.criteria.map((c) => [c.criterionId, c.questions.length])) : undefined;
 
   function decided(saved: ApplicationDetails, decision: Decision) {
     setDone(
@@ -108,6 +129,7 @@ export function ApplicationPage({ role }: { role: Role }) {
         {state.kind === 'not-found' && <p className="state-card state-card-tinted">{t('application.notFound')}</p>}
         {state.kind === 'forbidden' && <p className="no-permission state-card state-card-tinted">{t('application.noPermission')}</p>}
         {done && <p className="form-message form-message-info">{done}</p>}
+        {scorecardSubmitted && application && !done && <p className="form-message form-message-info">{t('scorecard.submitted')}</p>}
       </div>
       {state.kind === 'error' && (
         <button
@@ -123,7 +145,11 @@ export function ApplicationPage({ role }: { role: Role }) {
       )}
       {application && (
         <div className="application-layout">
-          <HistoryCard history={application.history} />
+          <div className="application-main">
+            <CriteriaMatchCard match={match} canAssess={managesPositions(role)} kitQuestions={kitQuestions} />
+            <InterviewKitCard kit={kit} canEdit={managesPositions(role)} />
+            <HistoryCard history={application.history} />
+          </div>
           <div className="application-side">
             <section className="card" aria-labelledby={infoId}>
               <h3 id={infoId} className="card-title">
@@ -146,6 +172,26 @@ export function ApplicationPage({ role }: { role: Role }) {
                   <dt>{t('application.appliedOn')}</dt>
                   <dd>{day(application.appliedAt)}</dd>
                 </div>
+                <div className="profile-item">
+                  <dt>{t('applicationEvidence.label')}</dt>
+                  <dd>
+                    {application.evidence === 'None' || !application.evidenceUploadedAt
+                      ? t('applicationEvidence.None')
+                      : t(`applicationEvidence.${application.evidence}`, { date: day(application.evidenceUploadedAt) })}
+                  </dd>
+                </div>
+                {assessed && (
+                  <div className="profile-item">
+                    <dt>{t('match.infoVersion')}</dt>
+                    <dd>{t('match.infoVersionValue', { version: assessed.engineVersion })}</dd>
+                  </div>
+                )}
+                {assessed && (
+                  <div className="profile-item">
+                    <dt>{t('match.infoAssessed')}</dt>
+                    <dd>{day(assessed.assessedAt)}</dd>
+                  </div>
+                )}
                 {application.archived && application.archiveReason && (
                   <div className="profile-item">
                     <dt>{t('application.archiveReason')}</dt>
@@ -154,6 +200,7 @@ export function ApplicationPage({ role }: { role: Role }) {
                 )}
               </dl>
             </section>
+            {managesPositions(role) && <SuggestQuestionsButton kit={kit} />}
             {managesPositions(role) && <DecisionPanel application={application} headingId={decisionId} onDecide={setDeciding} />}
           </div>
         </div>

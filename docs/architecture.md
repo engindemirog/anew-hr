@@ -71,6 +71,41 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
   criterion (A5). The engine part is only the task (`Common/Engine/Tasks/CriteriaSuggestionTasks`, purpose
   `CriteriaSuggestion`) and its prompt input and answer shape. Storing an answer, accepting, dismissing and
   opening the position queue on the position's row.
+- **The match matrix lives in CandidateEngine** (spec 0016): `Domain/CandidateEngine` (`MatchAssessment`,
+  `MatchAssessmentRow`, `MatchAssessmentEvidence`, `HumanVerdict`, `HumanVerdictNote`) and
+  `Application/Features/MatchAssessments`, tables `match_assessments`, `match_assessment_rows`,
+  `match_human_verdicts`, `match_human_verdict_notes` (append-only), `match_assessment_evidence` (sealed
+  words, `ON DELETE CASCADE` from `candidate_cvs`) and `match_assessment_runs` (the "already running" claim,
+  8-minute takeover). It reads Recruiting only through a read port (`IMatchSubjectReader`, the row rule of
+  spec 0008 in its query) and Recruiting's published `IMaskedCvTextReader` (`CvReading.MaskedPagesAsync`);
+  the asker's language through Identity's `GetCurrentUserQuery` (A5). **One write path**, `MatchAssessmentRun`:
+  conditions → claim → gateway (outside any transaction) → passage check → seal → store in one short
+  transaction that holds the application (`FOR SHARE`) and the current CV (`FOR KEY SHARE`) and re-checks
+  conditions, criteria revision and CV id → release. Human verdicts: `MatchHumanVerdicts` only. The gateway
+  gained an answer check (`IAnswerCheck<TInput>`): an answer type that must also fit its input (coverage,
+  lengths) is re-asked like a wrong shape (BR-05).
+- **The interview kit lives in CandidateEngine** (spec 0018): `Domain/CandidateEngine` (`InterviewQuestionRun`,
+  `InterviewQuestionSuggestion`, `InterviewQuestionSuggestionText`, `InterviewQuestionDecision`, `InterviewKitQuestion`,
+  `InterviewKitQuestionRemoval`, `InterviewScorecard`, `ScorecardFinding`, `ScorecardNote`) and
+  `Application/Features/InterviewKits`; all tables append-only except `interview_question_suggestion_texts` (sealed
+  words, never updated, `ON DELETE CASCADE` from `candidate_cvs`) and `interview_question_claims` (the "already
+  running" claim, 8-minute takeover). It reuses the matrix's read port (`IMatchSubjectReader`) and reads the matrix
+  only through `MatchAssessmentReading.OpenNewestAsync`. **Write paths:** `SuggestQuestionsFlow` (conditions → claim →
+  gateway outside any transaction → filter → seal → short transaction holding the application and the current CV and
+  re-checking archive, retention, status, newest assessment and CV → release); `InterviewKitEditing` (decisions and kit
+  changes) and `InterviewScorecards`, each under the application's row lock (`FOR NO KEY UPDATE`). Nothing changes a
+  stage (A4).
+- **CVs live in Recruiting** (spec 0015): `Features/CandidateCvs`, tables `candidate_cvs` (one current CV
+  per candidate, unique `(tenant_id, candidate_id)`) and `candidate_cv_records` (append-only). Reading a
+  file is `ICvTextExtractor` (`Infrastructure/Documents`, PdfPig and the BCL); sealing is `ICvSealer`
+  (`Infrastructure/Security`). **One write path**, `CvAttachment`, reads, masks, seals, stores and records
+  a CV, for an upload and for a later import (B-95) alike; reads go through `CvReading`. **Replace deletes
+  and inserts:** a replacement is a new `candidate_cvs` row with a **new id**, and the old row is deleted in
+  the same transaction; remove deletes the row. So a table that depends on a CV (the match matrix, spec
+  0016) references `candidate_cvs.id` with `ON DELETE CASCADE` and its rows go with the CV they were
+  made from — such a dependent table therefore cannot itself be append-only (a cascade is a delete); keep
+  its history in a separate append-only record without content. Since spec 0016 one engine call reads a CV:
+  the match matrix, and only its masked evidence text.
 - **Caching:** LLM responses are cached **only** by MEAI `UseDistributedCache` (key includes
   candidate + criterion + prompt template + engine version); nArchitecture's caching behavior is
   not applied to engine requests. To be recorded as an ADR (backlog B-8).
@@ -100,6 +135,7 @@ Asserted by ArchUnitNET (rules in `tests/AnewHr.ArchitectureTests/ArchitectureRu
 - **A7:** Every tenant-owned entity passes the EF global tenant query filter; `IgnoreQueryFilters` only inside `Tenancy`, with a rationale comment (BR-09). Enforced by `TenantFilterTests` (with a planted self-test); the allowed bypasses, as that test lists them, are three directories in `Persistence/Tenancy`: `SignInDirectory` (sign-in and session lookup, before an organization is known), `SetupLinkDirectory` (setting a password through a one-time setup link, before its user is signed in) and `PublicLanguageDirectory` (the anonymous language list and texts, before anyone is signed in).
 - **A8:** `web/` reaches the backend only via WebAPI (reviewed; no direct DB or service access exists to test).
 - **A9 (spec 0013):** the prompt boundary is a type. A prompt input (`IPromptInput`) is sealed and holds only `PromptText`, numbers, `bool`, enums, other prompt inputs and lists of these — no `string`, date, id or domain type, no member named like identity data (an identity stem anywhere in the lower-cased member name, such as name, mail, phone, birth, dob, yob, age, gender, photo, address, national, passport, citizen, idnumber, postcode, postal, zip, religio(n), ethnic, race, marital, marri(ed), pregnan(t), disab(ility), health — the authoritative list is `PromptBoundaryTests.IdentityStems` — apart from ordinary words such as stage, language, usage, trace). An engine task's instructions are fixed product text: `EngineTask`'s constructor is internal and a product task is a `static readonly` field of a static class in `Application/Common/Engine/Tasks`, whose static initializer builds it from literals and calls or reads nothing else — no task is built from interpolated or looked-up text. These rules stop ordinary construction, not deliberate reflection (an internal constructor called through `System.Reflection` is outside what a build rule sees; review catches it). Only the gateway and the adapter port reach Microsoft.Extensions.AI; only the key protector and the adapter reveal a provider key. Enforced by `PromptBoundaryTests`, with planted violations.
+- **A10 (spec 0015):** every request, answer and view of the CV feature declares its own `ToString` (no file, file name or text is printed by a log); only `CvAttachment` takes the CV record port or the text extractor; the CV record holds no string or byte member; a Hiring Manager's application view carries the evidence state and its date only. Enforced by `CandidateCvRulesTests`, with planted violations.
 - Every command/query declares its roles/operation claims (`ISecuredRequest`) or is explicitly marked anonymous (`IAnonymousRequest`, `Application/Common/Security`; `docs/security.md`). At runtime `SecuredRequestAuthorizationBehavior` enforces the same, with no superuser role.
 
 ## Deliberately out of scope

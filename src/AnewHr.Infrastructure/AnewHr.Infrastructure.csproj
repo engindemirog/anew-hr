@@ -7,6 +7,12 @@
     <PackageReference Include="QRCoder" />
     <!-- Spec 0013: the engine provider adapter (Engine/), the only user of a provider SDK (A3). -->
     <PackageReference Include="Anthropic" />
+    <!-- Spec 0015: PDF text of CVs (Documents/), managed code only. -->
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Spec 0015, fix round 1 (VERIFY F8): the archive reader's streaming count is tested on its own. -->
+    <InternalsVisibleTo Include="AnewHr.UnitTests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\AnewHr.Application\AnewHr.Application.csproj" />

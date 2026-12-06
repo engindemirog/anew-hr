@@ -1,0 +1,10 @@
+{
+  "description": "An answer of another shape is not read: asked again, then invalid.",
+  "cv": "data-engineer-en.txt",
+  "criteria": [
+    { "number": 1, "text": "Streaming data pipelines", "note": "Ask about scale.", "passages": ["Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."] },
+    { "number": 3, "text": "Python", "note": "Read the CV.", "passages": [] }
+  ],
+  "answer": { "questions": [ { "criterionNumber": 1, "question": "How much data moved through the pipeline?" } ] },
+  "expected": { "readable": false }
+}

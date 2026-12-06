@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using AnewHr.Application.Common.Security;
 using AnewHr.Domain.Audit;
+using AnewHr.Domain.CandidateEngine;
 using AnewHr.Domain.Common;
 using AnewHr.Domain.Engine;
 using AnewHr.Domain.Identity;
@@ -63,6 +64,47 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     public DbSet<CriterionSuggestion> CriterionSuggestions => Set<CriterionSuggestion>();
 
     public DbSet<SuggestionDecision> SuggestionDecisions => Set<SuggestionDecision>();
+
+    /// <summary>Spec 0015: a candidate's current CV, sealed.</summary>
+    public DbSet<CandidateCv> CandidateCvs => Set<CandidateCv>();
+
+    /// <summary>Spec 0015: the append-only record of CV changes.</summary>
+    public DbSet<CandidateCvRecord> CandidateCvRecords => Set<CandidateCvRecord>();
+
+    /// <summary>Spec 0016: match assessments and their rows (append-only).</summary>
+    public DbSet<MatchAssessment> MatchAssessments => Set<MatchAssessment>();
+
+    public DbSet<MatchAssessmentRow> MatchAssessmentRows => Set<MatchAssessmentRow>();
+
+    /// <summary>Spec 0016: a row's sealed words, deleted with the CV they came from.</summary>
+    public DbSet<MatchAssessmentEvidence> MatchAssessmentEvidence => Set<MatchAssessmentEvidence>();
+
+    /// <summary>Spec 0016: human verdicts and their notes (append-only).</summary>
+    public DbSet<HumanVerdict> HumanVerdicts => Set<HumanVerdict>();
+
+    public DbSet<HumanVerdictNote> HumanVerdictNotes => Set<HumanVerdictNote>();
+
+    internal DbSet<Configurations.MatchAssessmentClaim> MatchAssessmentClaims => Set<Configurations.MatchAssessmentClaim>();
+
+    public DbSet<InterviewQuestionRun> InterviewQuestionRuns => Set<InterviewQuestionRun>();
+
+    public DbSet<InterviewQuestionSuggestion> InterviewQuestionSuggestions => Set<InterviewQuestionSuggestion>();
+
+    public DbSet<InterviewQuestionSuggestionText> InterviewQuestionSuggestionTexts => Set<InterviewQuestionSuggestionText>();
+
+    public DbSet<InterviewQuestionDecision> InterviewQuestionDecisions => Set<InterviewQuestionDecision>();
+
+    public DbSet<InterviewKitQuestion> InterviewKitQuestions => Set<InterviewKitQuestion>();
+
+    public DbSet<InterviewKitQuestionRemoval> InterviewKitQuestionRemovals => Set<InterviewKitQuestionRemoval>();
+
+    public DbSet<InterviewScorecard> InterviewScorecards => Set<InterviewScorecard>();
+
+    public DbSet<ScorecardFinding> ScorecardFindings => Set<ScorecardFinding>();
+
+    public DbSet<ScorecardNote> ScorecardNotes => Set<ScorecardNote>();
+
+    internal DbSet<Configurations.InterviewQuestionClaim> InterviewQuestionClaims => Set<Configurations.InterviewQuestionClaim>();
 
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 

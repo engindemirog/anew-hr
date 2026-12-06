@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import { useAuth } from './auth/useAuth';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { CandidateDetailsPage } from './pages/CandidateDetailsPage';
@@ -10,10 +10,12 @@ import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
 import { LanguagesPage } from './pages/LanguagesPage';
 import { PipelinePage } from './pages/PipelinePage';
+import { ComparisonPage } from './pages/ComparisonPage';
 import { PositionDetailsPage } from './pages/PositionDetailsPage';
 import { PositionFormPage } from './pages/PositionFormPage';
 import { PositionsPage } from './pages/PositionsPage';
 import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
+import { ScorecardPage } from './pages/ScorecardPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 import { SetupPage } from './pages/SetupPage';
@@ -131,12 +133,24 @@ function Screens() {
           <Route path="/positions/:id" element={<PositionDetailsPage role={state.user.role} />} />
           <Route path="/positions/:id/edit" element={<PositionFormPage />} />
           <Route path="/positions/:id/pipeline" element={<PipelinePage />} />
+          <Route path="/positions/:id/compare" element={<ComparisonPage />} />
           <Route path="/candidates" element={<CandidatesPage organizationName={state.user.organizationName} />} />
           <Route path="/candidates/new" element={<CandidateFormPage role={state.user.role} />} />
           <Route path="/candidates/:id" element={<CandidateDetailsPage />} />
           <Route path="/applications/:id" element={<ApplicationPage role={state.user.role} />} />
+          <Route path="/applications/:id/scorecard" element={<ScorecardRoute />} />
+          <Route path="/applications/:id/scorecards/:scorecardId" element={<ScorecardRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       );
   }
+}
+
+/**
+ * The interview scorecard (spec 0018): the form under its application, or a submitted scorecard read-only. Keyed by its
+ * ids, since a route element stays mounted when only its parameters change (Known traps).
+ */
+function ScorecardRoute() {
+  const { id = '', scorecardId } = useParams();
+  return <ScorecardPage key={`${id}/${scorecardId ?? ''}`} applicationId={id} scorecardId={scorecardId} />;
 }
