@@ -369,7 +369,7 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
     const { i18n, container } = show();
     await i18n.changeLanguage('tr');
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'Mülakat değerlendirme formu · Başvuru #A-0001 · [Maskelenmiş profil]' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Mülakat değerlendirme formu · Başvuru #A-0001 · [Maskeli profil]' })).toBeInTheDocument();
     const kubernetes = await screen.findByRole('group', { name: 'Kubernetes in production' });
     const finding = within(kubernetes).getByRole('radiogroup', { name: 'Bulgu' });
     expect(within(finding).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['Karşılıyor', 'Karşılamıyor', 'Hâlâ belirsiz', 'Konuşulmadı']);

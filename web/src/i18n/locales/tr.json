@@ -1162,7 +1162,7 @@
     },
     "back": "Başvuruya dön",
     "heading": "Mülakat değerlendirme formu",
-    "title": "Mülakat değerlendirme formu · Başvuru #{{businessId}} · [Maskelenmiş profil]",
+    "title": "Mülakat değerlendirme formu · Başvuru #{{businessId}} · [Maskeli profil]",
     "loading": "Değerlendirme formu yükleniyor…",
     "loadError": "Değerlendirme formu yüklenemedi.",
     "notFound": "Bu değerlendirme formu ya da başvuru bulunamadı.",

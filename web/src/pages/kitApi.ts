@@ -110,7 +110,7 @@ export interface ScorecardView {
 
 export interface ScorecardFindingInput {
   criterionId: string;
-  finding: Finding | null;
+  finding: Finding;
   note: string;
 }
 
@@ -162,7 +162,7 @@ export const kitApi = {
 };
 
 /** The refusals of a question request: the conditions of Requirement 3, "already running" and "changed meanwhile". */
-export type SuggestRefusal = KitRefusal | 'Running' | 'Changed';
+export type SuggestRefusal = KitRefusal | 'Changed';
 
 const SUGGEST_REFUSALS: Record<string, SuggestRefusal> = {
   'kit.archived': 'Archived',
