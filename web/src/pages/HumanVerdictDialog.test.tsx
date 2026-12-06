@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http } from 'msw';
+import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anApplication, assessedView, matchOrganization, meReturns, mert, pipelineOrganization, problem, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
@@ -91,10 +91,13 @@ describe('Record human verdict (spec 0016, AC-6, AC-10)', () => {
 
   it('says Saving… while it saves and ignores a second press', async () => {
     let calls = 0;
+    // The answer waits until the second press was made, so the press always meets a request still running.
+    let release = () => {};
+    const answered = new Promise<void>((resolve) => (release = resolve));
     const { user } = show([
       http.post(VERDICT_URL, async () => {
         calls++;
-        await delay(50);
+        await answered;
         return problem(500, 'server');
       }),
     ]);
@@ -106,6 +109,7 @@ describe('Record human verdict (spec 0016, AC-6, AC-10)', () => {
     const saving = await within(dialog).findByRole('button', { name: 'Saving…' });
     expect(saving).toHaveAttribute('aria-busy', 'true');
     await user.click(saving);
+    release();
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The verdict could not be recorded. Try again.');
     expect(calls).toBe(1);

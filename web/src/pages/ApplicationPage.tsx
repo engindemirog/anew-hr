@@ -1,16 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
 import { RetentionEndedBadge, StageBadge } from './candidateBadges';
 import { CriteriaMatchCard } from './CriteriaMatchCard';
 import { DecisionDialog, type Decision } from './DecisionDialog';
 import { HistoryCard } from './HistoryCard';
+import { InterviewKitCard } from './InterviewKitCard';
+import { useInterviewKit } from './kitApi';
 import { useMatchAssessment } from './matchApi';
 import { ArchivedBadge, MaskedScreeningBadge } from './pipelineBadges';
 import { applicationUrl, nextStage, previousStage, type ApplicationDetails } from './pipelineApi';
 import { managesPositions } from './positionBadges';
+import { SuggestQuestionsButton } from './SuggestQuestionsButton';
 
 type ApplicationState = { kind: 'loading' } | { kind: 'loaded'; application: ApplicationDetails } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
 
@@ -28,6 +31,11 @@ export function ApplicationPage({ role }: { role: Role }) {
   const decisionId = useId();
   const [state, setState] = useState<ApplicationState>({ kind: 'loading' });
   const match = useMatchAssessment(api, id);
+  const kit = useInterviewKit(api, id);
+  // Spec 0018: back from a submitted scorecard, the screen says so once the application is shown.
+  const location = useLocation();
+  const [scorecardSubmitted] = useState(() => (location.state as { scorecardSubmitted?: boolean } | null)?.scorecardSubmitted === true);
+  const seenMatch = useRef<unknown>(undefined);
   const [attempt, setAttempt] = useState(0);
   const [deciding, setDeciding] = useState<Decision>();
   const [done, setDone] = useState<string>();
@@ -68,11 +76,20 @@ export function ApplicationPage({ role }: { role: Role }) {
     }
   }, [state, deciding]);
 
+  // A new assessment or a human verdict changes which criteria are Uncertain: the kit is read again (spec 0018).
+  const { reload: reloadKit } = kit;
+  useEffect(() => {
+    if (match.load.kind !== 'loaded') return;
+    if (seenMatch.current !== undefined && seenMatch.current !== match.load) reloadKit();
+    seenMatch.current = match.load;
+  }, [match.load, reloadKit]);
+
   const reload = () => setAttempt((value) => value + 1);
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
   const application = state.kind === 'loaded' ? state.application : undefined;
   const stageName = (stage: string) => t(`applicationStage.${stage}`);
   const assessed = match.load.kind === 'loaded' ? match.load.view.assessment : null;
+  const kitQuestions = kit.load.kind === 'loaded' ? Object.fromEntries(kit.load.view.criteria.map((c) => [c.criterionId, c.questions.length])) : undefined;
 
   function decided(saved: ApplicationDetails, decision: Decision) {
     setDone(
@@ -112,6 +129,7 @@ export function ApplicationPage({ role }: { role: Role }) {
         {state.kind === 'not-found' && <p className="state-card state-card-tinted">{t('application.notFound')}</p>}
         {state.kind === 'forbidden' && <p className="no-permission state-card state-card-tinted">{t('application.noPermission')}</p>}
         {done && <p className="form-message form-message-info">{done}</p>}
+        {scorecardSubmitted && application && !done && <p className="form-message form-message-info">{t('scorecard.submitted')}</p>}
       </div>
       {state.kind === 'error' && (
         <button
@@ -128,7 +146,8 @@ export function ApplicationPage({ role }: { role: Role }) {
       {application && (
         <div className="application-layout">
           <div className="application-main">
-            <CriteriaMatchCard match={match} canAssess={managesPositions(role)} />
+            <CriteriaMatchCard match={match} canAssess={managesPositions(role)} kitQuestions={kitQuestions} />
+            <InterviewKitCard kit={kit} canEdit={managesPositions(role)} />
             <HistoryCard history={application.history} />
           </div>
           <div className="application-side">
@@ -181,6 +200,7 @@ export function ApplicationPage({ role }: { role: Role }) {
                 )}
               </dl>
             </section>
+            {managesPositions(role) && <SuggestQuestionsButton kit={kit} />}
             {managesPositions(role) && <DecisionPanel application={application} headingId={decisionId} onDecide={setDeciding} />}
           </div>
         </div>

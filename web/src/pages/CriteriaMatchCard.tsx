@@ -4,6 +4,7 @@ import { AssessAgainDialog } from './AssessAgainDialog';
 import { CriterionTypeBadge } from './criterionBadges';
 import { useModelName } from './engineBadges';
 import { HumanVerdictDialog } from './HumanVerdictDialog';
+import { kitGroupId } from './kitApi';
 import type { MatchAssessmentDetails, MatchAssessmentState, MatchAssessmentView, MatchRow } from './matchApi';
 import { VerdictPill } from './verdictBadges';
 
@@ -11,6 +12,8 @@ interface CriteriaMatchCardProps {
   match: MatchAssessmentState;
   /** HR asks the engine and records human verdicts; a Hiring Manager reads (spec 0016, Requirement 8). */
   canAssess: boolean;
+  /** Spec 0018: how many kit questions each criterion has; an Uncertain row with some links to its group in the kit card. */
+  kitQuestions?: Record<string, number>;
 }
 
 /**
@@ -21,7 +24,7 @@ interface CriteriaMatchCardProps {
  * confirmation, and records human verdicts; the request's result, the engine being unavailable and every refusal are
  * announced.
  */
-export function CriteriaMatchCard({ match, canAssess }: CriteriaMatchCardProps) {
+export function CriteriaMatchCard({ match, canAssess, kitQuestions = {} }: CriteriaMatchCardProps) {
   const { t, i18n } = useTranslation();
   const modelName = useModelName();
   const headingId = useId();
@@ -130,6 +133,7 @@ export function CriteriaMatchCard({ match, canAssess }: CriteriaMatchCardProps) 
           <Assessment
             assessment={assessment}
             canRecord={canAssess && assessment.evidence === 'Present' && unavailable !== 'RetentionEnded'}
+            kitQuestions={kitQuestions}
             onRecord={setRecording}
           />
         )}
@@ -180,7 +184,17 @@ export function CriteriaMatchCard({ match, canAssess }: CriteriaMatchCardProps) 
 }
 
 /** The assessment itself: the summary band, the evidence notice, the rows. */
-function Assessment({ assessment, canRecord, onRecord }: { assessment: MatchAssessmentDetails; canRecord: boolean; onRecord: (row: MatchRow) => void }) {
+function Assessment({
+  assessment,
+  canRecord,
+  kitQuestions,
+  onRecord,
+}: {
+  assessment: MatchAssessmentDetails;
+  canRecord: boolean;
+  kitQuestions: Record<string, number>;
+  onRecord: (row: MatchRow) => void;
+}) {
   const { t, i18n } = useTranslation();
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
   const summary = assessment.summary;
@@ -221,6 +235,18 @@ function Assessment({ assessment, canRecord, onRecord }: { assessment: MatchAsse
                 ))}
                 <p className="match-explanation">{row.explanation}</p>
                 {row.passageNotFound && <p className="match-not-found">{t('match.passageNotFound')}</p>}
+                {(row.humanVerdict?.verdict ?? row.verdict) === 'Uncertain' && (kitQuestions[row.criterionId] ?? 0) > 0 && (
+                  <a
+                    href={`#${kitGroupId(row.criterionId)}`}
+                    className="match-kit-link"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      document.getElementById(kitGroupId(row.criterionId))?.querySelector<HTMLElement>('.kit-group-heading')?.focus();
+                    }}
+                  >
+                    {t('kit.matchLink', { count: kitQuestions[row.criterionId] })}
+                  </a>
+                )}
                 {row.humanVerdict && (
                   <p className="match-human">
                     <span className="match-human-label">{t('match.humanLabel')}</span> <VerdictPill verdict={row.humanVerdict.verdict} />{' '}

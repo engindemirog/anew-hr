@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import { useAuth } from './auth/useAuth';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { CandidateDetailsPage } from './pages/CandidateDetailsPage';
@@ -14,6 +14,7 @@ import { PositionDetailsPage } from './pages/PositionDetailsPage';
 import { PositionFormPage } from './pages/PositionFormPage';
 import { PositionsPage } from './pages/PositionsPage';
 import { RecoveryCodesPage } from './pages/RecoveryCodesPage';
+import { ScorecardPage } from './pages/ScorecardPage';
 import { SecurityPage } from './pages/SecurityPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 import { SetupPage } from './pages/SetupPage';
@@ -135,8 +136,19 @@ function Screens() {
           <Route path="/candidates/new" element={<CandidateFormPage role={state.user.role} />} />
           <Route path="/candidates/:id" element={<CandidateDetailsPage />} />
           <Route path="/applications/:id" element={<ApplicationPage role={state.user.role} />} />
+          <Route path="/applications/:id/scorecard" element={<ScorecardRoute />} />
+          <Route path="/applications/:id/scorecards/:scorecardId" element={<ScorecardRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       );
   }
+}
+
+/**
+ * The interview scorecard (spec 0018): the form under its application, or a submitted scorecard read-only. Keyed by its
+ * ids, since a route element stays mounted when only its parameters change (Known traps).
+ */
+function ScorecardRoute() {
+  const { id = '', scorecardId } = useParams();
+  return <ScorecardPage key={`${id}/${scorecardId ?? ''}`} applicationId={id} scorecardId={scorecardId} />;
 }
