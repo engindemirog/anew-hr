@@ -186,3 +186,24 @@ namespace AnewHr.ArchitectureTests.Planted.EngineTasks
 #pragma warning restore CA2211
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.MatchEvidence
+{
+    // Spec 0016, AC-3: a masked page made outside CvReading, and a matrix-side reader opening the CV itself.
+    public sealed class PlantedPageMaker
+    {
+        public AnewHr.Application.Features.CandidateCvs.MaskedCvPage Make(string text) => new(1, text);
+    }
+
+    public sealed class PlantedCvOpener(AnewHr.Application.Common.Documents.ICvSealer sealer)
+    {
+        public byte[] Open(byte[] sealedValue, Guid tenantId, Guid candidateId, Guid cvId) =>
+            sealer.Open(sealedValue, new AnewHr.Application.Common.Documents.CvBinding(tenantId, candidateId, cvId, AnewHr.Application.Common.Documents.CvPart.Original));
+    }
+
+    public sealed class PlantedEvidenceFromPage
+    {
+        public AnewHr.Application.Common.Engine.PromptText Quote(AnewHr.Application.Features.CandidateCvs.MaskedCvPage page) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMaskedCvEvidence(page);
+    }
+}
