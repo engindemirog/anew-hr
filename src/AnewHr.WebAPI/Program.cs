@@ -36,6 +36,7 @@ builder.Services.AddPersistenceServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddSingleton<IProductVersionProvider, AssemblyProductVersionProvider>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddScoped<IIntegrationCredential, HttpIntegrationCredential>();
 
 // Authentication only reads the access token; access decisions are made in the Application
 // pipeline (docs/security.md): a missing or invalid token simply means nobody is signed in.

@@ -13,7 +13,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AnewHr.Persistence.Contexts;
 
-public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, ICurrentUser currentUser) : DbContext(options)
+/// <param name="integrationCaller">
+/// Spec 0023 (plan A-11): the verified integration key of an integration request, the tenant's only other source. Optional, so
+/// the migration run and tests that build a context by hand stay unchanged.
+/// </param>
+public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, ICurrentUser currentUser, IIntegrationCaller? integrationCaller = null) : DbContext(options)
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
@@ -110,6 +114,13 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     internal DbSet<Configurations.InterviewQuestionClaim> InterviewQuestionClaims => Set<Configurations.InterviewQuestionClaim>();
 
+    /// <summary>Spec 0023: integration keys and their append-only records.</summary>
+    public DbSet<IntegrationKey> IntegrationKeys => Set<IntegrationKey>();
+
+    public DbSet<IntegrationKeyChangeRecord> IntegrationKeyChangeRecords => Set<IntegrationKeyChangeRecord>();
+
+    public DbSet<IntegrationCallRecord> IntegrationCallRecords => Set<IntegrationCallRecord>();
+
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 
     internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();
@@ -119,8 +130,12 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     /// <summary>The name of the tenant query filter every <see cref="ITenantOwned"/> entity carries (A7).</summary>
     public const string TenantFilterName = "Tenant";
 
-    /// <summary>The tenant every <see cref="ITenantOwned"/> query is limited to; none when nobody is signed in (BR-09).</summary>
-    public Guid? CurrentTenantId => currentUser.TenantId;
+    /// <summary>
+    /// The tenant every <see cref="ITenantOwned"/> query is limited to; none when nobody is signed in (BR-09). The signed-in
+    /// person's, else (spec 0023) the verified integration key's — on the integration API no staff token is read, and the key's
+    /// organization is set only after the key passed (AC-5). Never anything the request sends.
+    /// </summary>
+    public Guid? CurrentTenantId => currentUser.TenantId ?? integrationCaller?.TenantId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

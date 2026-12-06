@@ -47,7 +47,9 @@ public static class ApplicationServiceRegistration
         services.AddMediator(configuration =>
         {
             configuration.RegisterServicesFromAssembly(assembly);
-            // Access first: an unauthenticated caller learns nothing from validation messages.
+            // Access first: an unauthenticated caller learns nothing from validation messages. Spec 0023: the integration
+            // key is checked before everything else, its limit and permission included (401 → 429 → 403, then 400).
+            configuration.AddOpenBehavior(typeof(IntegrationRequestAuthorizationBehavior<,>));
             configuration.AddOpenBehavior(typeof(SecuredRequestAuthorizationBehavior<,>));
             configuration.AddOpenBehavior(typeof(RequestValidationBehavior<,>));
         });
