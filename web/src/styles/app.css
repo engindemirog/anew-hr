@@ -3159,12 +3159,12 @@ a.button-secondary:hover {
   box-shadow: var(--shadow-card);
 }
 
-/* Four candidates beside the criterion column fit the content area from 1024 px (Clarify, "At most four": 10.5rem +
-   4 × 8.5rem = 44.5rem within 1024 px less the 15rem sidebar, the main area's 2 × 2rem padding and the region's border);
-   narrower, the table scrolls inside its region. A candidate cell keeps room for the widest pill, KARŞILAMIYOR
-   (fix round 1, M-1). */
+/* Four candidates beside the criterion column fit the content area from 1024 px (Clarify, "At most four": 9.5rem +
+   4 × 8.5rem = 43.5rem within 1024 px less the 15rem sidebar, the main area's 2 × 2rem padding, the region's border and
+   a 17 px classic page scrollbar); narrower, the table scrolls inside its region. A candidate cell keeps room for the
+   widest pill, KARŞILAMIYOR (fix round 1, M-1; fix round 2, review round 2 L-1). */
 .comparison-table {
-  --comparison-criterion-width: 10.5rem;
+  --comparison-criterion-width: 9.5rem;
   --comparison-candidate-min: 8.5rem;
   width: 100%;
   min-width: calc(var(--comparison-criterion-width) + var(--comparison-columns, 4) * var(--comparison-candidate-min));
@@ -3196,7 +3196,6 @@ a.button-secondary:hover {
   left: 0;
   z-index: 1;
   width: var(--comparison-criterion-width);
-  padding-inline: var(--space-3);
   border-right: 1px solid var(--color-border);
   background: var(--color-surface);
 }
