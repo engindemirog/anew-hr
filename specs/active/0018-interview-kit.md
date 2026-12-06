@@ -75,8 +75,9 @@ S7 and S3, with S2 and S4 touched: answered by the agent and written here, as AD
   fixed word list per language for those categories (English and Turkish; whole words, case ignored, in
   Unicode NFC), and **sets aside** a suggestion that contains one, counted on its own line ("2 questions
   were set aside because they may touch a protected characteristic"). A listed word that also appears in
-  the criterion's own text or note does not count (a criterion "Health-sector software experience" may
-  get the word *health* back). Rejected: a second engine call as a classifier (cost, and an engine
+  the criterion's own text does not count (a criterion "Health-sector software experience" may get the
+  word *health* back); the criterion's **note never exempts a word** — a note "Never ask whether the
+  candidate is married" must not let "Are you married?" through (Revision 1). Rejected: a second engine call as a classifier (cost, and an engine
   checking an engine is no guarantee); flagging instead of setting aside (the safer default for an engine
   text). Questions in a language other than English and Turkish rely on the instructions and the human
   review only — backlog B-119. Questions HR writes or edits are **not** word-checked (the person is
@@ -331,7 +332,21 @@ None left open.
 - [ ] AC-7 — HR and the position's Hiring Manager each submit a scorecard: interview date today and 90 days back accepted, tomorrow and 91 days back refused; every criterion of the position present in order with one of the four findings (*Not covered* preselected); a *Met* or *Not met* finding with no note or a 9-character note refused, 10 and 1000 accepted, 1001 refused; *Still unclear* and *Not covered* without a note accepted. The Scorecards section lists each with its counts; a second submission by the same person after the confirmation replaces their shown scorecard while the first stays stored; the matrix, human verdicts and the stage are unchanged; an archived application or a passed retention end is refused.
 - [ ] AC-8 — The position's Hiring Manager reads the kit and all scorecards of an application of their position, sees no suggestion and no suggest, accept, dismiss, add or remove action, and is refused those requests (403, nothing changes); a position not naming them answers "not found"; Administrators and Employees are refused every kit and scorecard request before any lookup; any id of another organization answers "not found". No kit, suggestion or scorecard answer to any role contains the candidate's name, e-mail or phone. After the candidate's retention end, no question, suggestion, finding or note is returned or shown.
 - [ ] AC-9 — Stored suggestion texts are encrypted (the database bytes contain no distinctive phrase of them) and, when the CV their assessment read is replaced, and in another case removed, they no longer exist after that same step while the answer's record, decisions and the kit stay. As spec 0012's application identity the product cannot update, delete or truncate answers, decisions, kit questions, removals, scorecards, their findings or notes (triggers `<table>_append_only`; the owner identity is refused by the triggers too). No log line holds a question, listen-for line, note or passage; logs name the candidate by business id only.
-- [ ] AC-10 — The suggest button, the Interview kit card, the replace confirmation, the question dialog, the Scorecards section and the scorecard screen show every state listed in User experience in English and Turkish, within the brief's frame (Screen 1), at 360, 768, 1024 and 1440 px without horizontal overflow; regions, groups, fieldsets, buttons and dialogs are labelled and keyboard-operable, results and refusals are announced, dialogs trap and return focus, scorecard errors are summarized and linked, and no finding or verdict is shown by colour alone. Every new key is at the end of both locale files, uses only strict `{{name}}` placeholders, and is in the text catalogue.
+- [ ] AC-10 — The suggest button, the Interview kit card, the replace confirmation, the question dialog, the Scorecards section and the scorecard screen show every state listed in User experience in English and Turkish, within the brief's frame (Screen 1), at 360, 768, 1024 and 1440 px without horizontal overflow; regions, groups, fieldsets, buttons and dialogs are labelled and keyboard-operable, results and refusals are announced, dialogs trap and return focus, scorecard errors are summarized and linked, and no finding or verdict is shown by colour alone. Every new key sits in the `kit.*` and `scorecard.*` blocks, placed together just before spec 0015's `cv` block in both locale files (spec 0015's protected test keeps its keys last; Revision 1), uses only strict `{{name}}` placeholders, and is in the text catalogue.
+
+## Change log
+- **Revision 1** (fix round 1, review round 1 L-2 and L-4; agent, delegated by Engin Demiroğ, ADR-0001, 2026-12-06) —
+  R-08, two changes:
+  - **Clarify, Protected characteristics (S7) — strengthened.** A listed word is exempt only when it stands in the
+    criterion's own **text**, no longer in its note: a note is HR's guidance to the interviewer and may name exactly
+    what must not be asked ("Never ask whether the candidate is married"), which let "Are you married?" through. More
+    suggestions are set aside, none fewer; a sensitive-area rule is strengthened, never weakened (R-08). AC-2 is
+    unchanged (it names only the criterion's own text). Code and tests: plan 0018, Triage round 1, L-2.
+  - **AC-10 — wording.** The new keys sit in the `kit.*` and `scorecard.*` blocks just before spec 0015's `cv`
+    block instead of at the very end, because spec 0015's protected test requires its keys to be the last ones
+    (tests are protected, rule 5); as spec 0016 Revision 1 did. No behaviour of the build changes (plan amendment A-14).
+
+  Spec revisions: 1.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
