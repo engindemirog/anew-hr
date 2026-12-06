@@ -82,7 +82,7 @@ public sealed record CsvReadResult(string? Refusal, int? RefusalRow, IReadOnlyLi
 /// text after a closing quote and a lone CR outside quotes refuse the file at their row. The limits are enforced while
 /// reading — a field over 1,000 characters or a 501st candidate row stops the pass — so the work is linear in the input
 /// and the memory held is bounded by the limits, whatever the file holds. No regular expression touches the content.
-/// Empty rows (no field, or every field blank, the fields past the seventh included) are skipped and keep their number.
+/// Empty rows (no field, or every field blank, the fields past the eighth included) are skipped and keep their number.
 /// The file's name and type are never seen here: content decides.
 /// </summary>
 public static class CandidateCsvReader
