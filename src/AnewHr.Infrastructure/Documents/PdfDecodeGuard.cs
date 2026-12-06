@@ -53,15 +53,16 @@ internal sealed class PdfDecodeGuard : IFilterProvider
             (["FlateDecode", "Fl"], new Counted(guard, flate, inflateFirst: true)),
             (["ASCII85Decode", "A85"], new Counted(guard, ascii85, inflateFirst: false)),
             (["ASCIIHexDecode", "AHx"], new Counted(guard, hex, inflateFirst: false)),
-            (["LZWDecode", "LZW", "RunLengthDecode", "RL"], new Refused(guard, isSupported: true)),
+            (["LZWDecode", "LZW"], new Refused(guard, new LzwFilter())),
+            (["RunLengthDecode", "RL"], new Refused(guard, new RunLengthFilter())),
 
             // Image codecs: PdfPig's CCITT filter allocates /Columns × /Rows before reading a byte (review M-1 of round 3);
             // DCT, JBIG2 and JPX are not supported by PdfPig (it would throw). An image keeps its codec's IsSupported, so a
             // picture's lazy bytes stay as PdfPig made them; none is decoded on the text path.
-            (["CCITTFaxDecode", "CCF"], new Refused(guard, isSupported: true)),
-            (["DCTDecode", "DCT"], new Refused(guard, isSupported: false)),
-            (["JBIG2Decode"], new Refused(guard, isSupported: false)),
-            (["JPXDecode"], new Refused(guard, isSupported: false)),
+            (["CCITTFaxDecode", "CCF"], new Refused(guard, new CcittFaxDecodeFilter())),
+            (["DCTDecode", "DCT"], new Refused(guard, new DctDecodeFilter())),
+            (["JBIG2Decode"], new Refused(guard, new Jbig2DecodeFilter())),
+            (["JPXDecode"], new Refused(guard, new JpxDecodeFilter())),
         })
         {
             foreach (string name in names)
@@ -71,6 +72,19 @@ internal sealed class PdfDecodeGuard : IFilterProvider
         }
 
         return new PdfDecodeGuard(guard, filters);
+    }
+
+    /// <summary>
+    /// What this guard registered: each filter name and the PdfPig filter it decides for (fix round 4, review I-1: the
+    /// tripwire test compares this with PdfPig's own registry, not with a list written in the test).
+    /// </summary>
+    internal IReadOnlyDictionary<string, IFilter> Decisions =>
+        _filters.Registered.ToDictionary(r => r.Key, r => ((IDecision)r.Value).PdfPigFilter, StringComparer.Ordinal);
+
+    /// <summary>A guard's filter: the PdfPig filter it counts or refuses.</summary>
+    private interface IDecision
+    {
+        IFilter PdfPigFilter { get; }
     }
 
     public IReadOnlyList<IFilter> GetFilters(DictionaryToken dictionary)
@@ -101,7 +115,10 @@ internal sealed class PdfDecodeGuard : IFilterProvider
     public IReadOnlyList<IFilter> GetAllFilters() => _filters.GetAllFilters();
 
     /// <summary>PdfPig's name lookup over the guarded filters.</summary>
-    private sealed class Lookup(IReadOnlyDictionary<string, IFilter> filters) : BaseFilterProvider(filters);
+    private sealed class Lookup(IReadOnlyDictionary<string, IFilter> filters) : BaseFilterProvider(filters)
+    {
+        public IReadOnlyDictionary<string, IFilter> Registered => FilterInstances;
+    }
 
     /// <summary>What one reading has decoded so far, and its first refusal.</summary>
     private sealed class State(CvLimits limits)
@@ -135,8 +152,10 @@ internal sealed class PdfDecodeGuard : IFilterProvider
     /// A filter whose output counts against the guard; Flate's parameters are bounded and its data inflated into nothing
     /// first, under the limit, and what its predictor adds is counted after.
     /// </summary>
-    private sealed class Counted(State guard, IFilter inner, bool inflateFirst) : IFilter
+    private sealed class Counted(State guard, IFilter inner, bool inflateFirst) : IFilter, IDecision
     {
+        public IFilter PdfPigFilter => inner;
+
         public bool IsSupported => inner.IsSupported;
 
         public Memory<byte> Decode(Memory<byte> input, DictionaryToken streamDictionary, IFilterProvider filterProvider, int filterIndex)
@@ -216,11 +235,13 @@ internal sealed class PdfDecodeGuard : IFilterProvider
 
     /// <summary>
     /// LZW and run-length (their expansion is not measured), and the image codecs (never a CV's text): refused when PdfPig
-    /// decodes them. <paramref name="isSupported"/> is what PdfPig's own filter says, so an image's bytes stay lazy as before.
+    /// decodes them. <c>IsSupported</c> is what <paramref name="pdfPig"/>, PdfPig's own filter, says, so an image's bytes stay lazy as before.
     /// </summary>
-    private sealed class Refused(State guard, bool isSupported) : IFilter
+    private sealed class Refused(State guard, IFilter pdfPig) : IFilter, IDecision
     {
-        public bool IsSupported => isSupported;
+        public IFilter PdfPigFilter => pdfPig;
+
+        public bool IsSupported => pdfPig.IsSupported;
 
         public Memory<byte> Decode(Memory<byte> input, DictionaryToken streamDictionary, IFilterProvider filterProvider, int filterIndex) =>
             throw guard.Refuse(FileRefusedException.Damaged);
