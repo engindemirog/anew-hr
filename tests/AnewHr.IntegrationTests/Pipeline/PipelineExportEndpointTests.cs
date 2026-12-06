@@ -234,6 +234,48 @@ public sealed class PipelineExportEndpointTests(PostgresFixture postgres) : ICla
         entries.Select(e => e.Entry.Sequence).ShouldBeInOrder();
     }
 
+    /// <summary>
+    /// Plan 0021, fix round 1 (review L-3): the database refuses the export's audit detail to the application identity
+    /// (its INSERT right revoked in this test's database only). The answer is a problem, never the file: no byte-order
+    /// mark, no heading, no business id, no file name, no counts — and neither the entry nor its detail is kept.
+    /// </summary>
+    [Fact]
+    public async Task AC5_when_the_entry_cannot_be_written_the_answer_is_a_problem_with_no_file_content_and_nothing_is_kept()
+    {
+        string database = postgres.NewInstallation();
+        await using PositionInstall install = await PositionInstall.CreateAsync(database);
+        var pipeline = new PipelineApi(install);
+        var export = new ExportApi(install);
+        string sena = await install.TokenAsync("sena@acme.test");
+        Guid position = await pipeline.OpenPositionAsync(sena);
+        Guid application = await pipeline.ApplicationAsync(sena, position);
+        string positionId = await BusinessIdOfAsync(pipeline, sena, position);
+        string candidateId = await CandidateIdOfAsync(pipeline, sena, application);
+        int before = await export.AllEntriesAsync();
+        await TestIdentities.ExecuteAsync(TestIdentities.OwnerOf(database), $"REVOKE INSERT ON audit_export_details FROM {TestIdentities.App}");
+
+        ExportResult refused = await export.ExportAsync(sena, position);
+
+        refused.Status.ShouldBe(HttpStatusCode.InternalServerError);
+        refused.ContentType.ShouldNotBeNull().ShouldStartWith("application/problem+json");
+        (refused.FileName, refused.Disposition, refused.Rows, refused.LeftOut).ShouldBe((null, null, null, null));
+        refused.Body.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }).ShouldBeFalse();
+        string body = Encoding.UTF8.GetString(refused.Body);
+        foreach (string held in new[] { EnglishHeadings[1], EnglishHeadings[6], positionId, candidateId })
+        {
+            body.ShouldNotContain(held, Case.Sensitive);
+        }
+
+        (await export.AllEntriesAsync()).ShouldBe(before);
+        (await export.EntriesAsync()).ShouldBeEmpty();
+
+        // With the right back, the same export is recorded and sent.
+        await TestIdentities.ExecuteAsync(TestIdentities.OwnerOf(database), $"GRANT INSERT ON audit_export_details TO {TestIdentities.App}");
+        ExportResult sent = await export.ExportAsync(sena, position);
+        (sent.Status, sent.Rows).ShouldBe((HttpStatusCode.OK, 1));
+        (await export.EntriesAsync()).Count.ShouldBe(1);
+    }
+
     [Fact]
     public async Task AC7_an_added_language_partly_translated_falls_back_to_the_organizations_default_then_English_with_no_raw_key()
     {
