@@ -6,8 +6,8 @@ import { ReplaceKitSuggestionsDialog } from './ReplaceKitSuggestionsDialog';
 /**
  * Suggest interview questions (spec 0018, Requirement 3), under the Assessment information card as brief Screen 1's
  * violet button: HR only, with the paid-call line, or unavailable with its reason under it (announced, focusable,
- * looking unavailable). While it runs it says so, is announced busy and keeps focus. With undecided suggestions it asks
- * the replace confirmation first. The result, the engine being unavailable and every refusal show on the kit card.
+ * looking unavailable). While it runs — here, or in another session as the view reports — it says so, is announced busy
+ * and keeps focus. With undecided suggestions it asks the replace confirmation first. The result, the engine being unavailable and every refusal show on the kit card.
  */
 export function SuggestQuestionsButton({ kit }: { kit: InterviewKitState }) {
   const { t } = useTranslation();
@@ -18,7 +18,9 @@ export function SuggestQuestionsButton({ kit }: { kit: InterviewKitState }) {
   if (!view || !suggest || view.retentionEnded) return null;
 
   const unavailable = suggest.unavailable;
-  const blocked = kit.suggesting || unavailable !== null;
+  // A request of another session shows as running too, with its reason under it; the server still refuses a press.
+  const running = kit.suggesting || unavailable === 'Running';
+  const blocked = running || unavailable !== null;
   const undecided = view.run?.undecided ?? 0;
 
   return (
@@ -27,7 +29,7 @@ export function SuggestQuestionsButton({ kit }: { kit: InterviewKitState }) {
         type="button"
         className="button-primary kit-suggest-button"
         aria-disabled={blocked || undefined}
-        aria-busy={kit.suggesting || undefined}
+        aria-busy={running || undefined}
         aria-describedby={hintId}
         onClick={() => {
           if (blocked) return;
@@ -35,7 +37,7 @@ export function SuggestQuestionsButton({ kit }: { kit: InterviewKitState }) {
           else void kit.suggest();
         }}
       >
-        {kit.suggesting ? t('kit.running') : suggest.uncertain > 0 ? t('kit.suggestCount', { count: suggest.uncertain }) : t('kit.suggest')}
+        {running ? t('kit.running') : suggest.uncertain > 0 ? t('kit.suggestCount', { count: suggest.uncertain }) : t('kit.suggest')}
       </button>
       <p id={hintId} className="field-hint match-hint">
         {unavailable ? t(`kit.reason.${unavailable}`) : t('kit.paidCall')}

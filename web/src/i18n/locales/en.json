@@ -1007,7 +1007,8 @@
       "PositionNotOpen": "The position is not open",
       "NoAssessment": "No match assessment yet",
       "EvidenceDeleted": "The assessment’s evidence was deleted",
-      "NoUncertain": "No uncertain criteria"
+      "NoUncertain": "No uncertain criteria",
+      "Running": "Questions for this application are already being written"
     },
     "refused": {
       "Archived": "The application is archived, so no questions were suggested.",

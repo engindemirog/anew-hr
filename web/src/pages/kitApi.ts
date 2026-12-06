@@ -5,8 +5,11 @@ import type { CriterionType } from './criterionBadges';
 import type { Verdict } from './matchApi';
 import { applicationUrl, rationaleLength } from './pipelineApi';
 
-/** Why questions cannot be suggested now (spec 0018, Requirement 3), in the order the server checks them. */
-export type KitRefusal = 'Archived' | 'RetentionEnded' | 'PositionNotOpen' | 'NoAssessment' | 'EvidenceDeleted' | 'NoUncertain';
+/**
+ * Why questions cannot be suggested now (spec 0018, Requirement 3), in the order the server checks them; last, a request
+ * for the application running in another session (VERIFY round 1 F-2).
+ */
+export type KitRefusal = 'Archived' | 'RetentionEnded' | 'PositionNotOpen' | 'NoAssessment' | 'EvidenceDeleted' | 'NoUncertain' | 'Running';
 
 /** Where a kit question came from: an engine suggestion accepted as it was or edited, or a person. */
 export type KitQuestionOrigin = 'EngineAccepted' | 'EngineEdited' | 'Human';

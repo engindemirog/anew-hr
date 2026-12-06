@@ -93,6 +93,23 @@ describe('Suggest interview questions (spec 0018, AC-4, AC-5, AC-10)', () => {
     expect(kit.requests.filter((r) => r.method === 'POST')).toEqual([]);
   });
 
+  it.each([
+    ['en', 'Writing questions… this can take a minute', 'Questions for this application are already being written'],
+    ['tr', 'Sorular yazılıyor… bu bir dakika sürebilir', 'Bu başvurunun soruları zaten yazılıyor'],
+  ] as const)('shows a request running in another session as running and unavailable before it is pressed (%s, VERIFY r1 F-2)', async (language, label, reason) => {
+    const { user, kit, i18n } = show(sena, { kit: { ...aKit(), suggest: { unavailable: 'Running', uncertain: 2 } } });
+    await i18n.changeLanguage(language);
+
+    const button = await screen.findByRole('button', { name: label });
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription(reason);
+    button.focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(button);
+    expect(kit.requests.filter((r) => r.method === 'POST')).toEqual([]);
+  });
+
   it('runs with the button saying so, busy and keeping focus, then shows and announces the suggestions', async () => {
     let release = () => {};
     const answered = new Promise<void>((resolve) => (release = resolve));

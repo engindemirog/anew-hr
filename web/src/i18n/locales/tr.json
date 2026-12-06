@@ -1007,7 +1007,8 @@
       "PositionNotOpen": "Pozisyon açık değil",
       "NoAssessment": "Henüz eşleşme değerlendirmesi yok",
       "EvidenceDeleted": "Değerlendirmenin kanıtları silindi",
-      "NoUncertain": "Belirsiz kriter yok"
+      "NoUncertain": "Belirsiz kriter yok",
+      "Running": "Bu başvurunun soruları zaten yazılıyor"
     },
     "refused": {
       "Archived": "Başvuru arşivlenmiş; soru önerilmedi.",
