@@ -1,6 +1,7 @@
 using AnewHr.Application.Features.MatchAssessments;
 using AnewHr.Application.Features.MatchAssessments.Commands.AssessApplication;
 using AnewHr.Application.Features.MatchAssessments.Commands.RecordHumanVerdict;
+using AnewHr.Application.Features.MatchAssessments.Queries.CompareApplications;
 using AnewHr.Application.Features.MatchAssessments.Queries.GetMatchAssessment;
 using AnewHr.Domain.CandidateEngine;
 using Microsoft.AspNetCore.Mvc;
@@ -22,6 +23,19 @@ public sealed class MatchAssessmentsController(ISender sender) : ControllerBase
     {
         NoStore();
         return Ok(await sender.Send(new GetMatchAssessmentQuery(id), cancellationToken));
+    }
+
+    /// <summary>
+    /// Two to four applications of the position side by side (spec 0017): a pure read of each one's newest assessment. The
+    /// ids are bound as text, so a malformed one never becomes a framework 400 ahead of the role check: a value that is not
+    /// a GUID names no application and is answered as an unknown one ("not found") after the role check and validation.
+    /// </summary>
+    [HttpGet("api/v1/positions/{id:guid}/comparison")]
+    public async Task<ActionResult<ComparisonView>> Compare(Guid id, [FromQuery(Name = "applications")] string[]? applications, CancellationToken cancellationToken)
+    {
+        NoStore();
+        Guid[] ids = [.. (applications ?? []).Select(value => Guid.TryParse(value, out Guid parsed) ? parsed : Guid.NewGuid())];
+        return Ok(await sender.Send(new CompareApplicationsQuery(id, ids), cancellationToken));
     }
 
     /// <summary>
