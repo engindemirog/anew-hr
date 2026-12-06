@@ -15,8 +15,10 @@ namespace AnewHr.UnitTests.CandidateCvs;
 /// Spec 0015, AC-4, fix round 2: the masked text is the product's evidence, so precision counts as much as recall — a rule
 /// masks only text shaped like a personal detail. Every over-masking example of VERIFY round 2 (R2-F1) and of review L-1
 /// is a "stays" case; every leak of VERIFY round 2 (R2-F2 … R2-F5) and review I-3 a "masked" case; the maiden-name trigger
-/// is a whole word (review M-2); the rules run in linear time under a time limit (review M-3).
+/// is a whole word (review M-2); the rules run in linear time under a time limit (review M-3). The class runs alone (B-144):
+/// its timing cases compare milliseconds, which other tests of the assembly running beside them would distort.
 /// </summary>
+[Collection(RedactorTimingCollection.Name)]
 public sealed class EvidenceRedactorRound2Tests
 {
     private static readonly CvIdentity Ayse = new(SyntheticCvs.Ayse.FullName, SyntheticCvs.Ayse.Email, SyntheticCvs.Ayse.Phone);
@@ -242,6 +244,12 @@ public sealed class EvidenceRedactorRound2Tests
     // bound, so a loaded machine does not fail it, and each line must still be masked, not refused. Both lengths are past
     // the large-object threshold (85,000 bytes), so the garbage collector treats them alike.
     // Measured before the first fix: 100,000 capitals 50.6 s, 100,000 spaces 5.3 s (docs: plan 0015, fix round 2).
+    // A line masked in under 250 ms at 200,000 characters is not judged by its ratio (B-144): the spaces line takes about
+    // 50 ms there (linear up to 1,600,000 characters: 435 ms), and under the parallel test load it measured 6 ms at
+    // 50,000 and 47–52 ms at 200,000, past eight times; a quadratic line is far over the floor: B-141's disability tail
+    // put back measured 806.8 ms (×17.0), and the lines before the first fix take seconds.
+    private static readonly TimeSpan MaskedLinearFloor = TimeSpan.FromMilliseconds(250);
+
     [Theory]
     [MemberData(nameof(AdversarialLines))]
     public void AC2_M3_an_adversarial_line_is_masked_in_linear_time(string name)
@@ -255,7 +263,10 @@ public sealed class EvidenceRedactorRound2Tests
         double ratio = largeTime / smallTime;
         string measured = $"{name}: 50,000 {smallTime.TotalMilliseconds:F1} ms, 200,000 {largeTime.TotalMilliseconds:F1} ms, ×{ratio:F1}";
         largeTime.ShouldBeLessThan(TimeSpan.FromSeconds(5), measured);
-        ratio.ShouldBeLessThan(8, measured);
+        if (largeTime >= MaskedLinearFloor)
+        {
+            ratio.ShouldBeLessThan(8, measured);
+        }
     }
 
     [Fact]
@@ -279,8 +290,13 @@ public sealed class EvidenceRedactorRound2Tests
     // B-141: two white-space quantifiers next to each other (\s*, an optional separator, \s* again) let a pattern try
     // every split of a long run of white space, so one match was quadratic, or worse with a third. Every pattern, alone,
     // on a run of 100,000 spaces or tabs: led by nothing, by a rate word (the disability rule) or by a blood group
-    // letter, and ended by a letter that fails it. A run four times as long may take at most eight times as long; a
-    // pattern done in under 5 ms at 100,000 characters cannot be quadratic (that is billions of steps).
+    // letter, and ended by a letter that fails it. A run four times as long may take at most eight times as long. A
+    // pattern done in under 50 ms at 100,000 characters is not judged by its ratio (B-144): a linear pattern takes about
+    // 2 ms at 25,000 and 15 ms at 100,000, so a stall of a few milliseconds under load moved it past eight times, while a
+    // quadratic one is far over the floor (B-141's disability rate-word runs put back: 164.3 ms, ×16.8) and a worse one
+    // crosses the 1 s match limit, caught below (its tail lead put back: past the limit).
+    private static readonly TimeSpan LinearFloor = TimeSpan.FromMilliseconds(50);
+
     [Fact]
     public void AC2_M3_every_pattern_of_the_redactor_is_linear_on_a_run_of_white_space()
     {
@@ -314,7 +330,7 @@ public sealed class EvidenceRedactorRound2Tests
                         continue;
                     }
 
-                    if (largeTime >= TimeSpan.FromMilliseconds(5) && largeTime / smallTime >= 8)
+                    if (largeTime >= LinearFloor && largeTime / smallTime >= 8)
                     {
                         slow.Add($"{name} [{lead}] + {(blank == ' ' ? "spaces" : "tabs")}: 25,000 {smallTime.TotalMilliseconds:F1} ms, 100,000 {largeTime.TotalMilliseconds:F1} ms");
                     }
@@ -341,4 +357,14 @@ public sealed class EvidenceRedactorRound2Tests
         Should.Throw<FileRefusedException>(() => EvidenceRedactor.Redact([new CvSection(1, string.Join('\n', Enumerable.Repeat("Synthetic evidence line", 10)))], Ayse, deadline))
             .Code.ShouldBe(FileRefusedException.TooSlow);
     }
+}
+
+/// <summary>
+/// B-144: the redactor's timing cases run after the parallel tests of the assembly, one at a time, so no other test of the
+/// assembly competes with them for the processor while they measure.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class RedactorTimingCollection
+{
+    public const string Name = "Redactor timing";
 }

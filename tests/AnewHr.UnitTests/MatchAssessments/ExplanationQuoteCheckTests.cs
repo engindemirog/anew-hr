@@ -416,7 +416,9 @@ public sealed class ExplanationQuoteCheckTests
     }
 }
 
-// Review round 5 (fix round 6).
+// Review round 5 (fix round 6). The class runs alone: its timing case compares milliseconds, which other tests of the
+// assembly running beside it would distort (found with B-144).
+[Collection(QuoteCheckTimingCollection.Name)]
 public sealed class ExplanationQuoteCheckRound5Tests
 {
     private static readonly ExplanationQuoteCheck Cv = ExplanationQuoteCheck.Of(["Ran nightly batch loads into PostgreSQL and tuned the slowest queries."]);
@@ -426,7 +428,11 @@ public sealed class ExplanationQuoteCheckRound5Tests
     // L-1: a CV word cut by many invisible characters is joined back in one pass, not by repeated string concatenation.
     // The bound is the scaling: eight times the pieces take about eight times as long joined in one pass, about 64
     // times by repeated concatenation (fix round 6 measured 420–605 ms against 28–32 ms at 50,000 pieces). The absolute
-    // ceiling only guards against a hang.
+    // ceiling only guards against a hang. A check done in under 175 ms at 50,000 pieces is not judged by its ratio (found
+    // with B-144): the one-pass join takes 24–29 ms there, and under the parallel test load it measured 3.5 ms at 6,250
+    // and 96.5–97.5 ms at 50,000 (×25–27), past the bound; the repeated concatenation put back measured 326–413 ms.
+    private static readonly TimeSpan LinearFloor = TimeSpan.FromMilliseconds(175);
+
     [Fact]
     public void AC7_L1_a_CV_word_cut_by_50000_invisible_characters_is_indexed_and_checked_within_the_bound()
     {
@@ -440,7 +446,10 @@ public sealed class ExplanationQuoteCheckRound5Tests
         double ratio = largeTime / smallTime;
         string measured = $"6,250 pieces {smallTime.TotalMilliseconds:F1} ms, 50,000 pieces {largeTime.TotalMilliseconds:F1} ms, ×{ratio:F1}";
         largeTime.ShouldBeLessThan(TimeSpan.FromSeconds(5), measured);
-        ratio.ShouldBeLessThan(24, measured);
+        if (largeTime >= LinearFloor)
+        {
+            ratio.ShouldBeLessThan(24, measured);
+        }
     }
 
     [Fact]
@@ -478,4 +487,14 @@ public sealed class ExplanationQuoteCheckRound5Tests
         Cv.Check("tuned" + c + "the slowest" + c + "queries" + c + "of it", []).ShouldBe(ExplanationFault.None);
         Cv.Check("and" + c + "tuned the slowest" + c + "queries", []).ShouldBe(ExplanationFault.Quote);
     }
+}
+
+/// <summary>
+/// The quote check's timing case runs after the parallel tests of the assembly, alone, so no other test of the assembly
+/// competes with it for the processor while it measures (found with B-144).
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class QuoteCheckTimingCollection
+{
+    public const string Name = "Quote check timing";
 }
