@@ -173,7 +173,7 @@ function BlockContext({ text, type, criterion, titled = true }: { text: string; 
   );
 }
 
-type Values = Record<string, { finding: Finding | null; note: string }>;
+type Values = Record<string, { finding: Finding; note: string }>;
 type Errors = { date?: string; findings: Record<string, { finding?: string; note?: string }> };
 type Refusal = 'archived' | 'retentionEnded' | 'changed' | 'serverError';
 
@@ -198,7 +198,8 @@ function ScorecardForm({ view, onReload }: { view: InterviewKitView; onReload: (
     return { today: now, earliest: shiftDate(now, { days: -INTERVIEW_DAYS_BACK }) };
   });
   const [date, setDate] = useState(today);
-  const [values, setValues] = useState<Values>(() => Object.fromEntries(view.criteria.map((c) => [c.criterionId, { finding: null, note: '' }])));
+  // Every criterion starts at Not covered (spec 0018, Interview scorecard): the interviewer changes only what the interview covered.
+  const [values, setValues] = useState<Values>(() => Object.fromEntries(view.criteria.map((c) => [c.criterionId, { finding: 'NotCovered', note: '' }])));
   const [errors, setErrors] = useState<Errors & { at: number }>();
   const [refusal, setRefusal] = useState<{ kind: Refusal; at: number }>();
   const [confirming, setConfirming] = useState(false);

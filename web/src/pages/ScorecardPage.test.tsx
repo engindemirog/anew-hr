@@ -167,6 +167,43 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
     expect(within(scorecards).getByRole('link', { name: 'Replace my scorecard' })).toBeInTheDocument();
   });
 
+  it('preselects Not covered for every criterion, so an untouched form submits Not covered for each (VERIFY r1 F-1)', async () => {
+    const { user, kit } = show();
+    await screen.findByRole('group', { name: 'React experience' });
+
+    for (const name of ['5+ years of backend development in C#', 'Kubernetes in production', 'React experience']) {
+      const radios = within(block(name)).getAllByRole('radio');
+      expect(radios.filter((r) => (r as HTMLInputElement).checked).map((r) => r.closest('label')!.textContent)).toEqual(['Not covered']);
+    }
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+
+    expect(await screen.findByText('Scorecard submitted.')).toBeInTheDocument();
+    expect(kit.requests.find((r) => r.url === SUBMIT_URL)?.body).toEqual({
+      interviewDate: '2026-12-05',
+      replaces: null,
+      findings: [
+        { criterionId: 'c-1', finding: 'NotCovered', note: '' },
+        { criterionId: 'c-2', finding: 'NotCovered', note: '' },
+        { criterionId: 'c-3', finding: 'NotCovered', note: '' },
+      ],
+    });
+  });
+
+  it('links a finding the server refuses to its first choice', async () => {
+    const { user } = show(sena, {
+      before: [http.post(SUBMIT_URL, () => problem(400, 'validation', { 'findings[2].Finding': ['scorecard.finding-required'] }))],
+    });
+    await screen.findByRole('group', { name: 'React experience' });
+
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+
+    const summary = await screen.findByRole('alert');
+    expect(within(summary).getAllByRole('link').map((link) => link.textContent)).toEqual(['React experience: Choose a finding.']);
+    expect(within(block('React experience')).getByRole('radiogroup', { name: 'Finding' })).toHaveAccessibleDescription('Choose a finding.');
+    await user.click(within(summary).getByRole('link', { name: 'React experience: Choose a finding.' }));
+    expect(document.activeElement).toBe(within(block('React experience')).getByRole('radio', { name: 'Met' }));
+  });
+
   it('summarizes the errors at the top with focus there, each linked to its field', async () => {
     const { user, kit } = show();
     await screen.findByRole('group', { name: 'React experience' });
@@ -182,16 +219,12 @@ describe('Interview scorecard screen (spec 0018, AC-7, AC-10)', () => {
     expect(within(summary).getAllByRole('link').map((link) => link.textContent)).toEqual([
       '5+ years of backend development in C#: Write between 10 and 1000 characters.',
       'Kubernetes in production: Write a note for Met or Not met.',
-      'React experience: Choose a finding.',
     ]);
 
     const note = within(block('5+ years of backend development in C#')).getByRole('textbox', { name: 'Note' });
     expect(note).toHaveAttribute('aria-invalid', 'true');
     expect(note).toHaveAccessibleDescription(expect.stringContaining('Write between 10 and 1000 characters.'));
-    expect(within(block('React experience')).getByRole('radiogroup', { name: 'Finding' })).toHaveAccessibleDescription('Choose a finding.');
 
-    await user.click(within(summary).getByRole('link', { name: 'React experience: Choose a finding.' }));
-    expect(document.activeElement).toBe(within(block('React experience')).getByRole('radio', { name: 'Met' }));
     await user.click(within(summary).getByRole('link', { name: '5+ years of backend development in C#: Write between 10 and 1000 characters.' }));
     expect(document.activeElement).toBe(note);
     expect(kit.view.scorecards).toEqual([]);
