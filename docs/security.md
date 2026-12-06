@@ -770,10 +770,11 @@
   - **Pipeline CSV export (spec 0021) — data leaves the system:** `POST /positions/{id}/pipeline/export`
     (`{ separator: "Comma" | "Semicolon" }`) is for the HR roles only: the position's Hiring Manager, an
     Administrator and an Employee get 403 before any lookup; another organization's position and an unknown
-    id answer the same 404 (the row rule, `PositionVisibility`); a separator other than the two exact names
-    is 400 `export.separator-invalid`. **Masking:** the file has nine columns — position business id and
-    title, the application's business id, stage, Active/Archived, archive reason (a product text), and the
-    applied, in-stage-since and archived dates (UTC, `YYYY-MM-DD`); no name, contact data, CV text,
+    id answer the same 404 (the row rule, `PositionVisibility`); a missing, empty or blank separator is
+    400 `validation.required`, any other value than the two exact names 400 `export.separator-invalid`.
+    **Masking:** the file has nine columns — position business id and title, the application's business id,
+    stage, Active/Archived, archive reason (a product text), and the applied, in-stage-since and archived
+    dates (UTC, `YYYY-MM-DD`); no name, contact data, CV text,
     rationale, note, move reason, kit, scorecard or engine output. The handler reads the board's masked read
     (`IPipelineRepository.ListForPositionAsync`), never `ICandidateRepository`, the engine, a match or a kit
     (`PipelineExportRolesTests`). **Retention:** an application whose candidate's retention period ended
