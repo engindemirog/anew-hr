@@ -31,7 +31,8 @@ export function PipelinePage({ role }: { role: Role }) {
   const [attempt, setAttempt] = useState(0);
   const [positions, setPositions] = useState<PositionListItem[]>([]);
   const [movingFrom, setMovingFrom] = useState<ApplicationStage>();
-  const [done, setDone] = useState<string>();
+  // A bulk move's result is kept with the position it is for, as the answer is: another position never shows it (review round 1, L-2).
+  const [result, setResult] = useState<{ for: string; text: string }>();
   const headingRef = useRef<HTMLHeadingElement>(null);
   // After a bulk move focus goes to the heading, once the dialog has given it back to its opener (Known traps).
   const focusHeading = useRef(false);
@@ -78,6 +79,9 @@ export function PipelinePage({ role }: { role: Role }) {
   }, [movingFrom, answer]);
 
   const state: PipelineState = answer.for === id ? answer.state : { kind: 'loading' };
+  // Dropped as soon as another position is shown, so coming back does not bring it back either.
+  if (result && result.for !== id) setResult(undefined);
+  const done = result?.for === id ? result.text : undefined;
   const canMove = managesPositions(role);
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
   const pipeline = state.kind === 'loaded' ? state.pipeline : undefined;
@@ -156,23 +160,26 @@ export function PipelinePage({ role }: { role: Role }) {
                 const cards = active.filter((a) => a.stage === stage);
                 return (
                   <section key={stage} className="pipeline-column" aria-label={t('pipeline.column', { stage: t(`applicationStage.${stage}`), count: cards.length })}>
-                    <h3 className="pipeline-column-title">
-                      <span>{t(`applicationStage.${stage}`)}</span>
-                      <span className="pipeline-column-count">{cards.length}</span>
-                    </h3>
-                    {canMove && stage !== 'Outcome' && cards.length > 0 && (
-                      <button
-                        type="button"
-                        className="button-secondary pipeline-move-several"
-                        aria-label={t('moveSeveral.openLabel', { stage: t(`applicationStage.${stage}`) })}
-                        onClick={() => {
-                          setDone(undefined);
-                          setMovingFrom(stage);
-                        }}
-                      >
-                        {t('moveSeveral.open')}
-                      </button>
-                    )}
+                    {/* The head: title and count, then Move several beside the count (spec 0020, Design reference; VERIFY round 1, F-2). */}
+                    <div className="pipeline-column-head">
+                      <h3 className="pipeline-column-title">
+                        <span>{t(`applicationStage.${stage}`)}</span>
+                        <span className="pipeline-column-count">{cards.length}</span>
+                      </h3>
+                      {canMove && stage !== 'Outcome' && cards.length > 0 && (
+                        <button
+                          type="button"
+                          className="button-secondary pipeline-move-several"
+                          aria-label={t('moveSeveral.openLabel', { stage: t(`applicationStage.${stage}`) })}
+                          onClick={() => {
+                            setResult(undefined);
+                            setMovingFrom(stage);
+                          }}
+                        >
+                          {t('moveSeveral.open')}
+                        </button>
+                      )}
+                    </div>
                     {cards.length === 0 ? (
                       <p className="pipeline-none">{t('pipeline.none')}</p>
                     ) : (
@@ -227,7 +234,7 @@ export function PipelinePage({ role }: { role: Role }) {
           onClose={() => setMovingFrom(undefined)}
           onReload={() => setAttempt((value) => value + 1)}
           onDone={(moved, stage) => {
-            setDone(t('moveSeveral.done', { count: moved, stage: t(`applicationStage.${stage}`) }));
+            setResult({ for: id, text: t('moveSeveral.done', { count: moved, stage: t(`applicationStage.${stage}`) }) });
             focusHeading.current = true;
             setMovingFrom(undefined);
             setAttempt((value) => value + 1);

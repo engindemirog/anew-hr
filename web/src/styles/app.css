@@ -3724,11 +3724,26 @@ a.button-secondary:hover {
   overflow-wrap: anywhere;
 }
 
-/* Spec 0020: Move several — a small secondary button in the column head, beside the title and count. */
+/* Spec 0020: Move several — a small secondary button in the column head, beside the title and count (VERIFY round 1,
+   F-2). The head wraps, so a narrow column puts the button under the title instead of overflowing. */
+.pipeline-column-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.pipeline-column-head .pipeline-column-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .pipeline-move-several {
-  align-self: flex-start;
+  flex: 0 0 auto;
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 .move-several-select-all {

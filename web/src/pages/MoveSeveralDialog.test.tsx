@@ -58,6 +58,21 @@ describe('Move several (spec 0020, AC-3, AC-5, AC-7)', () => {
     expect(within(screen.getByRole('region', { name: 'Outcome, 1 application' })).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('puts Move several in the column head beside the count, as the design reference (VERIFY round 1, F-2)', async () => {
+    show();
+
+    const screening = await screen.findByRole('region', { name: 'Screening, 3 applications' });
+    const button = within(screening).getByRole('button', { name: 'Move several from Screening' });
+    const head = button.closest('.pipeline-column-head');
+    expect(head).not.toBeNull();
+    expect(head!.parentElement).toBe(screening);
+    expect(head!.firstElementChild).toBe(within(screening).getByRole('heading', { level: 3 }));
+    // Title, count, then the button: the button follows the heading that ends with the count.
+    expect(button.previousElementSibling).toBe(head!.firstElementChild);
+    expect(head!.firstElementChild!.lastElementChild).toHaveClass('pipeline-column-count');
+    expect(head!.firstElementChild!.lastElementChild).toHaveTextContent('3');
+  });
+
   it('offers none on an empty column', async () => {
     show();
 
@@ -201,6 +216,8 @@ describe('Move several (spec 0020, AC-3, AC-5, AC-7)', () => {
     expect(within(dialog).getByRole('radio', { name: 'Points to clarify in an interview' })).toBeChecked();
 
     await user.click(within(dialog).getByRole('button', { name: 'Reload' }));
+    // VERIFY round 1, F-1: the Reload button leaves with the refusal; focus stays in the dialog, on Select all.
+    expect(within(dialog).getByRole('button', { name: /^Select all/ })).toHaveFocus();
     await waitFor(() => expect(boxes(dialog)).toHaveLength(2));
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
     expect(boxes(dialog)[0]).toBeChecked();
@@ -261,6 +278,8 @@ describe('Move several (spec 0020, AC-3, AC-5, AC-7)', () => {
 
     const saving = await within(dialog).findByRole('button', { name: 'Moving…' });
     expect(saving).toHaveAttribute('aria-busy', 'true');
+    // VERIFY round 1, Info-2: the dialog itself is marked busy while it saves.
+    expect(dialog).toHaveAttribute('aria-busy', 'true');
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled();
     await user.click(saving);
     expect(posts).toBe(1);

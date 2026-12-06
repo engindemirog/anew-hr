@@ -217,6 +217,8 @@ export function MoveSeveralDialog({ positionId, stage, cards, onClose, onDone, o
               type="button"
               className="button-secondary"
               onClick={() => {
+                // This button leaves with the refusal: focus goes to the list's first control, never to the page (VERIFY round 1, F-1).
+                selectAllRef.current?.focus();
                 setRefused(undefined);
                 onReload();
               }}
