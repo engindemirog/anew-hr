@@ -315,7 +315,8 @@
     Education`, `Eğitimler`, `Projelerimiz`: the block ends there, as at a real heading; their phones,
     e-mails and links are still masked by their own rules; fix round 5, review round 5 L-1; fix round 6),
     a referee past the 5th line after a singular `Referans:` label directly under a job line, or after a
-    line of it holding a work-date range (fix round 7) — also when that label is in fact the
+    line of it holding a work-date range (fix round 7; that dated line itself is kept too, so a
+    referee written with a year range on their own line keeps name and title, review round 8 L-1) — also when that label is in fact the
     references section's heading: a singular title-case `Reference:` / `Referans:` directly after the
     last job, with no blank line before it, is read as the job's label, so the referees after its end
     are kept, their phones, e-mails and links still masked by their own rules (review round 7 Low-2,
