@@ -29,7 +29,9 @@ public enum CvEvidenceState
 /// <summary>
 /// One application on a position's pipeline, masked for every role, HR included (spec 0011, Requirement 6; BR-04,
 /// S2): the application's id, the candidate's business id, the stage, the masked flag, the applied time, the time it
-/// entered its stage, and its archive state. No name, no contact data: the server leaves them out.
+/// entered its stage, and its archive state. No name, no contact data: the server leaves them out. Spec 0020: the
+/// <see cref="Version"/> a bulk move sends back for it, and whether its candidate's retention end has passed (a flag,
+/// never the date), so the Move several list shows it unavailable.
 /// </summary>
 public sealed record PipelineCardView(
     Guid Id,
@@ -40,16 +42,19 @@ public sealed record PipelineCardView(
     DateTimeOffset InStageSince,
     bool Archived,
     DateTimeOffset? ArchivedAt,
-    ArchiveReason? ArchiveReason);
+    ArchiveReason? ArchiveReason,
+    uint Version,
+    bool RetentionEnded);
 
 /// <summary>A position's pipeline: the position's heading and its applications, oldest first (the client groups them by stage and archive state).</summary>
 public sealed record PositionPipelineView(Guid PositionId, string PositionBusinessId, string PositionTitle, PositionStatus PositionStatus, IReadOnlyList<PipelineCardView> Applications);
 
 /// <summary>
 /// One line of an application's history (spec 0011, Requirement 6): when, who (a staff member's name, never the
-/// candidate's), what, from and to, the archive reason, and the rationale exactly as written.
+/// candidate's), what, from and to, the archive reason, and the rationale exactly as written. Spec 0020: a forward
+/// move's reason (its note is <see cref="Rationale"/>, none when not written) and, for a bulk move, its batch's size.
 /// </summary>
-public sealed record HistoryLineView(DateTimeOffset At, string ActorName, ApplicationHistoryAction Action, ApplicationStage? FromStage, ApplicationStage ToStage, ArchiveReason? ArchiveReason, string? Rationale)
+public sealed record HistoryLineView(DateTimeOffset At, string ActorName, ApplicationHistoryAction Action, ApplicationStage? FromStage, ApplicationStage ToStage, ArchiveReason? ArchiveReason, string? Rationale, MoveReason? MoveReason = null, int? BatchSize = null)
 {
     /// <summary>The rationale is user content: never in a log line.</summary>
     public override string ToString() => $"{nameof(HistoryLineView)} {{ At = {At:O}, Action = {Action} }}";
@@ -111,7 +116,7 @@ public sealed class ApplicationViews(IPipelineRepository pipeline, IStaffDirecto
             application.ArchiveReason,
             found.RetentionEndsOn < Today,
             pipeline.VersionOf(application),
-            [.. lines.Select(l => new HistoryLineView(l.At, names.GetValueOrDefault(l.ActorUserId, string.Empty), l.Action, l.FromStage, l.ToStage, l.ArchiveReason, l.Rationale))],
+            [.. lines.Select(l => new HistoryLineView(l.At, names.GetValueOrDefault(l.ActorUserId, string.Empty), l.Action, l.FromStage, l.ToStage, l.ArchiveReason, l.Rationale, l.MoveReason, l.BatchSize))],
             evidence,
             uploadedAt);
     }
