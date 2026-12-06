@@ -92,6 +92,51 @@ public sealed class MatchAssessmentRunTests
         bed.Engine.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)3);
     }
 
+    /// <summary>
+    /// Row 3's explanation repeats six words of page 1 ("six years of c and net") that none of row 3's passages holds
+    /// (AC-7, triage round 1b, M-2-R).
+    /// </summary>
+    private const string QuotingOutside = """
+        {"rows":[
+          {"criterionNumber":1,"verdict":"met","explanation":"Altı yıl C# deneyimi belirtilmiş.","passages":["Six years of C# and .NET in production."]},
+          {"criterionNumber":2,"verdict":"notMet","explanation":"Yalnızca temel Docker bilgisi var.","passages":["Basic Docker knowledge."]},
+          {"criterionNumber":3,"verdict":"uncertain","explanation":"Says six years of C# and .NET, nothing on English.","passages":[]}
+        ]}
+        """;
+
+    [Fact]
+    public async Task AC7_an_explanation_quoting_the_CV_outside_its_passages_is_asked_again_and_only_the_clean_answer_is_stored()
+    {
+        var bed = new MatchTestBed();
+        bed.Answer(QuotingOutside);
+
+        Guid id = await bed.AssessAsync();
+
+        bed.Engine.Provider.Requests.Count.ShouldBe(2);
+        bed.Engine.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)2);
+        bed.Store.Assessments.ShouldHaveSingleItem().Assessment.Id.ShouldBe(id);
+        MatchEvidence third = MatchEvidenceDocument.Deserialize(bed.Sealer.Open(bed.Store.Evidence[2].Sealed, new MatchEvidenceBinding(bed.Hr.TenantId!.Value, id, bed.Criteria[2].Id)));
+        third.Explanation.ShouldBe("Sertifika beyanı yok; mülakatta sorulmalı.");
+    }
+
+    [Fact]
+    public async Task AC7_three_answers_quoting_the_CV_outside_their_passages_are_an_invalid_answer_that_stores_nothing()
+    {
+        var bed = new MatchTestBed();
+        bed.Answer(QuotingOutside);
+        bed.Answer(QuotingOutside);
+        bed.Answer(QuotingOutside);
+
+        EngineUnavailableException refused = await Should.ThrowAsync<EngineUnavailableException>(() => bed.Run.AssessAsync(bed.ApplicationId, MatchTestBed.Ct));
+
+        refused.Reason.ShouldBe(EngineUnavailableReason.InvalidAnswer);
+        bed.Store.Assessments.ShouldBeEmpty();
+        bed.Store.Evidence.ShouldBeEmpty();
+        bed.Store.Claims.ShouldBeEmpty("the claim is released");
+        AuditEngineDetail detail = bed.Engine.Store.Entries.ShouldHaveSingleItem().Detail;
+        (detail.Outcome, detail.Attempts).ShouldBe((EngineOutcome.InvalidAnswer, (short)3));
+    }
+
     public static TheoryData<string, Func<MatchSubject, DateOnly, MatchSubject>, string> Refusals => new()
     {
         { "archived", (s, _) => s with { Archived = true }, ConflictException.MatchArchived },

@@ -1,3 +1,4 @@
+using AnewHr.Application.Common.Documents;
 using AnewHr.Application.Common.Engine;
 using AnewHr.Application.Features.CandidateCvs;
 using AnewHr.Domain.CandidateEngine;
@@ -49,8 +50,9 @@ public sealed record MatchCriterion(Guid Id, string Text, CriterionType Type, st
 /// The engine's answer, exactly in this shape or not at all (spec 0013's strict reader), and then only if it fits its
 /// input (<see cref="IAnswerCheck{TInput}"/>; spec 0016, Clarify, Evidence for every verdict): exactly one row per
 /// criterion, each criterion number of the input once and no other, and every explanation 1 to 500 characters (code
-/// points) and not blank. Passages are not part of this check: each is checked against the CV on its own and dropped
-/// when it fails (<see cref="PassageMatcher"/>).
+/// points) and not blank; and no explanation repeating five consecutive words of the masked CV outside its row's accepted
+/// passages (AC-7, <see cref="ExplanationQuoteCheck"/>). A passage that fails does not make the answer invalid: each is
+/// checked against the CV on its own and dropped (<see cref="PassageMatcher"/>).
 /// </summary>
 public sealed record MatchAssessmentAnswer(IReadOnlyList<MatchAnswerRow> Rows) : IAnswerCheck<MatchAssessmentInput>
 {
@@ -59,7 +61,20 @@ public sealed record MatchAssessmentAnswer(IReadOnlyList<MatchAnswerRow> Rows) :
     public bool Satisfies(MatchAssessmentInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return Covers(input.Criteria.Count);
+        return Covers(input.Criteria.Count) && !QuotesOutsidePassages(input);
+    }
+
+    /// <summary>
+    /// Whether an explanation repeats the masked CV's words outside its row's accepted passages (AC-7,
+    /// <see cref="ExplanationQuoteCheck"/>): the passages are checked first, exactly as the store will check them
+    /// (<see cref="PassageMatcher"/>), and only those accepted may be echoed.
+    /// </summary>
+    public bool QuotesOutsidePassages(MatchAssessmentInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        CvSection[] pages = [.. input.CvPages.Select(p => new CvSection(p.Page, p.Text.Text))];
+        ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of(pages.Select(p => p.Text));
+        return Rows.Any(row => cv.QuotesOutside(row.Explanation, PassageMatcher.Check(row.Passages, pages, pagesNumbered: true).Accepted.Select(p => p.Text)));
     }
 
     /// <summary>The coverage and length rule for <paramref name="criteriaCount"/> criteria numbered 1 to n.</summary>

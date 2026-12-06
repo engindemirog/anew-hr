@@ -80,6 +80,56 @@ public sealed class MatchGatewayCheckTests
         (detail.Outcome, detail.Attempts, detail.Purpose).ShouldBe((EngineOutcome.InvalidAnswer, (short)3, EnginePurpose.MatchAssessment));
     }
 
+    /// <summary>Row 2's explanation repeats five words of page 1 ("six years of c in") that no passage of row 2 holds (AC-7).</summary>
+    private const string QuotingOutside = """{"rows":[{"criterionNumber":1,"verdict":"met","explanation":"Six years of C# stated.","passages":["Six years of C#"]},{"criterionNumber":2,"verdict":"uncertain","explanation":"Only six years of C# in production; no Kubernetes.","passages":[]}]}""";
+
+    /// <summary>Row 1's explanation repeats its own accepted passage word for word: allowed.</summary>
+    private const string QuotingOwnPassage = """{"rows":[{"criterionNumber":1,"verdict":"met","explanation":"States: six years of C# in production.","passages":["Six years of C# in production."]},{"criterionNumber":2,"verdict":"uncertain","explanation":"The CV does not mention Kubernetes.","passages":[]}]}""";
+
+    [Fact]
+    public async Task AC7_an_explanation_repeating_its_own_accepted_passage_is_accepted_on_the_first_attempt()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(QuotingOwnPassage);
+
+        EngineResult<MatchAssessmentAnswer> result = await RunAsync();
+
+        result.IsAnswered.ShouldBeTrue();
+        _bed.Provider.Requests.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task AC7_an_explanation_quoting_five_CV_words_outside_its_row_s_passages_is_asked_again_and_a_clean_second_answer_is_accepted()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(QuotingOutside);
+        _bed.Provider.Answer(Covering);
+
+        EngineResult<MatchAssessmentAnswer> result = await RunAsync();
+
+        result.IsAnswered.ShouldBeTrue();
+        result.Value!.Rows[1].Explanation.ShouldBe("The CV does not mention Kubernetes.");
+        _bed.Provider.Requests.Count.ShouldBe(2);
+        _bed.Store.Entries.ShouldHaveSingleItem().Detail.Attempts.ShouldBe((short)2);
+    }
+
+    [Fact]
+    public async Task AC7_three_answers_quoting_the_CV_outside_their_passages_give_invalid_answer_and_no_fourth_attempt()
+    {
+        _bed.Seed(_bed.AdminA);
+        _bed.Provider.Answer(QuotingOutside);
+        _bed.Provider.Answer(QuotingOutside);
+        _bed.Provider.Answer(QuotingOutside);
+        _bed.Provider.Answer(Covering);
+
+        EngineResult<MatchAssessmentAnswer> result = await RunAsync();
+
+        (result.IsAnswered, result.Unavailable).ShouldBe((false, EngineUnavailableReason.InvalidAnswer));
+        _bed.Provider.Answers.Count.ShouldBe(1);
+        AuditEngineDetail detail = _bed.Store.Entries.ShouldHaveSingleItem().Detail;
+        (detail.Outcome, detail.Attempts).ShouldBe((EngineOutcome.InvalidAnswer, (short)3));
+    }
+
     [Fact]
     public async Task AC3_the_data_block_holds_only_the_masked_pages_the_criteria_and_the_explanation_language()
     {

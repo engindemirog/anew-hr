@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using AnewHr.Domain.Engine;
 using AnewHr.IntegrationTests.Support;
 using AnewHr.UnitTests.CandidateCvs.Fixtures;
 using Shouldly;
@@ -87,11 +88,11 @@ public sealed class MatchAssessmentAccessTests(PostgresFixture postgres) : IClas
         (await install.HumanVerdictsAsync()).ShouldBeEmpty();
     }
 
-    /// <summary>A phrase of the masked CV that the replayed answer quotes in no passage and no explanation (AC-7, Revision 1).</summary>
+    /// <summary>A phrase of the masked CV that no accepted passage of the replayed answers holds (AC-7).</summary>
     private const string UnquotedPhrase = "tuned the slowest queries";
 
     [Fact]
-    public async Task AC7_no_matrix_body_for_HR_or_the_Hiring_Manager_holds_a_CV_phrase_outside_the_accepted_passages_and_explanations()
+    public async Task AC7_no_matrix_body_for_HR_or_the_Hiring_Manager_holds_a_CV_phrase_outside_the_accepted_passages()
     {
         await using MatchInstall install = await MatchInstall.CreateAsync(postgres.NewInstallation());
         string sena = await install.TokenAsync("sena@acme.test");
@@ -113,6 +114,57 @@ public sealed class MatchAssessmentAccessTests(PostgresFixture postgres) : IClas
             body.Body.ShouldNotContain(UnquotedPhrase, Case.Insensitive);
             body.Body.ShouldNotContain("reporting warehouse", Case.Insensitive);
         }
+    }
+
+    [Fact]
+    public async Task AC7_an_explanation_quoting_the_CV_outside_its_passages_is_asked_again_and_never_reaches_any_role_s_body()
+    {
+        await using MatchInstall install = await MatchInstall.CreateAsync(postgres.NewInstallation());
+        string sena = await install.TokenAsync("sena@acme.test");
+        string mert = await install.TokenAsync("mert@acme.test");
+        string hilal = await install.TokenAsync("hilal@acme.test");
+        string[] page = [.. SyntheticCvs.EnglishPage, "Also tuned the slowest queries of the reporting warehouse every quarter."];
+        MatchInstall.Ready ready = await install.ReadyAsync(sena, cv: SyntheticPdf.Text(page));
+        string quoting = MatchInstall.Answer(
+            (1, "met", "Built a streaming pipeline with Kafka and Spark.", [MatchInstall.PipelinePassage]),
+            (2, "notMet", "Also tuned the slowest queries of the reporting warehouse, yet about five years are listed.", [MatchInstall.HistoryPassage]),
+            (3, "met", "Python is listed among the skills.", [MatchInstall.SkillsPassage]));
+
+        // Three quoting answers: an invalid answer, nothing stored.
+        foreach (int _ in Enumerable.Range(0, 3))
+        {
+            install.Provider.Script.Enqueue(quoting);
+        }
+
+        ApiResult refused = await install.AssessAsync(sena, ready.Application);
+        ApiResult[] afterRefusal = [refused, await install.GetAsync(sena, ready.Application), await install.GetAsync(mert, ready.Application), await install.GetAsync(hilal, ready.Application)];
+
+        // One quoting answer, then a clean one: only the clean one is stored and shown.
+        install.Provider.Script.Enqueue(quoting);
+        install.Provider.Script.Enqueue(MatchInstall.Typical);
+        ApiResult assessed = await install.AssessAsync(sena, ready.Application);
+        ApiResult recorded = await install.HumanVerdictAsync(mert, MatchInstall.AssessmentId(assessed), ready.CriterionIds[1], "NotMet", "Checked by a person.");
+        ApiResult[] afterAnswer = [assessed, recorded, await install.GetAsync(sena, ready.Application), await install.GetAsync(mert, ready.Application), await install.GetAsync(hilal, ready.Application)];
+
+        install.DataSent().GetProperty("cvPages")[0].GetProperty("text").GetString().ShouldNotBeNull().ShouldContain(UnquotedPhrase, Case.Sensitive, "the phrase is in the masked text the engine read");
+        foreach (ApiResult body in afterRefusal.Concat(afterAnswer))
+        {
+            body.Body.ShouldNotContain(UnquotedPhrase, Case.Insensitive);
+            body.Body.ShouldNotContain("reporting warehouse", Case.Insensitive);
+        }
+
+        (refused.Status, refused.Code).ShouldBe((HttpStatusCode.ServiceUnavailable, "engine-unavailable"));
+        refused.Json.GetProperty("reason").GetString().ShouldBe("InvalidAnswer");
+        install.Provider.Calls.ShouldBe(5);
+        (await install.EngineCallsAsync()).Select(d => (d.Outcome, d.Attempts)).ShouldBe([(EngineOutcome.InvalidAnswer, 3), (EngineOutcome.Succeeded, 2)]);
+        (await install.StoredAsync()).Count.ShouldBe(1);
+
+        foreach (ApiResult body in afterRefusal.Skip(1).Concat(afterAnswer))
+        {
+            body.Status.ShouldBe(HttpStatusCode.OK, body.Body);
+        }
+
+        MatchInstall.Rows(afterAnswer[^1])[1].GetProperty("explanation").GetString().ShouldBe("About five years of data engineering are listed.");
     }
 
     [Fact]

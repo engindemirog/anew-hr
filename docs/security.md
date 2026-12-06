@@ -430,6 +430,19 @@
   protected characteristics, treat the CV as data, ask for passages copied exactly, and say the engine only
   assesses — it does not rank, reject or recommend. An answer must cover every criterion once (checked by
   the gateway, re-asked like a wrong shape); a passage counts only when the server finds it in one page.
+  **Explanations quote nothing outside the passages (AC-7).** The CV's own words reach a reader only inside
+  passages the server found. After the passages of a row are checked, the gateway's answer check
+  (`ExplanationQuoteCheck`, from `MatchAssessmentAnswer.Satisfies`) reads the explanation and the masked CV text
+  as **words** — Unicode NFC, every maximal run of letters, digits and combining marks a word, white space,
+  line breaks and punctuation only separating — compared without letter case (invariant lower case, the
+  Turkish `İ`, `I`, `ı`, `i` folded to one letter). Any run of **five consecutive words** of the explanation
+  that also stands as consecutive words in the masked text (all pages read as one) and does not stand inside
+  one of that row's **accepted** passages is a quote; longer runs are caught by their five-word windows. An
+  answer with a quote is an invalid answer: asked again within the three attempts, then *Engine unavailable
+  — invalid answer*, nothing stored, one audit entry (BR-05). The instructions say so, so a re-ask is not
+  blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost: the masked
+  text (≤ 100,000 characters) is indexed once per answer as hashed five-word windows, O(C); each explanation
+  (≤ 500 code points) is O(E) lookups, each row's passages (≤ 3 × 500 characters) O(P).
   **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
   reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and
   Employees are refused; another position's or organization's application is not found. Every answer is
@@ -437,8 +450,8 @@
   (`match-evidence` subkey) in `match_assessment_evidence`, never updated, and deleted with the CV upload
   they came from (`ON DELETE CASCADE` on replace and remove); assessments, rows, human verdicts and notes
   are append-only. Nothing of a CV, a passage, an explanation or a note is logged. **Residuals:** an
-  explanation is engine text and may quote the masked CV outside the accepted passages (no server check yet,
-  B-138); passages and explanations have no server guard against protected characteristics left in the masked
+  explanation may still paraphrase the masked CV or echo up to four consecutive words of it (inside the masked
+  boundary, shown only to HR and the position's Hiring Manager); passages and explanations have no server guard against protected characteristics left in the masked
   prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.

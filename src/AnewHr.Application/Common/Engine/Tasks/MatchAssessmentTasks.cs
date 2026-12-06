@@ -6,7 +6,8 @@ namespace AnewHr.Application.Common.Engine.Tasks;
 /// <summary>
 /// The match matrix's engine task (spec 0016): fixed product text, built from literals only (A9). The masked CV text, the
 /// criteria and the explanation language are the only data, sent apart from these instructions. Whatever the answer says
-/// is read only through its shape and its coverage check, then every passage is checked against the CV by the product
+/// is read only through its shape and its coverage and quotation checks (an explanation never repeats CV words outside its
+/// row's accepted passages, <c>ExplanationQuoteCheck</c>), then every passage is checked against the CV by the product
 /// (<c>PassageMatcher</c>): a verdict resting on a passage that is not in the CV is never shown as met or not met (BR-02,
 /// BR-03, BR-05). Nothing the engine says moves or archives an application (BR-01).
 /// </summary>
@@ -21,7 +22,7 @@ public static class MatchAssessmentTasks
         For each criterion, give exactly one row:
         - criterionNumber: the criterion's number from the data.
         - verdict: "met" when the CV shows the criterion is met; "notMet" when the CV shows the opposite or a clear shortfall (for example "basic Docker knowledge" for a criterion asking for production Kubernetes experience); "uncertain" when the CV does not let you tell.
-        - explanation: one to three short sentences, at most 500 characters, saying why. For "uncertain", say exactly what is unclear or missing, so that a recruiter can ask the candidate about it. Write the explanation in the language of explanationLanguage (for example "tr" is Turkish, "en" is English).
+        - explanation: one to three short sentences, at most 500 characters, saying why. For "uncertain", say exactly what is unclear or missing, so that a recruiter can ask the candidate about it. Write the explanation in the language of explanationLanguage (for example "tr" is Turkish, "en" is English). Write it in your own words: never copy five or more consecutive words of the CV into an explanation, except words of a passage of the same row; quotations of the CV belong in passages only.
         - passages: the passages of the CV this verdict rests on, at most three, each copied exactly, character for character, as one continuous piece of a single page of the CV, between 10 and 500 characters. Do not shorten a passage with an ellipsis, do not translate it, do not correct it, do not join separate pieces, do not quote the criteria.
 
         Rules:
