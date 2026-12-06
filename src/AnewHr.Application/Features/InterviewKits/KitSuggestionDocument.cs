@@ -13,6 +13,8 @@ public sealed record KitSuggestionWords(string Question, string ListenFor)
 /// <summary>Raised when stored suggestion words do not open: an error, never other words.</summary>
 public sealed class KitSuggestionUnreadableException : Exception
 {
+    public const string Code = "kit.unreadable";
+
     public KitSuggestionUnreadableException()
         : base("The stored suggestion does not open.")
     {
