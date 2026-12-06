@@ -1,6 +1,6 @@
 # Spec 0019 — Candidate summary for the Hiring Manager
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-05
 - Mode: lite
 - Plan: `specs/plans/0019-plan.md`
