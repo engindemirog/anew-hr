@@ -42,6 +42,34 @@ public sealed class InterviewKitReadingTests
     }
 
     [Fact]
+    public async Task AC4_F2_a_request_running_in_another_session_is_named_in_the_view_until_its_claim_ends_or_goes_stale()
+    {
+        var bed = new KitTestBed();
+        await bed.AssessAsync();
+        DateTimeOffset now = bed.Match.Engine.Time.GetUtcNow();
+        bed.Kits.Claims[bed.ApplicationId] = (Guid.NewGuid(), now.AddMinutes(-1));
+
+        (await bed.Reading.ViewAsync(bed.ApplicationId, KitTestBed.Ct)).Suggest.ShouldBe(new SuggestState(KitRefusal.Running, 2));
+
+        bed.Kits.Claims[bed.ApplicationId] = (Guid.NewGuid(), now - SuggestQuestionsFlow.ClaimLifetime - TimeSpan.FromSeconds(1));
+        (await bed.Reading.ViewAsync(bed.ApplicationId, KitTestBed.Ct)).Suggest.ShouldBe(new SuggestState(null, 2), "a stale claim is free, as the request treats it");
+
+        bed.Kits.Claims.Clear();
+        (await bed.Reading.ViewAsync(bed.ApplicationId, KitTestBed.Ct)).Suggest.ShouldBe(new SuggestState(null, 2));
+    }
+
+    [Fact]
+    public async Task AC4_F2_a_condition_of_the_application_comes_before_a_running_request()
+    {
+        var bed = new KitTestBed();
+        await bed.AssessAsync();
+        bed.Kits.Claims[bed.ApplicationId] = (Guid.NewGuid(), bed.Match.Engine.Time.GetUtcNow());
+        bed.Match.Store.DeleteEvidenceOf(bed.Match.CvId);
+
+        (await bed.Reading.ViewAsync(bed.ApplicationId, KitTestBed.Ct)).Suggest.ShouldBe(new SuggestState(KitRefusal.EvidenceDeleted, 0));
+    }
+
+    [Fact]
     public async Task AC8_the_Hiring_Manager_reads_the_kit_and_scorecards_without_suggestions_stamp_or_suggest_state()
     {
         var bed = new KitTestBed();

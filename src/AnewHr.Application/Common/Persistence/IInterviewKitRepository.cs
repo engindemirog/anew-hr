@@ -32,6 +32,9 @@ public interface IInterviewKitRepository
     /// <summary>Releases the claim, only if it is still this one.</summary>
     Task ReleaseAsync(Guid applicationId, Guid claimId, CancellationToken cancellationToken);
 
+    /// <summary>Whether a claim younger than <paramref name="staleBefore"/> holds the application: a request is running (read only).</summary>
+    Task<bool> IsClaimedAsync(Guid applicationId, DateTimeOffset staleBefore, CancellationToken cancellationToken);
+
     /// <summary>Holds the application's row <c>FOR NO KEY UPDATE</c> until the transaction ends (plan amendment A-8); false when not found.</summary>
     Task<bool> LockApplicationAsync(Guid applicationId, CancellationToken cancellationToken);
 

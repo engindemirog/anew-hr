@@ -295,22 +295,35 @@ public sealed class InterviewKitEndpointTests(PostgresFixture postgres) : IClass
         await install.AssessedAsync(sena, ready.Application, KitApi.TwoUncertain);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var arrived = new SemaphoreSlim(0);
+        // Every wait is bounded (VERIFY round 1 Info-1, break B5): with the claim gone the second request also reaches the
+        // engine and waits for the release, so an unbounded wait hung CI instead of turning red.
+        TimeSpan bound = TimeSpan.FromSeconds(15);
         install.Provider.DuringCall = async _ =>
         {
             arrived.Release();
-            await release.Task;
+            await release.Task.WaitAsync(bound * 2, MatchInstall.Ct);
         };
         install.Provider.Script.Enqueue(KitApi.Questions);
 
         Task<ApiResult> first = kits.SuggestAsync(sena, ready.Application);
-        (await arrived.WaitAsync(TimeSpan.FromSeconds(15), MatchInstall.Ct)).ShouldBeTrue();
-        ApiResult second = await kits.SuggestAsync(mert, ready.Application);
-        release.SetResult();
+        try
+        {
+            (await arrived.WaitAsync(bound, MatchInstall.Ct)).ShouldBeTrue();
+            ApiResult running = await kits.GetAsync(mert, ready.Application).WaitAsync(bound, MatchInstall.Ct);
+            running.Json.GetProperty("suggest").GetProperty("unavailable").GetString().ShouldBe("Running", "the view names another session's running request (F-2)");
+            ApiResult second = await kits.SuggestAsync(mert, ready.Application).WaitAsync(bound, MatchInstall.Ct);
+            (second.Status, second.Code).ShouldBe((HttpStatusCode.Conflict, "kit.running"));
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
 
-        (second.Status, second.Code).ShouldBe((HttpStatusCode.Conflict, "kit.running"));
-        (await first.WaitAsync(TimeSpan.FromSeconds(15), MatchInstall.Ct)).Status.ShouldBe(HttpStatusCode.OK);
+        (await first.WaitAsync(bound, MatchInstall.Ct)).Status.ShouldBe(HttpStatusCode.OK);
         install.Provider.Calls.ShouldBe(2);
         (await kits.RunsAsync()).Count.ShouldBe(1);
+        ApiResult after = await kits.GetAsync(mert, ready.Application).WaitAsync(bound, MatchInstall.Ct);
+        after.Json.GetProperty("suggest").GetProperty("unavailable").ValueKind.ShouldBe(JsonValueKind.Null, "the claim ends with the request");
     }
 
     [Fact]

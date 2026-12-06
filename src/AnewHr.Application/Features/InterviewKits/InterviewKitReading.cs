@@ -71,9 +71,7 @@ public sealed partial class InterviewKitReading(
                     .Select(s => new KitSuggestionView(s.Suggestion.Id, undecided[s.Suggestion.Id].Question, undecided[s.Suggestion.Id].ListenFor))]));
         }
 
-        SuggestState? suggest = IsHr
-            ? new SuggestState(KitRefusals.Of(subject, today, newest), newest is { Evidence: MatchEvidenceState.Present } ? UncertainRows.Of(newest.Rows).Count : 0)
-            : null;
+        SuggestState? suggest = IsHr ? await SuggestStateAsync(subject, today, newest, cancellationToken) : null;
         KitRunView? runView = run is null ? null : new KitRunView(
             run.Id, run.Model, run.RequestedAt, names.GetValueOrDefault(run.RequestedByUserId, string.Empty), suggestions.Count, run.SetAsideByRules, run.SetAsideProtected,
             undecided.Count, newest is not null && newest.AssessmentId != run.AssessmentId);
@@ -113,6 +111,23 @@ public sealed partial class InterviewKitReading(
             stored.Scorecard.At,
             [.. stored.Findings.OrderBy(f => f.Place).Select(f => new ScorecardBlockView(
                 f.CriterionId, f.Place, criteria[f.CriterionId].Text, criteria[f.CriterionId].Type, f.Finding, stored.Notes.GetValueOrDefault(f.CriterionId)))]);
+    }
+
+    /// <summary>
+    /// The first failing condition, else a request running for the application (another session's live claim, as the
+    /// request itself sees it: younger than the claim lifetime). The request still refuses with <c>kit.running</c>; the view
+    /// only tells the button before it is pressed (VERIFY round 1 F-2).
+    /// </summary>
+    private async Task<SuggestState> SuggestStateAsync(MatchSubject subject, DateOnly today, OpenedAssessment? newest, CancellationToken cancellationToken)
+    {
+        int uncertain = newest is { Evidence: MatchEvidenceState.Present } ? UncertainRows.Of(newest.Rows).Count : 0;
+        KitRefusal? refusal = KitRefusals.Of(subject, today, newest);
+        if (refusal is null && await kits.IsClaimedAsync(subject.ApplicationId, clock.GetUtcNow() - SuggestQuestionsFlow.ClaimLifetime, cancellationToken))
+        {
+            refusal = KitRefusal.Running;
+        }
+
+        return new SuggestState(refusal, uncertain);
     }
 
     private static ScorecardSummaryView Summary(StoredScorecard stored, IReadOnlyDictionary<Guid, string> names, Guid me)

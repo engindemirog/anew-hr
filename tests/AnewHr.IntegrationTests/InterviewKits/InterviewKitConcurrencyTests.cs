@@ -79,7 +79,7 @@ public sealed class InterviewKitConcurrencyTests(PostgresFixture postgres) : ICl
         install.Provider.DuringCall = async _ =>
         {
             arrived.Release();
-            await release.Task;
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct); // bounded: a break turns red, never hangs (VERIFY round 1 Info-1)
         };
         install.Provider.Script.Enqueue(KitApi.Questions);
         install.Provider.Script.Enqueue(KitApi.Questions);

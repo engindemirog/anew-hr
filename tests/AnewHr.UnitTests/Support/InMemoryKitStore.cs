@@ -47,6 +47,9 @@ public sealed class InMemoryKitStore(InMemoryMatchStore match) : IInterviewKitRe
         return Task.FromResult(true);
     }
 
+    public Task<bool> IsClaimedAsync(Guid applicationId, DateTimeOffset staleBefore, CancellationToken cancellationToken) =>
+        Task.FromResult(Claims.TryGetValue(applicationId, out var held) && held.StartedAt >= staleBefore);
+
     public Task ReleaseAsync(Guid applicationId, Guid claimId, CancellationToken cancellationToken)
     {
         Calls.Add("release");

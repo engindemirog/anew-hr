@@ -31,6 +31,17 @@ internal sealed class InterviewKitRepository(AnewHrDbContext context) : IIntervi
         context.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM interview_question_claims WHERE tenant_id = {context.CurrentTenantId} AND application_id = {applicationId} AND claim_id = {claimId}", cancellationToken);
 
+    public async Task<bool> IsClaimedAsync(Guid applicationId, DateTimeOffset staleBefore, CancellationToken cancellationToken)
+    {
+        DateTimeOffset stale = staleBefore.ToUniversalTime();
+        List<Guid> held = await context.Database.SqlQuery<Guid>(
+            $"""
+            SELECT claim_id AS "Value" FROM interview_question_claims
+            WHERE tenant_id = {context.CurrentTenantId} AND application_id = {applicationId} AND started_at >= {stale}
+            """).ToListAsync(cancellationToken);
+        return held.Count > 0;
+    }
+
     public async Task<bool> LockApplicationAsync(Guid applicationId, CancellationToken cancellationToken)
     {
         RequireTransaction();

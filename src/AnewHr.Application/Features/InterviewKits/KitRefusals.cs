@@ -14,6 +14,9 @@ public enum KitRefusal
     NoAssessment,
     EvidenceDeleted,
     NoUncertain,
+
+    /// <summary>Another request for the same application is running (its claim is younger than the claim lifetime; VERIFY r1 F-2).</summary>
+    Running,
 }
 
 /// <summary>The conditions of Clarify, <i>When questions can be suggested</i>, in the order the screen names them.</summary>
@@ -42,6 +45,7 @@ public static class KitRefusals
         KitRefusal.PositionNotOpen => ConflictException.KitPositionNotOpen,
         KitRefusal.NoAssessment => ConflictException.KitNoAssessment,
         KitRefusal.EvidenceDeleted => ConflictException.KitEvidenceDeleted,
+        KitRefusal.Running => ConflictException.KitRunning,
         _ => ConflictException.KitNoUncertain,
     };
 
