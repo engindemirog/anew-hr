@@ -61,27 +61,9 @@ public sealed class TextCatalogueTests
         string[] cv = [.. keys.Where(k => k.StartsWith("cv.", StringComparison.Ordinal) || k.StartsWith("errors.cvs.", StringComparison.Ordinal) || k.StartsWith("applicationEvidence.", StringComparison.Ordinal))];
 
         cv.Length.ShouldBe(66);
-        // The spec's keys come after every earlier key; only later specs' keys follow them (spec 0018: kit, scorecard).
-        string[] later = [.. keys.SkipWhile(k => k != cv[0]).Skip(cv.Length)];
-        keys.SkipWhile(k => k != cv[0]).Take(cv.Length).ShouldBe(cv, "the spec's keys are one block after every earlier key");
-        later.ShouldAllBe(k => k.StartsWith("kit.", StringComparison.Ordinal) || k.StartsWith("scorecard.", StringComparison.Ordinal));
+        keys[^cv.Length..].ShouldBe(cv, "the spec's keys come last, after every earlier key");
         IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
         foreach (string key in cv)
-        {
-            System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
-        }
-    }
-
-    [Fact]
-    public void S0018_the_kit_and_scorecard_texts_are_at_the_end_with_strict_placeholders_only()
-    {
-        string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
-        string[] kit = [.. keys.Where(k => k.StartsWith("kit.", StringComparison.Ordinal) || k.StartsWith("scorecard.", StringComparison.Ordinal))];
-
-        kit.ShouldNotBeEmpty();
-        keys[^kit.Length..].ShouldBe(kit, "the spec's keys come last, after every earlier key");
-        IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
-        foreach (string key in kit)
         {
             System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
         }
