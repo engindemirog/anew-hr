@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import { useAuth } from './auth/useAuth';
 import { ApplicationPage } from './pages/ApplicationPage';
 import { CandidateDetailsPage } from './pages/CandidateDetailsPage';
+import { CandidateSummaryPage } from './pages/CandidateSummaryPage';
 import { CandidateFormPage } from './pages/CandidateFormPage';
 import { CandidatesPage } from './pages/CandidatesPage';
 import { CodePage } from './pages/CodePage';
@@ -138,6 +139,7 @@ function Screens() {
           <Route path="/candidates/new" element={<CandidateFormPage role={state.user.role} />} />
           <Route path="/candidates/:id" element={<CandidateDetailsPage />} />
           <Route path="/applications/:id" element={<ApplicationPage role={state.user.role} />} />
+          <Route path="/applications/:id/summary" element={<CandidateSummaryPage />} />
           <Route path="/applications/:id/scorecard" element={<ScorecardRoute />} />
           <Route path="/applications/:id/scorecards/:scorecardId" element={<ScorecardRoute />} />
           <Route path="*" element={<Navigate to="/" replace />} />
