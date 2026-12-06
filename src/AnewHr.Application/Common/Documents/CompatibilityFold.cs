@@ -10,9 +10,11 @@ namespace AnewHr.Application.Common.Documents;
 /// other. Compatibility forms unfolded (<c>NormalizationForm.FormKD</c>: ligatures such as <c>ﬁ</c>, full-width letters),
 /// Turkish <c>İ</c>, <c>I</c> and <c>ı</c> become <c>i</c>, everything is lower case, and diacritics are dropped
 /// (<c>Ş</c> = <c>S</c>, <c>Ğ</c> = <c>G</c>). Format characters (<c>Cf</c>: soft hyphen, zero-width joiner) are kept
-/// here, where they stand; a reader of words decides what they mean (Known traps). A default-ignorable mark (the combining
-/// grapheme joiner, variation selectors) is dropped here like a diacritic, so the explanation quote check marks every invisible
-/// character before folding (spec 0016, fix round 4). Pure: no I/O.
+/// here, where they stand; a reader of words decides what they mean (Known traps). A default-ignorable non-spacing mark in
+/// the BMP (the combining grapheme joiner, the variation selectors <c>U+FE00</c>…<c>U+FE0F</c>) is dropped here like a
+/// diacritic; one outside the BMP (the variation selectors <c>U+E0100</c>…) is a surrogate pair and is kept as it is, like
+/// every surrogate. So the explanation quote check marks every invisible character before folding, and refuses an
+/// explanation holding one (spec 0016, fix rounds 4 and 5). Pure: no I/O.
 /// </summary>
 public static class CompatibilityFold
 {
