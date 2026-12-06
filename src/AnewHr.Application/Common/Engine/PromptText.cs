@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AnewHr.Application.Features.CandidateCvs;
+using AnewHr.Application.Features.MatchAssessments;
 
 namespace AnewHr.Application.Common.Engine;
 
@@ -16,6 +17,9 @@ public enum PromptTextSource
 
     /// <summary>A language tag of the organization's grammar (spec 0006): the language explanations are written in (spec 0016).</summary>
     LanguageTag,
+
+    /// <summary>The engine's explanation of a match matrix row, as spec 0016 stored it (spec 0018): reachable only from an opened row.</summary>
+    MatchExplanation,
 }
 
 /// <summary>
@@ -47,6 +51,26 @@ public sealed class PromptText
     {
         ArgumentNullException.ThrowIfNull(page);
         return new(PromptTextSource.MaskedCvEvidence, page.Text);
+    }
+
+    /// <summary>
+    /// The explanation of a match matrix row as spec 0016 stored and checked it (spec 0018, plan amendment A-2): only from
+    /// an <see cref="OpenedMatchRow"/>, which only the matrix's reading makes by opening the sealed evidence. No <c>string</c> overload.
+    /// </summary>
+    public static PromptText FromMatchExplanation(OpenedMatchRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return new(PromptTextSource.MatchExplanation, row.Explanation);
+    }
+
+    /// <summary>
+    /// The accepted passages of a match matrix row (spec 0018): words of the masked CV evidence text the product found there
+    /// (spec 0016), so they keep that source. Only from an <see cref="OpenedMatchRow"/>; no <c>string</c> overload.
+    /// </summary>
+    public static IReadOnlyList<PromptText> FromMatchPassages(OpenedMatchRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return [.. row.Passages.Select(p => new PromptText(PromptTextSource.MaskedCvEvidence, p.Text))];
     }
 
     /// <summary>A language tag, normalized; anything that is not a tag of spec 0006's grammar is refused.</summary>
