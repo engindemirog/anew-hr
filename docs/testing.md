@@ -249,6 +249,15 @@ obvious gets an ADR.
   and replayed answers (`Replays/*.json`), each with its expected outcome — whether the answer is read at all,
   which suggestions are kept, in order, and how many are set aside. The replays are authored, not recorded
   (B-88): they prove the converter's handling of answers, not a model's quality. No test reaches a provider.
+- **The match matrix's evaluation set** (spec 0016) is in the same project: synthetic masked CVs in English and
+  Turkish (`MaskedCvs/`, markers where a person would be named or reached) and replayed answers
+  (`MatchReplays/*.json`), each with its expected outcome — read at all (`readable`), covering the criteria
+  (`covers`), accepted by the gateway's whole answer check `MatchAssessmentAnswer.Satisfies` on an input built
+  from the replay's pages (`satisfies`: coverage and the explanation quote rule of AC-7; `false` = asked again,
+  then invalid), and per row the verdict shown, the pages kept and the passages dropped. Replays include an
+  explanation quoting the CV outside its passages (invalid), one echoing its own accepted passage (valid) and
+  one echoing a passage one character off the CV (the passage dropped, so the echo is a quote: invalid) —
+  review round 2, L-2.
 - **Converter tests elsewhere:** the offline request shape (`AnthropicProviderAdapterTests`), the handlers on a
   scripted engine (`SuggestionCommandTests`), and the endpoints on PostgreSQL with `FakeProviderAdapter`'s
   `Script` (answers or failure reasons in order), `DuringCall` (hold a call open or wait for a cancellation)
@@ -266,3 +275,15 @@ obvious gets an ADR.
   `end_turn` well within the 16,000-token limit at medium effort. A `max_tokens` stop ends the call at once as
   *Engine unavailable* (invalid answer, one attempt on the audit entry, no re-ask); if it happens, lowering the
   effort or raising the limit with streaming is decided with these figures (B-88).
+- **Manual real-key check of the match matrix** (spec 0016; not automated, never in CI, never with a key in the
+  repository or the chat): on a local installation with a real key set up, open an Open position with three or
+  four criteria, add a synthetic candidate (no real person) with a synthetic CV (for example spec 0015's
+  `SyntheticCvs.EnglishPdf`) and press **Assess against criteria** on the application. Expected: one row per
+  criterion in order; every Met / Not met with a passage that is a sentence of the masked CV text and its page;
+  absent facts *Uncertain*; explanations in the asker's language; nothing about age, gender, nationality or
+  family; an audit entry with purpose *Match assessment*, outcome *Succeeded*. Repeat in Turkish with a
+  Turkish CV and the user's language set to Turkish. Record duration and stop reason as for the converter,
+  and the **attempt count on the audit entry** of every assessment (1 = accepted at once; 2 or 3 = the answer was
+  asked again — for coverage or an explanation quoting the CV, AC-7; *Invalid answer* with 3 = all three refused):
+  over the runs, the share of entries with more than one attempt is the re-ask rate, the cost of the AC-7 rule
+  (review round 2, L-2). A high rate is a reason to revisit the instructions, never to loosen the rule.

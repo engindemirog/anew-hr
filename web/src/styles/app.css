@@ -2182,6 +2182,290 @@ a.button-secondary:hover {
   }
 }
 
+/* ---------- criteria match (spec 0016): brief Screen 1's criteria–evidence card above History; tokens only ---------- */
+
+/* The left column: the Criteria match card, then History. */
+.application-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.match-card {
+  container: match-card / inline-size;
+}
+
+.match-line,
+.match-message,
+.match-empty {
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.match-line {
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.match-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) 0 var(--space-4);
+}
+
+/* Unavailable (no CV, no text, closed, no criteria, archived, retention ended): announced, looks it, keeps focus
+   (as Suggest from posting and Add criterion; VERIFY F1). While it runs it keeps its look and spinner. */
+.match-ask > button[aria-disabled='true']:not([aria-busy='true']) {
+  border-color: var(--color-border);
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
+  cursor: not-allowed;
+}
+
+.match-ask > button[aria-busy='true'] {
+  cursor: progress;
+}
+
+.match-hint {
+  max-width: 40rem;
+}
+
+/* Screen 1's head: the large violet "7/9" on the light violet band with its sentence; a summary, never a score. */
+.match-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-tint-border);
+  background: var(--color-tint);
+}
+
+.match-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.match-score-figure {
+  color: var(--color-accent);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.match-score-text {
+  max-width: 34rem;
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+}
+
+.match-counts {
+  margin: 0;
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.match-counts:empty {
+  display: none;
+}
+
+.match-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One row per criterion: the criterion, its type and the verdict left; the quoted passages, the explanation, a
+   person's verdict and the row's action right (Screen 1's two columns). */
+.match-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.match-summary + .match-rows > .match-row:first-child {
+  border-top: 0;
+}
+
+.match-row-criterion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.match-criterion-text {
+  color: var(--color-text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.match-row-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.match-row-evidence {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* The passage as the CV has it: italic, in quotation marks, its own line breaks kept, the source in text after it. */
+.match-passage {
+  margin: 0;
+  color: var(--color-text);
+  font-style: italic;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.match-passage p {
+  margin: 0;
+}
+
+.match-source {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-style: normal;
+}
+
+.match-explanation,
+.match-not-found,
+.match-meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.match-not-found {
+  font-style: italic;
+}
+
+.match-human {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.match-human-label {
+  font-weight: 700;
+}
+
+.match-human-note {
+  white-space: pre-wrap;
+}
+
+.match-record {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.match-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-5) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.match-footer .match-ask {
+  padding-top: var(--space-2);
+}
+
+/* The violet notice strip at the card's foot (brief Screen 1), as the suggestions card's. */
+.match-notice {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-tint-border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-tint);
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+}
+
+/* Verdict pills by meaning (docs/conventions.md, Badges): Met green, Uncertain amber, Not met red; the word always shown. */
+.verdict-pill {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+.verdict-pill-Met {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.verdict-pill-Uncertain {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.verdict-pill-NotMet {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.human-verdict-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.human-verdict-facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.human-verdict-facts dd {
+  margin: 0;
+}
+
+.human-verdict-criterion {
+  color: var(--color-text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.human-verdict-form textarea {
+  min-height: 8rem;
+}
+
+.match-again-body {
+  overflow-wrap: anywhere;
+}
+
+/* Below a 576 px card the row stacks: the criterion and its pills, then the passages and the explanation. */
+@container match-card (width < 36rem) {
+  .match-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- pipeline (spec 0011): brief Screen 2's board and Screen 1's application; tokens only ---------- */
 /* The archive reason and ARCHIVED in grey, with their words. */
 .archive-reason-badge,

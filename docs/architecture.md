@@ -71,6 +71,19 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
   criterion (A5). The engine part is only the task (`Common/Engine/Tasks/CriteriaSuggestionTasks`, purpose
   `CriteriaSuggestion`) and its prompt input and answer shape. Storing an answer, accepting, dismissing and
   opening the position queue on the position's row.
+- **The match matrix lives in CandidateEngine** (spec 0016): `Domain/CandidateEngine` (`MatchAssessment`,
+  `MatchAssessmentRow`, `MatchAssessmentEvidence`, `HumanVerdict`, `HumanVerdictNote`) and
+  `Application/Features/MatchAssessments`, tables `match_assessments`, `match_assessment_rows`,
+  `match_human_verdicts`, `match_human_verdict_notes` (append-only), `match_assessment_evidence` (sealed
+  words, `ON DELETE CASCADE` from `candidate_cvs`) and `match_assessment_runs` (the "already running" claim,
+  8-minute takeover). It reads Recruiting only through a read port (`IMatchSubjectReader`, the row rule of
+  spec 0008 in its query) and Recruiting's published `IMaskedCvTextReader` (`CvReading.MaskedPagesAsync`);
+  the asker's language through Identity's `GetCurrentUserQuery` (A5). **One write path**, `MatchAssessmentRun`:
+  conditions → claim → gateway (outside any transaction) → passage check → seal → store in one short
+  transaction that holds the application (`FOR SHARE`) and the current CV (`FOR KEY SHARE`) and re-checks
+  conditions, criteria revision and CV id → release. Human verdicts: `MatchHumanVerdicts` only. The gateway
+  gained an answer check (`IAnswerCheck<TInput>`): an answer type that must also fit its input (coverage,
+  lengths) is re-asked like a wrong shape (BR-05).
 - **CVs live in Recruiting** (spec 0015): `Features/CandidateCvs`, tables `candidate_cvs` (one current CV
   per candidate, unique `(tenant_id, candidate_id)`) and `candidate_cv_records` (append-only). Reading a
   file is `ICvTextExtractor` (`Infrastructure/Documents`, PdfPig and the BCL); sealing is `ICvSealer`
@@ -80,7 +93,8 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
   the same transaction; remove deletes the row. So a table that depends on a CV (the match matrix, spec
   0016) references `candidate_cvs.id` with `ON DELETE CASCADE` and its rows go with the CV they were
   made from — such a dependent table therefore cannot itself be append-only (a cascade is a delete); keep
-  its history in a separate append-only record without content. No engine call reads a CV in this slice.
+  its history in a separate append-only record without content. Since spec 0016 one engine call reads a CV:
+  the match matrix, and only its masked evidence text.
 - **Caching:** LLM responses are cached **only** by MEAI `UseDistributedCache` (key includes
   candidate + criterion + prompt template + engine version); nArchitecture's caching behavior is
   not applied to engine requests. To be recorded as an ADR (backlog B-8).

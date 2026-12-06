@@ -35,6 +35,7 @@ public static class InfrastructureServiceRegistration
         // Spec 0015: CV files are read with managed code only and sealed under a subkey of Auth:SecretKey.
         services.AddSingleton<ICvTextExtractor, CvTextExtractor>();
         services.AddSingleton<ICvSealer, AesGcmCvSealer>();
+        services.AddSingleton<IMatchEvidenceSealer, AesGcmMatchEvidenceSealer>();
 
         // Spec 0013: one HttpClient for the provider, with no logging handler (a request line can carry nothing
         // secret, but nothing is logged at all) and no HttpClient timeout of its own (the SDK and the gateway bound

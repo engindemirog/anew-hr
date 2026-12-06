@@ -152,7 +152,7 @@ namespace AnewHr.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_audit_engine_details_provider_model", "(provider IS NULL) = (model IS NULL)");
 
-                            t.HasCheckConstraint("ck_audit_engine_details_purpose", "purpose IN ('ConnectionTest','CriteriaSuggestion')");
+                            t.HasCheckConstraint("ck_audit_engine_details_purpose", "purpose IN ('ConnectionTest','CriteriaSuggestion','MatchAssessment')");
                         });
                 });
 
@@ -593,6 +593,272 @@ namespace AnewHr.Persistence.Migrations
                         .HasDatabaseName("ix_user_change_records_tenant_id_at");
 
                     b.ToTable("user_change_records", (string)null);
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.HumanVerdict", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assessment_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CriterionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criterion_id");
+
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Verdict")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("verdict");
+
+                    b.HasKey("Id")
+                        .HasName("pk_match_human_verdicts");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_match_human_verdicts_actor_user_id");
+
+                    b.HasIndex("Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_match_human_verdicts_sequence");
+
+                    b.HasIndex("AssessmentId", "CriterionId")
+                        .HasDatabaseName("ix_match_human_verdicts_assessment_id_criterion_id");
+
+                    b.HasIndex("TenantId", "AssessmentId", "CriterionId", "Sequence")
+                        .HasDatabaseName("ix_match_human_verdicts_tenant_id_assessment_id_criterion_id_s");
+
+                    b.ToTable("match_human_verdicts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_match_human_verdicts_verdict", "verdict IN ('Met','NotMet','Uncertain')");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.HumanVerdictNote", b =>
+                {
+                    b.Property<Guid>("VerdictId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verdict_id");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("VerdictId")
+                        .HasName("pk_match_human_verdict_notes");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_match_human_verdict_notes_tenant_id");
+
+                    b.ToTable("match_human_verdict_notes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_match_human_verdict_notes_note", "char_length(note) BETWEEN 10 AND 1000 AND note = btrim(note, E' \\t\\n\\r')");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.MatchAssessment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<int>("CriteriaRevision")
+                        .HasColumnType("integer")
+                        .HasColumnName("criteria_revision");
+
+                    b.Property<Guid>("CvId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cv_id");
+
+                    b.Property<string>("EngineVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("engine_version");
+
+                    b.Property<string>("ExplanationLanguage")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("explanation_language");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("model");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by_user_id");
+
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_match_assessments");
+
+                    b.HasIndex("ApplicationId")
+                        .HasDatabaseName("ix_match_assessments_application_id");
+
+                    b.HasIndex("RequestedByUserId")
+                        .HasDatabaseName("ix_match_assessments_requested_by_user_id");
+
+                    b.HasIndex("Sequence")
+                        .IsUnique()
+                        .HasDatabaseName("ix_match_assessments_sequence");
+
+                    b.HasIndex("TenantId", "ApplicationId", "Sequence")
+                        .HasDatabaseName("ix_match_assessments_tenant_id_application_id_sequence");
+
+                    b.ToTable("match_assessments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_match_assessments_criteria_revision", "criteria_revision >= 0");
+
+                            t.HasCheckConstraint("ck_match_assessments_engine_version", "engine_version ~ '^[0-9A-Za-z.+_-]{1,96}/[0-9A-Za-z.-]{1,31}$'");
+
+                            t.HasCheckConstraint("ck_match_assessments_explanation_language", "explanation_language ~ '^[a-z]{2,3}(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?$'");
+
+                            t.HasCheckConstraint("ck_match_assessments_model", "model ~ '^[a-z0-9][a-z0-9.-]{0,63}$'");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.MatchAssessmentEvidence", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assessment_id");
+
+                    b.Property<Guid>("CriterionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criterion_id");
+
+                    b.Property<Guid>("CvId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cv_id");
+
+                    b.Property<byte[]>("Sealed")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("sealed");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("AssessmentId", "CriterionId")
+                        .HasName("pk_match_assessment_evidence");
+
+                    b.HasIndex("CvId")
+                        .HasDatabaseName("ix_match_assessment_evidence_cv_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_match_assessment_evidence_tenant_id");
+
+                    b.ToTable("match_assessment_evidence", (string)null);
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.MatchAssessmentRow", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assessment_id");
+
+                    b.Property<Guid>("CriterionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criterion_id");
+
+                    b.Property<string>("EngineVerdict")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("engine_verdict");
+
+                    b.Property<int>("PassagesDropped")
+                        .HasColumnType("integer")
+                        .HasColumnName("passages_dropped");
+
+                    b.Property<short>("Place")
+                        .HasColumnType("smallint")
+                        .HasColumnName("place");
+
+                    b.Property<string>("ShownVerdict")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("shown_verdict");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("AssessmentId", "CriterionId")
+                        .HasName("pk_match_assessment_rows");
+
+                    b.HasIndex("CriterionId")
+                        .HasDatabaseName("ix_match_assessment_rows_criterion_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_match_assessment_rows_tenant_id");
+
+                    b.HasIndex("AssessmentId", "Place")
+                        .IsUnique()
+                        .HasDatabaseName("ix_match_assessment_rows_assessment_id_place");
+
+                    b.ToTable("match_assessment_rows", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_match_assessment_rows_engine_verdict", "engine_verdict IN ('Met','NotMet','Uncertain')");
+
+                            t.HasCheckConstraint("ck_match_assessment_rows_passages_dropped", "passages_dropped >= 0");
+
+                            t.HasCheckConstraint("ck_match_assessment_rows_place", "place BETWEEN 1 AND 30");
+
+                            t.HasCheckConstraint("ck_match_assessment_rows_shown_verdict", "shown_verdict = engine_verdict OR shown_verdict = 'Uncertain'");
+                        });
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Engine.EngineProviderSetup", b =>
@@ -1712,6 +1978,33 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("candidate_number_counters", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Persistence.Configurations.MatchAssessmentClaim", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<Guid>("ClaimId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("TenantId", "ApplicationId")
+                        .HasName("pk_match_assessment_runs");
+
+                    b.HasIndex("ApplicationId")
+                        .HasDatabaseName("ix_match_assessment_runs_application_id");
+
+                    b.ToTable("match_assessment_runs", (string)null);
+                });
+
             modelBuilder.Entity("AnewHr.Persistence.Configurations.PositionNumberCounter", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -1936,6 +2229,119 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_user_change_records_users_user_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.HumanVerdict", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_human_verdicts_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_human_verdicts_tenants_tenant_id");
+
+                    b.HasOne("AnewHr.Domain.CandidateEngine.MatchAssessmentRow", null)
+                        .WithMany()
+                        .HasForeignKey("AssessmentId", "CriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_human_verdicts_match_assessment_rows_assessment_id_cr");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.HumanVerdictNote", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_human_verdict_notes_tenants_tenant_id");
+
+                    b.HasOne("AnewHr.Domain.CandidateEngine.HumanVerdict", null)
+                        .WithOne()
+                        .HasForeignKey("AnewHr.Domain.CandidateEngine.HumanVerdictNote", "VerdictId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_human_verdict_notes_match_human_verdicts_verdict_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.MatchAssessment", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Recruiting.JobApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessments_applications_application_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessments_users_requested_by_user_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessments_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.MatchAssessmentEvidence", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Recruiting.CandidateCv", null)
+                        .WithMany()
+                        .HasForeignKey("CvId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_evidence_candidate_cvs_cv_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_evidence_tenants_tenant_id");
+
+                    b.HasOne("AnewHr.Domain.CandidateEngine.MatchAssessmentRow", null)
+                        .WithOne()
+                        .HasForeignKey("AnewHr.Domain.CandidateEngine.MatchAssessmentEvidence", "AssessmentId", "CriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_evidence_match_assessment_rows_assessment_");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.MatchAssessmentRow", b =>
+                {
+                    b.HasOne("AnewHr.Domain.CandidateEngine.MatchAssessment", null)
+                        .WithMany("Rows")
+                        .HasForeignKey("AssessmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_rows_match_assessments_assessment_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.Criterion", null)
+                        .WithMany()
+                        .HasForeignKey("CriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_rows_criteria_criterion_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_rows_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Engine.EngineProviderSetup", b =>
@@ -2225,6 +2631,23 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_candidate_number_counters_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("AnewHr.Persistence.Configurations.MatchAssessmentClaim", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Recruiting.JobApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_runs_applications_application_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_match_assessment_runs_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Persistence.Configurations.PositionNumberCounter", b =>
                 {
                     b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
@@ -2243,6 +2666,11 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_setup_locks_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.CandidateEngine.MatchAssessment", b =>
+                {
+                    b.Navigation("Rows");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Recruiting.CriteriaSuggestionRun", b =>

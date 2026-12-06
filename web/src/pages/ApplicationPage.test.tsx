@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CurrentUser } from '../auth/useAuth';
-import { ada, anApplication, hilal, meReturns, mert, pipelineOrganization, problem, sam, sena, sessionContinues } from '../test/handlers';
+import { ada, anApplication, assessedView, hilal, matchOrganization, meReturns, mert, pipelineOrganization, problem, sam, sena, sessionContinues } from '../test/handlers';
 import { rawKeysIn } from '../test/rawKeys';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
@@ -28,6 +28,17 @@ afterEach(() => {
 });
 
 describe('Application (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
+  it('adds the engine version and the assessment date to the assessment information once assessed (spec 0016)', async () => {
+    const match = matchOrganization({ view: assessedView() });
+    show({ extra: match.handlers });
+
+    await waitFor(() => expect(info().querySelectorAll('.profile-item')).toHaveLength(7));
+    expect(Array.from(info().querySelectorAll('.profile-item'), (item) => item.textContent).slice(5)).toEqual([
+      'Engine version1.4.0/match-1 · under human review',
+      'AssessedDec 5, 2026',
+    ]);
+  });
+
   it('shows the masked heading with its pills, the way back to the pipeline, and the assessment information', async () => {
     show({ application: anApplication({ stage: 'Interview' }) });
 

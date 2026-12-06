@@ -20,7 +20,8 @@
   backups: with both, the authenticator secrets can be read. Losing it switches every second factor
   off in effect (codes can no longer be checked), so back it up like the database itself. Since
   spec 0015 it also seals every stored CV (a subkey derived with HKDF, info `cv-documents`): losing
-  it loses every stored CV and its evidence text for good.
+  it loses every stored CV and its evidence text for good. Spec 0016 seals the match matrix's quoted passages and
+  explanations with a second subkey (info `match-evidence`, bound to tenant, assessment and criterion).
 - **Database identities (spec 0012, ADR-0003).** The product uses two PostgreSQL logins:
   - the **application identity** (`ConnectionStrings:AnewHr`, e.g. `anewhr_app`) — the only one the
     serving product connects as. It owns nothing, is no superuser, cannot create roles or databases,
@@ -406,7 +407,8 @@
 - **Prompt boundary (spec 0013, A9):** every engine call goes through the one gateway
   (`IEngineGateway`); its input is a prompt input type (`IPromptInput`) that may hold only
   `PromptText` (made by named factories for listed sources: posting text, criterion text, criterion
-  note), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
+  note; spec 0016: a masked CV page, made only from the page type that `CvReading` alone constructs, and
+  a validated language tag), numbers, `bool`, enums and lists of these. No `string`, date, id or entity, and no member
   named like identity data (name, e-mail, phone, consent, birth, age, gender, photo, …): the build
   fails. Name, age, gender, contact data and photo never reach the LLM (S2, S7). Instructions go as
   system text; the input as one delimited JSON data block; the answer is read only if it is exactly
@@ -421,6 +423,86 @@
   and decide suggestions; another organization's position or suggestion is not found, and each
   organization's request uses its own set-up only. Posting text, suggestions and edited criteria are
   never logged (`ToString` overrides on every carrier).
+- **Second caller: the match matrix (spec 0016).** Its prompt input is the CV's **masked** evidence text by
+  page (never the original file, never the unmasked text), the position's criteria (number, text, type,
+  note) and the asker's language tag; no candidate, business id, application, position title or posting is
+  sent (proven on the request the provider receives). The instructions forbid using, inferring or mentioning
+  protected characteristics, treat the CV as data, ask for passages copied exactly, and say the engine only
+  assesses — it does not rank, reject or recommend. An answer must cover every criterion once (checked by
+  the gateway, re-asked like a wrong shape); a passage counts only when the server finds it in one page.
+  **Explanations quote nothing outside the passages (AC-7).** The CV's own words reach a reader only inside
+  passages the server found. After the passages of a row are checked, the gateway's answer check
+  (`ExplanationQuoteCheck`, from `MatchAssessmentAnswer.Satisfies`) reads the explanation and the masked CV text
+  as **words** in the same comparison form the masking uses (`CompatibilityFold`, shared with
+  `EvidenceRedactor`; review round 2, L-1): compatibility forms unfolded (ligatures such as `ﬁ`, full-width
+  letters), lower case, the Turkish `İ`, `I`, `ı`, `i` folded to one letter, diacritics dropped; then every
+  maximal run of letters, digits and marks is a word, and white space, line breaks and punctuation only
+  separate. **An explanation holding an invisible character is not a valid answer** (review round 4, M-1; fix
+  round 5 under R-06). An invisible character — every format character (`Cf`: soft hyphen, zero-width space,
+  joiner and non-joiner, word joiner, `U+FEFF`, `U+180E`, bidi controls, tags) and the other default-ignorable
+  code points (combining grapheme joiner, variation selectors in and outside the BMP, Hangul fillers, Mongolian
+  free variation selectors, the reserved default-ignorable ranges), looked for after NFC and before the fold —
+  has no visible meaning, so it is ambiguous: a joiner inside a word or a separator between words. Every
+  interpretation of it in engine text either let a disguise through (a single reading, fix rounds 2–3) or cost
+  unbounded work (searching every reading, fix round 4: seconds and gigabytes per row on a crafted CV), so the
+  product refuses it at the boundary it controls instead of interpreting it: such an explanation, or one with a
+  control character (`Cc` other than tab `U+0009`, line feed `U+000A` and carriage return `U+000D` — e.g.
+  `U+0001`, `U+0008`, `U+007F`, `U+0085`, `U+009F`; review round 5, Info-1, the simplest fail-closed rule: how a
+  renderer would show one is not interpreted) or with an unpaired surrogate, fails the answer check and is
+  asked again like a quote (below). A well-behaved engine
+  writes none — the instructions say "Write explanations in plain text without invisible or formatting
+  characters" — so a refusal costs a re-ask, and masking is at least as strict as before (every explanation the
+  every-reading search caught because of an invisible character is now refused before any search). The
+  explanation then has exactly one reading. The CV text and the accepted passages are product-side and may hold
+  invisible characters: they are indexed in both global readings (every one a joiner; every one a separator), so
+  a plain explanation still matches a CV word written with a soft hyphen or CV words separated by a zero-width
+  space. Any run of **five consecutive words** of the explanation — the meaning of AC-7's
+  "distinctive phrase" (triage round 2, Info-2) — that also stands as consecutive words in the masked text
+  (all pages read as one, so a run across a page break counts) and does not stand inside one of that row's
+  **accepted** passages is a quote; longer runs are caught by their five-word windows, and a window spanning
+  two adjacent accepted passages stands inside neither and is a quote (conservative: a re-ask). Passages
+  themselves are matched exactly (NFC, white-space runs as one space — the spec's rule, since a passage is shown
+  as the CV's own words); the quote check folds wider on purpose, so a passage dropped for one character off
+  makes its echo in the explanation a quote and the answer is asked again. An
+  answer with a quote is an invalid answer: asked again within the three attempts, then *Engine unavailable
+  — invalid answer*, nothing stored, one audit entry (BR-05). The instructions say so, so a re-ask is not
+  blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost, linear in
+  every case, no search and no budget: the masked text (≤ 100,000 characters) is indexed once per answer — as
+  hashed five-word windows in both readings for this check, and as collapsed, position-mapped pages for the
+  passage check (`PassageMatcher.Index`), both passed to every row (review round 2, L-3) — O(C), a CV word cut
+  by any number of invisible characters included (joined with one builder per word, O(its length); review
+  round 5, L-1: repeated concatenation was quadratic); then each
+  explanation (≤ 500 code points) is scanned once for an invisible character, a refused control character or an
+  unpaired surrogate, and its
+  five-word windows (≤ 250) are one hash lookup each, O(E); each row's passages (≤ 3 × 500 characters) O(P); so
+  the check is O(C + Σ(E + P)) per answer, worst case included: at most 30 rows × (500 + 1,500) characters
+  after one pass over 100,000. A unit test times the adversarial input of review round 4 (a CV of about 99,000
+  characters of runs of `a` of random lengths 1 to 10 plus a 250-letter word; an explanation of 250 `a` joined
+  by `U+200B`, refused; a plain one of 250 one-letter words) against a 200 ms bound per check (measured: under
+  1 ms each); a second times a 100,000-character masked CV of one word cut 50,000 times by a soft hyphen
+  (`a`, `U+00AD`, repeated), indexed and checked once, against the same 200 ms bound (measured: 420 to 605 ms
+  before L-1's fix, 28 to 32 ms after). Finding a row's passages adds at most three ordinal searches of the indexed pages (as the store
+  does for the same answer).
+  **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
+  reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and
+  Employees are refused; another position's or organization's application is not found. Every answer is
+  `no-store` and names the candidate by business id only. **At rest:** passages and explanations are sealed
+  (`match-evidence` subkey) in `match_assessment_evidence`, never updated, and deleted with the CV upload
+  they came from (`ON DELETE CASCADE` on replace and remove); assessments, rows, human verdicts and notes
+  are append-only. Nothing of a CV, a passage, an explanation or a note is logged. **Residuals:** an
+  explanation may still paraphrase the masked CV or echo up to four consecutive words of it (inside the masked
+  boundary, shown only to HR and the position's Hiring Manager); a word hyphenated across a line end in the CV
+  (`devel-` / `oped`) is read as two words and is not joined, so an explanation writing `developed` there is not
+  matched across that point (joining would merge real compounds and line-end dashes; the run either side of the
+  break is still checked); a masked CV whose own text holds invisible characters of both meanings within five
+  words (a soft hyphen inside one word and a zero-width space between two others) is indexed in its two global
+  readings only, so an explanation writing those words plainly is not matched across that stretch (CV text is
+  extracted from the uploaded document, not chosen by the engine; the explanation side has no such residual —
+  it holds no invisible character or it is refused); an engine that keeps writing invisible characters costs
+  up to three paid calls and ends as *invalid answer* (the intended outcome for an unusable answer); letters outside the BMP (mathematical
+  alphanumerics such as `𝐀`) are not folded by `CompatibilityFold`, so an explanation written in them is not
+  matched, as a name written in them is not masked (B-140); passages and explanations have no server guard against protected characteristics left in the masked
+  prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
 - **Translations (spec 0006)** are untrusted input from a privileged user. They are stored as

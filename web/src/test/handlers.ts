@@ -14,6 +14,7 @@ import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
 import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
+import { noteLength, VERDICTS, type MatchAssessmentDetails, type MatchAssessmentView, type MatchRow, type Verdict } from '../pages/matchApi';
 
 export const ada: CurrentUser = { fullName: 'Ada Admin', email: 'ada@acme.test', role: 'Admin', organizationName: 'Acme' };
 export const sam: CurrentUser = { fullName: 'Sam Staff', email: 'sam@acme.test', role: 'Employee', organizationName: 'Acme' };
@@ -636,6 +637,11 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
         const row = find(params.id);
         return row ? HttpResponse.json(row) : problem(404, 'not-found');
       }),
+      // Spec 0016: an application nobody assessed yet, unless a test brings its own match handlers first.
+      http.get(`${APPLICATIONS_URL}/:id/match-assessment`, ({ params }) => {
+        const row = find(params.id);
+        return row ? HttpResponse.json(notAssessed(row.id, row.candidateBusinessId)) : problem(404, 'not-found');
+      }),
       http.post(`${APPLICATIONS_URL}/:id/moves`, async ({ params, request }) => {
         const { row, body, refused } = await decide(params, request, 'moves');
         if (!row || refused) return refused;
@@ -742,3 +748,117 @@ export function engineOrganization(initial?: Partial<EngineProviderSetup>) {
     ],
   };
 }
+
+// Spec 0016: the match matrix of an application.
+
+/** An application nobody has assessed, with the reason a new assessment cannot be asked now, if any. */
+export const notAssessed = (applicationId = 'app-1', candidateBusinessId = 'A-0001', unavailable: MatchAssessmentView['unavailable'] = null): MatchAssessmentView => ({
+  applicationId,
+  candidateBusinessId,
+  unavailable,
+  assessment: null,
+});
+
+/** A row of Screen 1, met on a page-2 passage by default; any field can be overridden. */
+export function aMatchRow(overrides: Partial<MatchRow> = {}): MatchRow {
+  return {
+    criterionId: 'c-1',
+    place: 1,
+    criterionText: '5+ years of backend development in C#',
+    criterionType: 'Required',
+    verdict: 'Met',
+    passageNotFound: false,
+    explanation: 'Six years of backend work in C# are listed.',
+    passages: [{ text: 'Backend developer, C# and .NET (2018 – 2024)', page: 2 }],
+    humanVerdict: null,
+    ...overrides,
+  };
+}
+
+/** The usual rows: met, uncertain (no passage found), not met. */
+export const MATCH_ROWS: MatchRow[] = [
+  aMatchRow(),
+  aMatchRow({ criterionId: 'c-2', place: 2, criterionText: 'Kubernetes in production', verdict: 'Uncertain', passageNotFound: true, explanation: 'A container platform is named without a project.', passages: [] }),
+  aMatchRow({ criterionId: 'c-3', place: 3, criterionText: 'React experience', criterionType: 'Preferred', verdict: 'NotMet', explanation: 'Only server-side work is listed.', passages: [{ text: 'Front end: none', page: 1 }] }),
+];
+
+const summaryOf = (rows: MatchRow[]) => {
+  const shown = rows.map((r) => r.humanVerdict?.verdict ?? r.verdict);
+  return { met: shown.filter((v) => v === 'Met').length, total: rows.length, uncertain: shown.filter((v) => v === 'Uncertain').length, byPerson: rows.filter((r) => r.humanVerdict).length };
+};
+
+/** An assessment as the card receives it; the summary follows the rows unless given. */
+export function anAssessment(overrides: Partial<MatchAssessmentDetails> = {}): MatchAssessmentDetails {
+  const rows = overrides.rows ?? MATCH_ROWS;
+  return {
+    id: 'ma-1',
+    model: 'claude-opus-5-5',
+    engineVersion: '1.4.0/match-1',
+    earlierEngineVersion: false,
+    assessedAt: '2026-12-05T09:30:00Z',
+    assessedBy: 'Sena Specialist',
+    evidence: 'Present',
+    summary: summaryOf(rows),
+    rows,
+    ...overrides,
+  };
+}
+
+export const assessedView = (assessment: MatchAssessmentDetails = anAssessment(), unavailable: MatchAssessmentView['unavailable'] = null): MatchAssessmentView => ({
+  ...notAssessed('app-1', 'A-0001', unavailable),
+  assessment,
+});
+
+/**
+ * The match API of one application (spec 0016): the read answers the current view; each assessment request takes the
+ * next scripted answer (a view to show, or a response such as a refusal), else assesses with {@link anAssessment}; a
+ * human verdict is checked as the server checks it (verdict, note 10–1000 characters, newest assessment) and recorded
+ * on its row. Every request is recorded.
+ */
+export function matchOrganization({ view = notAssessed(), script = [] as Array<MatchAssessmentView | Response | (() => Promise<Response>)> } = {}) {
+  let current = view;
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  return {
+    get view() {
+      return current;
+    },
+    script,
+    requests,
+    handlers: [
+      http.get(`${APPLICATIONS_URL}/:id/match-assessment`, ({ request }) => {
+        requests.push({ method: 'GET', url: new URL(request.url).pathname, body: null });
+        return HttpResponse.json(current);
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/match-assessments`, async ({ request }) => {
+        requests.push({ method: 'POST', url: new URL(request.url).pathname, body: await request.json() });
+        const next = script.shift() ?? assessedView(anAssessment({ id: `ma-${requests.length}` }));
+        if (typeof next === 'function') return next();
+        if (next instanceof Response) return next;
+        current = next;
+        return HttpResponse.json(current);
+      }),
+      http.post('/api/v1/match-assessments/:assessmentId/criteria/:criterionId/human-verdicts', async ({ params, request }) => {
+        const body = (await request.json()) as { verdict: unknown; note: unknown };
+        requests.push({ method: 'POST', url: new URL(request.url).pathname, body });
+        const errors: Record<string, string[]> = {};
+        if (!VERDICTS.includes(body.verdict as Verdict)) errors.verdict = ['match.verdict-required'];
+        const length = typeof body.note === 'string' ? noteLength(body.note) : 0;
+        if (length < 10 || length > 1000) errors.note = ['match.note-length'];
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        const assessment = current.assessment;
+        if (!assessment || assessment.id !== params.assessmentId || assessment.evidence !== 'Present') return problem(409, 'match.changed');
+        const rows = assessment.rows.map((row) =>
+          row.criterionId === params.criterionId
+            ? { ...row, humanVerdict: { verdict: body.verdict as Verdict, note: String(body.note).trim(), actorName: 'Mert Manager', at: '2026-12-05T10:00:00Z' } }
+            : row,
+        );
+        current = { ...current, assessment: { ...assessment, rows, summary: summaryOf(rows) } };
+        return HttpResponse.json(current);
+      }),
+    ],
+  };
+}
+
+/** A 503 engine-unavailable answer with its reason (spec 0014). */
+export const engineUnavailable = (reason: string) =>
+  HttpResponse.json({ status: 503, title: 'engine-unavailable', code: 'engine-unavailable', reason }, { status: 503 });

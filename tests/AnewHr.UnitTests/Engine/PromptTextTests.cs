@@ -14,11 +14,16 @@ public sealed class PromptTextTests
         typeof(PromptText).IsSealed.ShouldBeTrue();
         typeof(PromptText).GetConstructors(BindingFlags.Instance | BindingFlags.Public).ShouldBeEmpty();
         typeof(PromptText).GetMethods(BindingFlags.Static | BindingFlags.Public).Select(m => m.Name)
-            .ShouldBe([nameof(PromptText.FromPostingText), nameof(PromptText.FromCriterionText), nameof(PromptText.FromCriterionNote)], ignoreOrder: true);
+            .ShouldBe(
+                [nameof(PromptText.FromPostingText), nameof(PromptText.FromCriterionText), nameof(PromptText.FromCriterionNote),
+                 nameof(PromptText.FromMaskedCvEvidence), nameof(PromptText.FromLanguageTag)], // spec 0016 adds the masked CV evidence and the language tag
+                ignoreOrder: true);
 
         PromptText.FromPostingText("p").Source.ShouldBe(PromptTextSource.PostingText);
         PromptText.FromCriterionText("c").Source.ShouldBe(PromptTextSource.CriterionText);
         PromptText.FromCriterionNote("n").Source.ShouldBe(PromptTextSource.CriterionNote);
+        PromptText.FromMaskedCvEvidence(new Application.Features.CandidateCvs.MaskedCvPage(1, "m")).Source.ShouldBe(PromptTextSource.MaskedCvEvidence);
+        PromptText.FromLanguageTag("tr").Source.ShouldBe(PromptTextSource.LanguageTag);
     }
 
     [Fact]

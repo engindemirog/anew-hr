@@ -20,7 +20,7 @@ public sealed partial class CvReading(
     ICvSealer sealer,
     IStaffDirectory staff,
     TimeProvider clock,
-    ILogger<CvReading> logger)
+    ILogger<CvReading> logger) : IMaskedCvTextReader
 {
     public async Task<CandidateCvView> ViewAsync(Guid candidateId, CancellationToken cancellationToken)
     {
@@ -58,6 +58,24 @@ public sealed partial class CvReading(
         }
 
         return new CvEvidenceTextView(cv.Id, cv.Format, CvEvidenceDocument.Deserialize(Open(candidate, cv, CvPart.EvidenceText, evidence)));
+    }
+
+    /// <summary>
+    /// Recruiting's published read of a CV's masked evidence text for the match matrix (spec 0016; S2, S7): the masked
+    /// text of this CV upload, page by page, and nothing else — never the original file. Refused like
+    /// <see cref="EvidenceTextAsync"/>: another organization's candidate is not found, a passed retention end, a CV no
+    /// longer current and a CV without text are conflicts.
+    /// </summary>
+    public async Task<MaskedCvText> MaskedPagesAsync(Guid candidateId, Guid cvId, CancellationToken cancellationToken)
+    {
+        (Candidate candidate, CandidateCv cv) = await ReadableAsync(candidateId, cvId, cancellationToken);
+        if (cv.EvidenceSealed is not { } evidence)
+        {
+            throw new ConflictException(ConflictException.CvNoText);
+        }
+
+        IReadOnlyList<CvSection> sections = CvEvidenceDocument.Deserialize(Open(candidate, cv, CvPart.EvidenceText, evidence));
+        return new MaskedCvText(cv.Id, cv.Format == CvFormat.Pdf, [.. sections.Select(s => new MaskedCvPage(s.Number, s.Text))]);
     }
 
     private async Task<Candidate> FindAsync(Guid candidateId, CancellationToken cancellationToken) =>

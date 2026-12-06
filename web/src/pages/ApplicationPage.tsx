@@ -4,8 +4,10 @@ import { Link, useParams } from 'react-router';
 import { ApiError } from '../auth/apiClient';
 import { useAuth, type Role } from '../auth/useAuth';
 import { RetentionEndedBadge, StageBadge } from './candidateBadges';
+import { CriteriaMatchCard } from './CriteriaMatchCard';
 import { DecisionDialog, type Decision } from './DecisionDialog';
 import { HistoryCard } from './HistoryCard';
+import { useMatchAssessment } from './matchApi';
 import { ArchivedBadge, MaskedScreeningBadge } from './pipelineBadges';
 import { applicationUrl, nextStage, previousStage, type ApplicationDetails } from './pipelineApi';
 import { managesPositions } from './positionBadges';
@@ -13,10 +15,10 @@ import { managesPositions } from './positionBadges';
 type ApplicationState = { kind: 'loading' } | { kind: 'loaded'; application: ApplicationDetails } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
 
 /**
- * Recruiting → Pipeline → an application (spec 0011, Requirement 6), drawn as brief Screen 1 without the engine:
- * the masked heading with its pills, the History card where the matrix will sit, and on the right the Assessment
- * information card and, for HR, the Human decision panel with the decisions the current state allows. A Hiring
- * Manager reads it all, with no decision.
+ * Recruiting → Pipeline → an application (spec 0011, Requirement 6), drawn as brief Screen 1: the masked heading with
+ * its pills, the Criteria match card (spec 0016) above the History card, and on the right the Assessment information
+ * card — with the engine version and date once assessed — and, for HR, the Human decision panel with the decisions the
+ * current state allows. A Hiring Manager reads it all, with no decision and no engine request.
  */
 export function ApplicationPage({ role }: { role: Role }) {
   const { t, i18n } = useTranslation();
@@ -25,6 +27,7 @@ export function ApplicationPage({ role }: { role: Role }) {
   const infoId = useId();
   const decisionId = useId();
   const [state, setState] = useState<ApplicationState>({ kind: 'loading' });
+  const match = useMatchAssessment(api, id);
   const [attempt, setAttempt] = useState(0);
   const [deciding, setDeciding] = useState<Decision>();
   const [done, setDone] = useState<string>();
@@ -69,6 +72,7 @@ export function ApplicationPage({ role }: { role: Role }) {
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
   const application = state.kind === 'loaded' ? state.application : undefined;
   const stageName = (stage: string) => t(`applicationStage.${stage}`);
+  const assessed = match.load.kind === 'loaded' ? match.load.view.assessment : null;
 
   function decided(saved: ApplicationDetails, decision: Decision) {
     setDone(
@@ -123,7 +127,10 @@ export function ApplicationPage({ role }: { role: Role }) {
       )}
       {application && (
         <div className="application-layout">
-          <HistoryCard history={application.history} />
+          <div className="application-main">
+            <CriteriaMatchCard match={match} canAssess={managesPositions(role)} />
+            <HistoryCard history={application.history} />
+          </div>
           <div className="application-side">
             <section className="card" aria-labelledby={infoId}>
               <h3 id={infoId} className="card-title">
@@ -154,6 +161,18 @@ export function ApplicationPage({ role }: { role: Role }) {
                       : t(`applicationEvidence.${application.evidence}`, { date: day(application.evidenceUploadedAt) })}
                   </dd>
                 </div>
+                {assessed && (
+                  <div className="profile-item">
+                    <dt>{t('match.infoVersion')}</dt>
+                    <dd>{t('match.infoVersionValue', { version: assessed.engineVersion })}</dd>
+                  </div>
+                )}
+                {assessed && (
+                  <div className="profile-item">
+                    <dt>{t('match.infoAssessed')}</dt>
+                    <dd>{day(assessed.assessedAt)}</dd>
+                  </div>
+                )}
                 {application.archived && application.archiveReason && (
                   <div className="profile-item">
                     <dt>{t('application.archiveReason')}</dt>

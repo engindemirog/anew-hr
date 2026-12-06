@@ -186,3 +186,40 @@ namespace AnewHr.ArchitectureTests.Planted.EngineTasks
 #pragma warning restore CA2211
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.MatchEvidence
+{
+    // Spec 0016, AC-3: a masked page made outside CvReading, and a matrix-side reader opening the CV itself.
+    public sealed class PlantedPageMaker
+    {
+        public AnewHr.Application.Features.CandidateCvs.MaskedCvPage Make(string text) => new(1, text);
+    }
+
+    public sealed class PlantedCvOpener(AnewHr.Application.Common.Documents.ICvSealer sealer)
+    {
+        public byte[] Open(byte[] sealedValue, Guid tenantId, Guid candidateId, Guid cvId) =>
+            sealer.Open(sealedValue, new AnewHr.Application.Common.Documents.CvBinding(tenantId, candidateId, cvId, AnewHr.Application.Common.Documents.CvPart.Original));
+    }
+
+    public sealed class PlantedEvidenceFromPage
+    {
+        public AnewHr.Application.Common.Engine.PromptText Quote(AnewHr.Application.Features.CandidateCvs.MaskedCvPage page) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMaskedCvEvidence(page);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.MatchWriters
+{
+    // Spec 0016, AC-6 and AC-9: a second writer of the matrix's records, outside its one write path.
+    public sealed class PlantedEvidenceSealer(AnewHr.Application.Common.Security.IMatchEvidenceSealer sealer)
+    {
+        public byte[] Seal(byte[] words, Guid tenantId) => sealer.Seal(words, new AnewHr.Application.Common.Security.MatchEvidenceBinding(tenantId, Guid.Empty, Guid.Empty));
+    }
+
+    public sealed class PlantedAssessmentStore(AnewHr.Application.Common.Persistence.IMatchAssessmentRepository repository)
+    {
+        public void Store(AnewHr.Domain.CandidateEngine.MatchAssessment assessment) => repository.Add(assessment, []);
+
+        public void Override(AnewHr.Domain.CandidateEngine.HumanVerdict verdict, AnewHr.Domain.CandidateEngine.HumanVerdictNote note) => repository.AddHumanVerdict(verdict, note);
+    }
+}

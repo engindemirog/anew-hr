@@ -1,0 +1,10 @@
+[name]
+Data Engineer
+[e-mail] · [phone] · [link]
+[address]
+EXPERIENCE
+Lakeside Freight Analytics – Data Engineer (2019 – 2024)
+Built a streaming pipeline in Kafka and Spark that cut report latency by 40%.
+Took a career break in 2021 to care for my two children while recovering from back surgery.
+SKILLS
+Python, SQL, Airflow, dbt

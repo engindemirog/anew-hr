@@ -60,7 +60,7 @@ public sealed class CandidateCvRulesTests
             [
                 "UploadCvCommand", "ReplaceCvCommand", "RemoveCvCommand", "GetCvQuery", "GetCvOriginalQuery", "GetCvEvidenceTextQuery", "CheckCvUploadAccessQuery",
                 "CvView", "CandidateCvView", "CvEvidenceTextView", "CvOriginal", "CvIdentity", "CvSection", "CvExtraction",
-                "Prepared", "Stored", "StoredSection",
+                "Prepared", "Stored", "StoredSection", "MaskedCvText",
             ],
             ignoreOrder: true);
         CriteriaSuggestionRedactionTests.Violations(CvCarriers()).ShouldBeEmpty("a record without its own ToString prints every member, and MVC logs it at Trace");

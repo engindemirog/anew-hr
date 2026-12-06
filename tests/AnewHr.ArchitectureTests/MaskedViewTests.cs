@@ -96,4 +96,16 @@ public sealed partial class MaskedViewTests
         PersonalDataMembers(typeof(ApplicationView)).ShouldHaveSingleItem().ShouldEndWith(".ActorName");
         typeof(HistoryLineView).GetProperty(nameof(HistoryLineView.ActorName))!.PropertyType.ShouldBe(typeof(string));
     }
+
+    // Spec 0016, AC-7 and AC-9 (S2): the match matrix names the candidate by business id only; the one name it shows is
+    // the member of staff who recorded a human verdict. What the run reads of the application holds no name either.
+    [Fact]
+    public void The_match_matrix_has_no_member_named_like_personal_data_except_the_human_verdict_s_staff_name()
+    {
+        PersonalDataMembers(typeof(AnewHr.Application.Features.MatchAssessments.MatchAssessmentView))
+            .ShouldBe(["MatchAssessmentView.Assessment.Rows.Item.HumanVerdict.ActorName"]);
+        typeof(AnewHr.Application.Features.MatchAssessments.MatchAssessmentView).GetProperties().Select(p => p.Name)
+            .ShouldBe(["ApplicationId", "CandidateBusinessId", "Unavailable", "Assessment"], ignoreOrder: true);
+        PersonalDataMembers(typeof(MatchSubject)).ShouldBeEmpty();
+    }
 }
