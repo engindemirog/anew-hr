@@ -84,11 +84,57 @@ public sealed class ExplanationQuoteCheckTests
     [Theory]
     [InlineData("Ran nightly batch loads into", "ran|nightly|batch|loads|into")]
     [InlineData("C#, .NET 8 and ASP.NET", "c|net|8|and|asp|net")]
-    [InlineData("İzmir'de IŞIK ılık", "izmir|de|işik|ilik")]
+    [InlineData("İzmir'de IŞIK ılık", "izmir|de|isik|ilik")] // diacritics dropped, as masking's fold drops them
+    [InlineData("ﬁnance Ｋａｆｋａ", "finance|kafka")] // ligature and full-width letters unfolded
+    [InlineData("docu­ment migra‍tion zero​width", "document|migration|zerowidth")] // format characters inside a word dropped
     [InlineData("", "")]
     public void AC7_words_are_runs_of_letters_and_digits_folded_without_case(string text, string words)
     {
         string.Join('|', ExplanationQuoteCheck.Words(text)).ShouldBe(words);
+    }
+
+    /// <summary>Masking's compatibility forms (fix round 3, L-1): ligatures, full-width letters, format characters inside words.</summary>
+    private const string FoldPage = "Deﬁned the ﬁnancial reporting workﬂow for the payments team.\n"
+        + "Operated Ｋａｆｋａ clusters for the billing team.\n"
+        + "Wrote docu­mentation for the internal billing service.\n"
+        + "Led migra‍tion of the reporting stack to the cloud.";
+
+    private static readonly ExplanationQuoteCheck FoldCv = ExplanationQuoteCheck.Of([FoldPage]);
+
+    [Theory]
+    [InlineData("Defined the financial reporting workflow.")] // "ﬁ" / "ﬂ" ligatures in the CV, plain letters here
+    [InlineData("Operated Kafka clusters for the billing team.")] // a full-width word in the CV
+    [InlineData("Wrote documentation for the internal billing.")] // a soft hyphen inside a CV word
+    [InlineData("Led migration of the reporting stack.")] // a zero-width joiner inside a CV word
+    [InlineData("Wrote docu​men­tation for the internal billing.")] // format characters inside the explanation's word
+    [InlineData("Ｏｐｅｒａｔｅｄ kafka clusters for the")] // a full-width word in the explanation
+    public void AC7_words_are_compared_in_masking_s_compatibility_fold_with_format_characters_dropped_inside_a_word(string explanation)
+    {
+        FoldCv.QuotesOutside(explanation, []).ShouldBeTrue(explanation);
+    }
+
+    [Fact]
+    public void AC7_line_end_hyphenation_is_not_joined_a_documented_residual()
+    {
+        ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of(["Built and devel-\noped the nightly load jobs for finance."]);
+
+        cv.QuotesOutside("Built and developed the nightly load jobs.", []).ShouldBeFalse("devel- / oped stays two words (docs/security.md, residual)");
+    }
+
+    [Fact]
+    public void AC7_a_run_joining_the_end_of_one_page_and_the_start_of_the_next_is_a_quote()
+    {
+        // Page 1 ends "… Led a team of four engineers."; page 2 starts "Basic Docker knowledge." — the pages are read as one text.
+        Cv.QuotesOutside("Of four engineers; basic Docker skills too.", []).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AC7_a_window_spanning_two_adjacent_accepted_passages_is_a_quote_the_conservative_outcome()
+    {
+        string[] adjacent = ["Ran nightly batch loads into PostgreSQL and tuned the slowest queries.", "Led a team of four engineers."];
+
+        Cv.QuotesOutside("Ran nightly batch loads into PostgreSQL. Led a team of four engineers.", adjacent).ShouldBeFalse("each run stands inside one passage");
+        Cv.QuotesOutside("Tuned the slowest queries, led a team.", adjacent).ShouldBeTrue("the window stands inside neither passage, so the engine is asked again");
     }
 
     [Fact]

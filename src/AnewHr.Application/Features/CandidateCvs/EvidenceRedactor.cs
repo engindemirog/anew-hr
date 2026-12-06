@@ -1349,50 +1349,12 @@ public static partial class EvidenceRedactor
     }
 
     /// <summary>
-    /// The comparison form (spec 0015, Clarify; fix round 1, L-1): compatibility forms unfolded (<c>NormalizationForm.FormKD</c>:
-    /// ligatures such as <c>ﬁ</c>, full-width letters), Turkish <c>İ</c>, <c>I</c> and <c>ı</c> become <c>i</c>, everything
-    /// is lower case, and diacritics are dropped (<c>Ş</c> = <c>S</c>, <c>Ğ</c> = <c>G</c>). <c>origin[i]</c> is the index
-    /// in the original text of the folded character <c>i</c>; a combining mark folds to nothing, a ligature to several.
+    /// The comparison form (spec 0015, Clarify; fix round 1, L-1): <see cref="CompatibilityFold.Fold"/> — compatibility forms
+    /// unfolded (ligatures such as <c>ﬁ</c>, full-width letters), Turkish <c>İ</c>, <c>I</c> and <c>ı</c> become <c>i</c>,
+    /// everything lower case, diacritics dropped. One shared helper, so the match matrix's explanation check (spec 0016)
+    /// reads words in the very fold masking uses.
     /// </summary>
-    internal static (string Text, int[] Origin) Fold(string text)
-    {
-        var folded = new StringBuilder(text.Length);
-        var origin = new List<int>(text.Length);
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-            if (c is 'İ' or 'I' or 'ı')
-            {
-                folded.Append('i');
-                origin.Add(i);
-                continue;
-            }
-
-            if (char.IsSurrogate(c) || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
-            {
-                if (char.IsSurrogate(c))
-                {
-                    folded.Append(c);
-                    origin.Add(i);
-                }
-
-                continue;
-            }
-
-            string decomposed = char.ToLowerInvariant(c).ToString().Normalize(NormalizationForm.FormKD);
-            foreach (char d in decomposed)
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(d) != UnicodeCategory.NonSpacingMark)
-                {
-                    char lower = char.ToLowerInvariant(d);
-                    folded.Append(lower is 'ı' or 'İ' ? 'i' : lower);
-                    origin.Add(i);
-                }
-            }
-        }
-
-        return (folded.ToString(), [.. origin]);
-    }
+    internal static (string Text, int[] Origin) Fold(string text) => CompatibilityFold.Fold(text);
 
     private static string Alternation(IEnumerable<string> labels) =>
         string.Join('|', labels.Distinct(StringComparer.Ordinal).OrderByDescending(l => l.Length).Select(l => Regex.Escape(l).Replace(@"\ ", @"\s+", StringComparison.Ordinal)));

@@ -1,22 +1,31 @@
 using System.Globalization;
 using System.Text;
+using AnewHr.Application.Common.Documents;
 
 namespace AnewHr.Application.Features.MatchAssessments;
 
 /// <summary>
 /// Whether an explanation carries the masked CV's words past the row's accepted passages (spec 0016, AC-7; S2; triage round
-/// 1b, M-2-R). The matrix shows the CV's own words only inside passages the product found in the CV; an explanation is
-/// engine text and may say <i>why</i>, never quote. The rule, applied to every row of an answer:
+/// 1b, M-2-R; a <i>distinctive phrase</i> is a run of five or more consecutive words — triage round 2, Info-2). The matrix
+/// shows the CV's own words only inside passages the product found in the CV; an explanation is engine text and may say
+/// <i>why</i>, never quote. The rule, applied to every row of an answer:
 /// <list type="bullet">
-/// <item>both sides are read as <b>words</b>: Unicode NFC, then every maximal run of letters, digits and combining marks is
-/// a word; anything else (white space, line breaks, punctuation, symbols) only separates words;</item>
-/// <item>words are compared without letter case — invariant lower case, then the Turkish dotted and dotless i (<c>İ</c>,
-/// <c>I</c>, <c>ı</c>, <c>i</c>) folded to one letter, so no casing of a Turkish word slips through;</item>
+/// <item>both sides are read as <b>words</b> in the comparison form the masking uses (<see cref="CompatibilityFold"/>,
+/// fix round 3, L-1): compatibility forms unfolded (ligatures, full-width letters), lower case, the Turkish dotted and
+/// dotless i (<c>İ</c>, <c>I</c>, <c>ı</c>, <c>i</c>) folded to one letter, diacritics dropped; then every maximal run of
+/// letters, digits and marks is a word, a format character (<c>Cf</c>: soft hyphen, zero-width joiner) inside a word is
+/// dropped without splitting it, and anything else (white space, line breaks, punctuation, symbols) only separates words.
+/// A word hyphenated across a line end (<c>devel-</c> / <c>oped</c>) stays two words (a documented residual);</item>
 /// <item>a <b>quote</b> is any run of <see cref="RunWords"/> consecutive words of the explanation that also stands as
-/// consecutive words in the masked CV text (all pages read as one text) and does <b>not</b> stand inside one of that
-/// row's accepted passages. A longer run is caught by its five-word windows; a window inside an accepted passage is the
-/// passage's own words, which the row shows anyway.</item>
+/// consecutive words in the masked CV text (all pages read as one text, so a run across a page break counts) and does
+/// <b>not</b> stand inside one of that row's accepted passages. A longer run is caught by its five-word windows; a window
+/// inside an accepted passage is the passage's own words, which the row shows anyway; a window spanning two adjacent
+/// passages stands inside neither and is a quote (the conservative outcome: a re-ask, never a leak).</item>
 /// </list>
+/// This fold is wider than <see cref="PassageMatcher"/>'s on purpose: a passage is shown as the CV's own words, so it must
+/// be found exactly (NFC, white-space runs as one space — the spec's rule); an explanation must not carry the CV's words
+/// in any disguise. They differ only in the safe direction: a passage the matcher drops (one character off) makes its
+/// echo in the explanation a quote, so the answer is asked again.
 /// An answer with a quote is not an answer (<see cref="MatchAssessmentAnswer.Satisfies"/>): it is asked again within the
 /// gateway's three attempts, then <i>Engine unavailable — invalid answer</i>, nothing stored (BR-05). Cost: the CV's
 /// windows are hashed once per answer, O(C) for C words of the masked text (at most 100,000 characters, spec 0015); each
@@ -97,19 +106,26 @@ public sealed class ExplanationQuoteCheck
     }
 
     /// <summary>
-    /// The words of <paramref name="text"/> as compared: NFC, maximal runs of letters, digits and combining marks, invariant
-    /// lower case with the Turkish i letters folded to <c>i</c>.
+    /// The words of <paramref name="text"/> as compared: the text in masking's comparison form
+    /// (<see cref="CompatibilityFold"/>: compatibility forms unfolded, lower case, Turkish i letters folded to <c>i</c>,
+    /// diacritics dropped), then every maximal run of letters, digits and marks is a word; a format character
+    /// (<c>Cf</c>: soft hyphen, zero-width joiner, non-joiner or space) inside a word is dropped and does not split it;
+    /// anything else separates words.
     /// </summary>
     public static IReadOnlyList<string> Words(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         List<string> words = [];
         var word = new StringBuilder();
-        foreach (Rune rune in Composed(text).EnumerateRunes())
+        foreach (Rune rune in CompatibilityFold.Fold(text).Text.EnumerateRunes())
         {
             if (IsWordPart(rune))
             {
-                AppendFolded(word, rune);
+                word.Append(rune.ToString());
+            }
+            else if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format)
+            {
+                continue;
             }
             else if (word.Length > 0)
             {
@@ -143,41 +159,6 @@ public sealed class ExplanationQuoteCheck
 
     private static bool IsWordPart(Rune rune) =>
         Rune.IsLetterOrDigit(rune) || Rune.GetUnicodeCategory(rune) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark;
-
-    private static void AppendFolded(StringBuilder word, Rune rune)
-    {
-        switch (rune.Value)
-        {
-            case 0x0130: // İ LATIN CAPITAL LETTER I WITH DOT ABOVE
-            case 0x0131: // ı LATIN SMALL LETTER DOTLESS I
-                word.Append('i');
-                return;
-            case 0x0307: // combining dot above, as left by a decomposed or full lower-cased İ: part of the folded i
-                if (word.Length > 0 && word[^1] == 'i')
-                {
-                    return;
-                }
-
-                break;
-        }
-
-        Span<char> buffer = stackalloc char[2];
-        int length = Rune.ToLowerInvariant(rune).EncodeToUtf16(buffer);
-        word.Append(buffer[..length]);
-    }
-
-    /// <summary>The text in Unicode NFC; text that is not well-formed UTF-16 is compared as it is (as <see cref="PassageMatcher"/>).</summary>
-    private static string Composed(string text)
-    {
-        try
-        {
-            return text.Normalize(NormalizationForm.FormC);
-        }
-        catch (ArgumentException)
-        {
-            return text;
-        }
-    }
 
     /// <summary>Counts only: never a CV word (AC-9).</summary>
     public override string ToString() => $"{nameof(ExplanationQuoteCheck)} {{ Words = {_vocabulary.Count}, Windows = {_cvWindows.Count} }}";

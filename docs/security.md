@@ -433,11 +433,19 @@
   **Explanations quote nothing outside the passages (AC-7).** The CV's own words reach a reader only inside
   passages the server found. After the passages of a row are checked, the gateway's answer check
   (`ExplanationQuoteCheck`, from `MatchAssessmentAnswer.Satisfies`) reads the explanation and the masked CV text
-  as **words** — Unicode NFC, every maximal run of letters, digits and combining marks a word, white space,
-  line breaks and punctuation only separating — compared without letter case (invariant lower case, the
-  Turkish `İ`, `I`, `ı`, `i` folded to one letter). Any run of **five consecutive words** of the explanation
-  that also stands as consecutive words in the masked text (all pages read as one) and does not stand inside
-  one of that row's **accepted** passages is a quote; longer runs are caught by their five-word windows. An
+  as **words** in the same comparison form the masking uses (`CompatibilityFold`, shared with
+  `EvidenceRedactor`; review round 2, L-1): compatibility forms unfolded (ligatures such as `ﬁ`, full-width
+  letters), lower case, the Turkish `İ`, `I`, `ı`, `i` folded to one letter, diacritics dropped; then every
+  maximal run of letters, digits and marks is a word, a format character (`Cf`: soft hyphen, zero-width
+  joiner, non-joiner or space) inside a word is dropped without splitting it, and white space, line breaks and
+  punctuation only separate. Any run of **five consecutive words** of the explanation — the meaning of AC-7's
+  "distinctive phrase" (triage round 2, Info-2) — that also stands as consecutive words in the masked text
+  (all pages read as one, so a run across a page break counts) and does not stand inside one of that row's
+  **accepted** passages is a quote; longer runs are caught by their five-word windows, and a window spanning
+  two adjacent accepted passages stands inside neither and is a quote (conservative: a re-ask). Passages
+  themselves are matched exactly (NFC, white-space runs as one space — the spec's rule, since a passage is shown
+  as the CV's own words); the quote check folds wider on purpose, so a passage dropped for one character off
+  makes its echo in the explanation a quote and the answer is asked again. An
   answer with a quote is an invalid answer: asked again within the three attempts, then *Engine unavailable
   — invalid answer*, nothing stored, one audit entry (BR-05). The instructions say so, so a re-ask is not
   blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost: the masked
@@ -451,7 +459,10 @@
   they came from (`ON DELETE CASCADE` on replace and remove); assessments, rows, human verdicts and notes
   are append-only. Nothing of a CV, a passage, an explanation or a note is logged. **Residuals:** an
   explanation may still paraphrase the masked CV or echo up to four consecutive words of it (inside the masked
-  boundary, shown only to HR and the position's Hiring Manager); passages and explanations have no server guard against protected characteristics left in the masked
+  boundary, shown only to HR and the position's Hiring Manager); a word hyphenated across a line end in the CV
+  (`devel-` / `oped`) is read as two words and is not joined, so an explanation writing `developed` there is not
+  matched across that point (joining would merge real compounds and line-end dashes; the run either side of the
+  break is still checked); passages and explanations have no server guard against protected characteristics left in the masked
   prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
