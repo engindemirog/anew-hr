@@ -10,6 +10,7 @@ import { EnrolPage } from './pages/EnrolPage';
 import { HomePage } from './pages/HomePage';
 import { LanguagesPage } from './pages/LanguagesPage';
 import { PipelinePage } from './pages/PipelinePage';
+import { ComparisonPage } from './pages/ComparisonPage';
 import { PositionDetailsPage } from './pages/PositionDetailsPage';
 import { PositionFormPage } from './pages/PositionFormPage';
 import { PositionsPage } from './pages/PositionsPage';
@@ -131,6 +132,7 @@ function Screens() {
           <Route path="/positions/:id" element={<PositionDetailsPage role={state.user.role} />} />
           <Route path="/positions/:id/edit" element={<PositionFormPage />} />
           <Route path="/positions/:id/pipeline" element={<PipelinePage />} />
+          <Route path="/positions/:id/compare" element={<ComparisonPage />} />
           <Route path="/candidates" element={<CandidatesPage organizationName={state.user.organizationName} />} />
           <Route path="/candidates/new" element={<CandidateFormPage role={state.user.role} />} />
           <Route path="/candidates/:id" element={<CandidateDetailsPage />} />

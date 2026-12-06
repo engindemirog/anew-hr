@@ -215,4 +215,22 @@ describe('Pipeline (spec 0011, AC-6, AC-7, AC-9, AC-10)', () => {
     expect(column('Ön değerlendirme, 0 başvuru')).toBeInTheDocument();
     expect(missingKeys).toEqual([]);
   });
+
+  // Spec 0017, AC-5: the Compare candidates button, for everyone who sees the board, once there are two applications.
+  it.each([sena, mert, hilal])('offers $role Compare candidates beside the position picker', async (user) => {
+    show({ user });
+
+    const link = await screen.findByRole('link', { name: 'Compare candidates' });
+
+    expect(link).toHaveAttribute('href', '/positions/p-1/compare');
+    expect(link).toHaveClass('button-secondary');
+    expect(link.closest('.pipeline-toolbar')).not.toBeNull();
+  });
+
+  it('offers no comparison with fewer than two applications', async () => {
+    show({ applications: [board[0]] });
+
+    expect(await screen.findByRole('heading', { name: 'Backend Developer — POZ-2026-001', level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Compare candidates' })).not.toBeInTheDocument();
+  });
 });
