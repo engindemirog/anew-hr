@@ -20,7 +20,7 @@ public sealed partial class CvReading(
     ICvSealer sealer,
     IStaffDirectory staff,
     TimeProvider clock,
-    ILogger<CvReading> logger)
+    ILogger<CvReading> logger) : IMaskedCvTextReader
 {
     public async Task<CandidateCvView> ViewAsync(Guid candidateId, CancellationToken cancellationToken)
     {
