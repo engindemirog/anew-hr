@@ -18,8 +18,11 @@ export type ContinueResult = { kind: 'continued' } | { kind: 'ended' } | { kind:
 export interface ApiClient {
   /** A signal aborts the request (spec 0014: leaving the screen cancels a long engine call); it then fails with code `aborted`. */
   request<T>(path: string, init?: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<T>;
-  /** Spec 0015: a file answer (a CV's original), with the name the server gave it. */
-  requestFile(path: string): Promise<{ blob: Blob; fileName: string | undefined }>;
+  /**
+   * Spec 0015: a file answer (a CV's original), with the name the server gave it. Spec 0021: a file made by a POST
+   * (an export) passes a method and a body; GET stays the default. The answer's headers come along (the export's counts).
+   */
+  requestFile(path: string, init?: { method?: string; body?: unknown }): Promise<{ blob: Blob; fileName: string | undefined; headers: Headers }>;
   /** Exchanges the session cookie for a new access token; concurrent callers share one exchange. */
   continueSession(): Promise<ContinueResult>;
   setAccessToken(token: string | null): void;
@@ -126,11 +129,11 @@ export function createApiClient(): ApiClient {
       const response = await sendWithSession(path, init);
       return (response.status === 204 ? undefined : await response.json()) as T;
     },
-    async requestFile(path: string) {
-      const response = await sendWithSession(path, {});
+    async requestFile(path: string, init: { method?: string; body?: unknown } = {}) {
+      const response = await sendWithSession(path, init);
       const disposition = response.headers.get('Content-Disposition') ?? '';
       const fileName = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1] ?? /filename="?([^";]+)"?/i.exec(disposition)?.[1];
-      return { blob: await response.blob(), fileName: fileName ? decodeURIComponent(fileName) : undefined };
+      return { blob: await response.blob(), fileName: fileName ? decodeURIComponent(fileName) : undefined, headers: response.headers };
     },
     continueSession() {
       inFlight ??= underSessionLock(exchange).finally(() => {

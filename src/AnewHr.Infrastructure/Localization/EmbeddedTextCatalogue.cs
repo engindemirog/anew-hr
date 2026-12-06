@@ -24,7 +24,7 @@ public sealed class EmbeddedTextCatalogue : ITextCatalogue
 
     public IReadOnlyDictionary<string, string> English { get; }
 
-    private static void Flatten(JsonElement element, string prefix, OrderedDictionary<string, string> into)
+    internal static void Flatten(JsonElement element, string prefix, OrderedDictionary<string, string> into)
     {
         foreach (JsonProperty property in element.EnumerateObject())
         {

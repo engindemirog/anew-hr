@@ -30,6 +30,7 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IRecoveryCodeFactory, RecoveryCodeFactory>();
         services.AddSingleton<IQrCodeRenderer, QrCodeSvg>();
         services.AddSingleton<ITextCatalogue, EmbeddedTextCatalogue>();
+        services.AddSingleton<IBundledTexts, EmbeddedBundledTexts>();
         services.AddSingleton<IProviderKeyProtector, AesGcmProviderKeyProtector>();
 
         // Spec 0015: CV files are read with managed code only and sealed under a subkey of Auth:SecretKey.
