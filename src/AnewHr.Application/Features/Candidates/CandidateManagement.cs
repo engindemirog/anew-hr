@@ -55,7 +55,7 @@ public sealed class CandidateManagement(
         }
     }
 
-    /// <summary>The candidate's record as HR sees it (Requirement 4): contact data, consent, retention and applications.</summary>
+    /// <summary>The candidate's record as HR sees it (Requirement 4): contact data, consent, retention and applications; since spec 0022, whether an import created them.</summary>
     public async Task<CandidateDetails> DetailsAsync(Candidate candidate, CancellationToken cancellationToken) =>
         new(
             candidate.Id,
@@ -70,5 +70,6 @@ public sealed class CandidateManagement(
             candidate.RetentionEnded(Today),
             candidate.CreatedAt,
             candidates.VersionOf(candidate),
-            await applications.ListForCandidateAsync(candidate.Id, cancellationToken));
+            await applications.ListForCandidateAsync(candidate.Id, cancellationToken),
+            await candidates.CreatedByImportAsync(candidate.Id, cancellationToken));
 }

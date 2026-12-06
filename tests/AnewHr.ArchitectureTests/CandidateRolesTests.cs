@@ -38,7 +38,8 @@ public sealed class CandidateRolesTests
     public void The_scan_sees_every_candidate_request()
     {
         CandidateRequests().Select(t => t.Name).ShouldBe(
-            ["RecordCandidateCommand", "RecordConsentCommand", "AddApplicationCommand", "ListCandidatesQuery", "GetCandidateQuery"],
+            // Spec 0022 (plan A-11): the import and its pre-body access check are candidate requests too.
+            ["RecordCandidateCommand", "RecordConsentCommand", "AddApplicationCommand", "ListCandidatesQuery", "GetCandidateQuery", "ImportCandidatesCommand", "CheckCandidateImportAccessQuery"],
             ignoreOrder: true);
     }
 

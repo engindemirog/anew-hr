@@ -27,6 +27,9 @@ public interface IApplicationRepository
     /// </summary>
     void Add(JobApplication application);
 
+    /// <summary>The position's applications, active and archived, as the board counts them (spec 0022, Clarify, Limits).</summary>
+    Task<int> CountForPositionAsync(Guid positionId, CancellationToken cancellationToken);
+
     /// <summary>
     /// The position's applications as every screening view shows them: masked, projected straight from the
     /// database into <see cref="MaskedApplicationView"/>; no candidate's name or contact data is ever read

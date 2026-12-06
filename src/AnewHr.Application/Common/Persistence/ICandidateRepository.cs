@@ -21,4 +21,11 @@ public interface ICandidateRepository
 
     /// <summary>Whether the candidate was created by a CSV import: their creation record names an import entry (spec 0022, Requirement 5).</summary>
     Task<bool> CreatedByImportAsync(Guid candidateId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Which of the given e-mail keys (letter case ignored) and phone digits belong to a candidate of the organization (spec
+    /// 0022, Clarify, Duplicates): one query, tenant written explicitly, never another organization's candidates. Answers the
+    /// matched keys and digits only — no candidate, no business id.
+    /// </summary>
+    Task<(IReadOnlySet<string> EmailKeys, IReadOnlySet<string> PhoneDigits)> MatchContactsAsync(IReadOnlyCollection<string> emailKeys, IReadOnlyCollection<string> phoneDigits, CancellationToken cancellationToken);
 }
