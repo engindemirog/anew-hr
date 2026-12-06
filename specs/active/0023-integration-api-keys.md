@@ -1,6 +1,6 @@
 # Spec 0023 — Integration API keys and a read-only recruiting API
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-06
 - Mode: lite
 - Plan: `specs/plans/0023-plan.md`
