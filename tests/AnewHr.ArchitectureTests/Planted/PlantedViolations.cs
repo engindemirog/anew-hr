@@ -67,7 +67,7 @@ namespace AnewHr.ArchitectureTests.Planted.SilentStageChanges
     {
         public void Run(AnewHr.Domain.Recruiting.JobApplication application)
         {
-            application.Move(AnewHr.Domain.Recruiting.ApplicationStage.Interview, DateTimeOffset.UnixEpoch);
+            application.Move(AnewHr.Domain.Recruiting.ApplicationStage.Interview, AnewHr.Domain.Recruiting.MoveReason.Other, DateTimeOffset.UnixEpoch);
             application.Archive(AnewHr.Domain.Recruiting.ArchiveReason.Other, DateTimeOffset.UnixEpoch);
         }
     }

@@ -232,7 +232,8 @@ public sealed class CandidatePersistenceTests(PostgresFixture postgres) : IClass
         // Spec 0011 adds the archive reason (one of six codes) and two system times to an application, and the
         // audit log: ids, the business id, stages, the reason and its own time; the rationale in its own table.
         columns["applications"].ShouldBe(["id", "tenant_id", "candidate_id", "position_id", "stage", "masked", "applied_at", "created_by_user_id", "stage_changed_at", "archived_at", "archive_reason"], ignoreOrder: true);
-        columns["audit_log_entries"].ShouldBe(["id", "sequence", "tenant_id", "actor_user_id", "action", "at", "application_id", "candidate_id", "candidate_business_id", "position_id", "from_stage", "to_stage", "archive_reason"], ignoreOrder: true);
+        // Spec 0020 adds a forward move's reason code and a bulk move's shared reference: codes and an id, no free text.
+        columns["audit_log_entries"].ShouldBe(["id", "sequence", "tenant_id", "actor_user_id", "action", "at", "application_id", "candidate_id", "candidate_business_id", "position_id", "from_stage", "to_stage", "archive_reason", "move_reason", "bulk_move_id"], ignoreOrder: true);
         columns["audit_rationales"].ShouldBe(["audit_entry_id", "tenant_id", "rationale"], ignoreOrder: true);
         columns["candidate_number_counters"].ShouldBe(["tenant_id", "last_number"], ignoreOrder: true);
         columns["candidates"].ShouldBe(

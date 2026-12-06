@@ -24,24 +24,46 @@ internal sealed class PipelineRepository(AnewHrDbContext context) : IPipelineRep
             $"SELECT 1 FROM applications WHERE id = {applicationId} AND tenant_id = {context.CurrentTenantId} FOR UPDATE", cancellationToken);
     }
 
-    public async Task<PipelineApplication?> FindAsync(Guid applicationId, PositionScope scope, CancellationToken cancellationToken)
+    public async Task LockManyAsync(IReadOnlyCollection<Guid> applicationIds, CancellationToken cancellationToken)
+    {
+        if (context.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("Applications are only locked inside the deciding transaction.");
+        }
+
+        // One statement, rows locked in id order (the LockRows step runs above the sort): every bulk move and every
+        // single move takes applications in the same order, so overlapping batches wait instead of deadlocking (AC-6).
+        Guid[] ids = [.. applicationIds];
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM applications WHERE id = ANY({ids}) AND tenant_id = {context.CurrentTenantId} ORDER BY id FOR UPDATE", cancellationToken);
+    }
+
+    public async Task<PipelineApplication?> FindAsync(Guid applicationId, PositionScope scope, CancellationToken cancellationToken) =>
+        (await FindWhereAsync(a => a.Id == applicationId, scope, cancellationToken)).SingleOrDefault();
+
+    public async Task<IReadOnlyList<PipelineApplication>> FindManyAsync(IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken)
+    {
+        Guid[] ids = [.. applicationIds];
+        return await FindWhereAsync(a => ids.Contains(a.Id), scope, cancellationToken);
+    }
+
+    private async Task<List<PipelineApplication>> FindWhereAsync(System.Linq.Expressions.Expression<Func<JobApplication, bool>> which, PositionScope scope, CancellationToken cancellationToken)
     {
         // The row rule of spec 0008 in the query itself: a Hiring Manager reaches only applications of positions naming them.
         IQueryable<Position> positions = scope.OnlyHiringManagerUserId is { } userId
             ? context.Positions.Where(p => p.HiringManagerUserId == userId)
             : context.Positions;
-        var found = await (from application in context.Applications
+        var found = await (from application in context.Applications.Where(which)
                            join position in positions on application.PositionId equals position.Id
                            join candidate in context.Candidates on application.CandidateId equals candidate.Id
-                           where application.Id == applicationId
                            select new { Application = application, candidate.BusinessId, candidate.RetentionEndsOn, PositionBusinessId = position.BusinessId, position.Title })
-            .SingleOrDefaultAsync(cancellationToken);
-        return found is null ? null : new PipelineApplication(found.Application, found.BusinessId, found.RetentionEndsOn, found.PositionBusinessId, found.Title);
+            .ToListAsync(cancellationToken);
+        return [.. found.Select(f => new PipelineApplication(f.Application, f.BusinessId, f.RetentionEndsOn, f.PositionBusinessId, f.Title))];
     }
 
     public uint VersionOf(JobApplication application) => context.Entry(application).Property<uint>(JobApplicationConfiguration.Version).CurrentValue;
 
-    public async Task<IReadOnlyList<PipelineCardView>> ListForPositionAsync(Guid positionId, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<PipelineCardView>> ListForPositionAsync(Guid positionId, DateOnly today, CancellationToken cancellationToken) =>
         await (from application in context.Applications.AsNoTracking()
                join candidate in context.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
                where application.PositionId == positionId
@@ -55,7 +77,9 @@ internal sealed class PipelineRepository(AnewHrDbContext context) : IPipelineRep
                    application.StageChangedAt ?? application.AppliedAt,
                    application.ArchivedAt != null,
                    application.ArchivedAt,
-                   application.ArchiveReason))
+                   application.ArchiveReason,
+                   EF.Property<uint>(application, JobApplicationConfiguration.Version),
+                   candidate.RetentionEndsOn < today))
             .Take(IPipelineRepository.PipelineLimit)
             .ToListAsync(cancellationToken);
 

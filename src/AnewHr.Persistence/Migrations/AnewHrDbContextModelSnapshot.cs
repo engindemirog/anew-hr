@@ -185,6 +185,10 @@ namespace AnewHr.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
+                    b.Property<Guid?>("BulkMoveId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bulk_move_id");
+
                     b.Property<string>("CandidateBusinessId")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -198,6 +202,11 @@ namespace AnewHr.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("from_stage");
+
+                    b.Property<string>("MoveReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("move_reason");
 
                     b.Property<Guid?>("PositionId")
                         .HasColumnType("uuid")
@@ -232,6 +241,10 @@ namespace AnewHr.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_audit_log_entries_sequence");
 
+                    b.HasIndex("TenantId", "BulkMoveId")
+                        .HasDatabaseName("ix_audit_log_entries_tenant_id_bulk_move_id")
+                        .HasFilter("bulk_move_id IS NOT NULL");
+
                     b.HasIndex("TenantId", "ApplicationId", "Sequence")
                         .HasDatabaseName("ix_audit_log_entries_tenant_id_application_id_sequence");
 
@@ -243,9 +256,17 @@ namespace AnewHr.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_audit_log_entries_archived", "(action = 'ApplicationArchived') = (archive_reason IS NOT NULL)");
 
+                            t.HasCheckConstraint("ck_audit_log_entries_bulk", "bulk_move_id IS NULL OR move_reason IS NOT NULL");
+
                             t.HasCheckConstraint("ck_audit_log_entries_candidate_business_id", "candidate_business_id ~ '^A-[0-9]{4,10}$'");
 
                             t.HasCheckConstraint("ck_audit_log_entries_from_stage", "from_stage IN ('Screening','Interview','Offer','Outcome')");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_move_reason", "move_reason IN ('MeetsMustHaves','PointsToClarify','InterviewPositive','ReferencesChecked','OfferAccepted','ProcessCompleted','Other')");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_move_reason_action", "move_reason IS NULL OR action = 'ApplicationMoved'");
+
+                            t.HasCheckConstraint("ck_audit_log_entries_move_reason_stage", "move_reason IS NULL OR ((from_stage = 'Screening' AND to_stage = 'Interview' AND move_reason IN ('MeetsMustHaves','PointsToClarify','Other')) OR (from_stage = 'Interview' AND to_stage = 'Offer' AND move_reason IN ('InterviewPositive','ReferencesChecked','Other')) OR (from_stage = 'Offer' AND to_stage = 'Outcome' AND move_reason IN ('OfferAccepted','ProcessCompleted','Other')))");
 
                             t.HasCheckConstraint("ck_audit_log_entries_subject", "CASE WHEN action IN ('ApplicationMoved','ApplicationArchived','ApplicationRestored') THEN application_id IS NOT NULL AND candidate_id IS NOT NULL AND candidate_business_id IS NOT NULL AND position_id IS NOT NULL AND from_stage IS NOT NULL AND to_stage IS NOT NULL ELSE application_id IS NULL AND candidate_id IS NULL AND candidate_business_id IS NULL AND position_id IS NULL AND from_stage IS NULL AND to_stage IS NULL AND archive_reason IS NULL END");
 

@@ -42,6 +42,10 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         return new Seeded(candidate, position, application);
     }
 
+    /// <summary>One step as the screen sends it (spec 0020): forward with the first reason of the target's list, back with none.</summary>
+    internal static ApplicationDecision Step(JobApplication application, ApplicationStage to) =>
+        application.Move(to, to > application.Stage && MoveReasons.For(to).Count > 0 ? MoveReasons.For(to)[0] : null, Now);
+
     /// <summary>An entry and its rationale for a decision on <paramref name="seeded"/>'s application (as stored rows, not through the write path).</summary>
     private static (AuditLogEntry, AuditRationale) Entry(PersistenceBed bed, Seeded seeded, ApplicationDecision decision, Guid? id = null, string rationale = "Rationale written by a person.")
     {
@@ -59,6 +63,8 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
     [InlineData("DELETE FROM audit_log_entries", "audit_log_entries")]
     [InlineData("TRUNCATE audit_log_entries CASCADE", "audit_log_entries")]
     [InlineData("TRUNCATE ONLY audit_log_entries CASCADE", "audit_log_entries")]
+    [InlineData("UPDATE audit_log_entries SET move_reason = 'Other'", "audit_log_entries")]
+    [InlineData("UPDATE audit_log_entries SET bulk_move_id = gen_random_uuid()", "audit_log_entries")]
     [InlineData("UPDATE audit_rationales SET rationale = 'Rewritten after the fact'", "audit_rationales")]
     [InlineData("DELETE FROM audit_rationales", "audit_rationales")]
     [InlineData("TRUNCATE audit_rationales", "audit_rationales")]
@@ -66,7 +72,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
     {
         await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
         Seeded seeded = await SeedAsync(bed);
-        (AuditLogEntry entry, AuditRationale rationale) = Entry(bed, seeded, seeded.Application.Move(ApplicationStage.Interview, Now));
+        (AuditLogEntry entry, AuditRationale rationale) = Entry(bed, seeded, Step(seeded.Application, ApplicationStage.Interview));
         await bed.StoreAsync(entry, rationale);
 
         PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.AsOwnerAsync(statement));
@@ -87,7 +93,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         Guid[] ids = [.. Enumerable.Range(0, moves.Length).Select(i => new Guid($"{9 - i:00000000}-0000-0000-0000-000000000000"))];
         for (int i = 0; i < moves.Length; i++)
         {
-            (AuditLogEntry entry, AuditRationale rationale) = Entry(bed, seeded, seeded.Application.Move(moves[i], Now), ids[i], $"Rationale number {i}.");
+            (AuditLogEntry entry, AuditRationale rationale) = Entry(bed, seeded, Step(seeded.Application, moves[i]), ids[i], $"Rationale number {i}.");
             await bed.StoreAsync(entry, rationale);
         }
 
@@ -121,7 +127,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         {
             IPipelineRepository repository = other.ServiceProvider.GetRequiredService<IPipelineRepository>();
             PipelineApplication theirs = (await repository.FindAsync(seeded.Application.Id, PositionScope.All, Ct)).ShouldNotBeNull();
-            theirs.Application.Move(ApplicationStage.Interview, Now);
+            Step(theirs.Application, ApplicationStage.Interview);
             await other.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
             repository.VersionOf(theirs.Application).ShouldNotBe(version);
         }
@@ -160,7 +166,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         await using PersistenceBed bed = await PersistenceBed.InstallAsync(connectionString);
         Tenant globex = await TestTenants.AddTenantAsync(bed.Factory, "Globex");
         Seeded theirs = await SeedAsync(bed, globex.Id);
-        (AuditLogEntry entry, AuditRationale rationale) = Entry(bed, theirs, theirs.Application.Move(ApplicationStage.Interview, Now));
+        (AuditLogEntry entry, AuditRationale rationale) = Entry(bed, theirs, Step(theirs.Application, ApplicationStage.Interview));
         await bed.StoreAsync(entry, rationale);
 
         using IServiceScope scope = bed.Services.CreateScope();
@@ -170,7 +176,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         await repository.LockAsync(theirs.Application.Id, Ct);
 
         (await repository.FindAsync(theirs.Application.Id, PositionScope.All, Ct)).ShouldBeNull();
-        (await repository.ListForPositionAsync(theirs.Position.Id, Ct)).ShouldBeEmpty();
+        (await repository.ListForPositionAsync(theirs.Position.Id, DateOnly.FromDateTime(Now.UtcDateTime), Ct)).ShouldBeEmpty();
         (await repository.ListHistoryAsync(theirs.Application.Id, Ct)).ShouldBeEmpty();
         (await context.AuditLogEntries.CountAsync(Ct)).ShouldBe(0);
         (await context.AuditRationales.CountAsync(Ct)).ShouldBe(0);
@@ -182,7 +188,7 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
     {
         await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
         Seeded seeded = await SeedAsync(bed);
-        (AuditLogEntry entry, _) = Entry(bed, seeded, seeded.Application.Move(ApplicationStage.Interview, Now));
+        (AuditLogEntry entry, _) = Entry(bed, seeded, Step(seeded.Application, ApplicationStage.Interview));
         await bed.StoreAsync(entry);
 
         PostgresException blank = await Should.ThrowAsync<PostgresException>(() => bed.ReadAsync(c => c.Database.ExecuteSqlInterpolatedAsync(
@@ -200,6 +206,149 @@ public sealed class PipelinePersistenceTests(PostgresFixture postgres) : IClassF
         PostgresException halfArchived = await Should.ThrowAsync<PostgresException>(() => bed.ReadAsync(c => c.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE applications SET archived_at = {Now} WHERE id = {seeded.Application.Id} AND tenant_id = {seeded.Application.TenantId}", Ct)));
         halfArchived.ConstraintName.ShouldBe("ck_applications_archived");
+    }
+
+    /// <summary>
+    /// Spec 0020, AC-7: the database refuses a move reason that is not a code, one on an entry that is not a move, one
+    /// of another stage's list or with a step back (plan amendment A-4), and a bulk reference without a move reason.
+    /// </summary>
+    [Theory]
+    [InlineData("ApplicationMoved", "Screening", "Interview", null, "'Bogus'", null, "ck_audit_log_entries_move_reason")]
+    [InlineData("ApplicationArchived", "Interview", "Interview", "'Other'", "'Other'", null, "ck_audit_log_entries_move_reason_action")]
+    [InlineData("ApplicationRestored", "Interview", "Interview", null, "'MeetsMustHaves'", null, "ck_audit_log_entries_move_reason_action")]
+    [InlineData("ApplicationMoved", "Screening", "Interview", null, "'OfferAccepted'", null, "ck_audit_log_entries_move_reason_stage")]
+    [InlineData("ApplicationMoved", "Offer", "Interview", null, "'MeetsMustHaves'", null, "ck_audit_log_entries_move_reason_stage")]
+    [InlineData("ApplicationMoved", "Outcome", "Offer", null, "'Other'", null, "ck_audit_log_entries_move_reason_stage")]
+    [InlineData("ApplicationMoved", "Screening", "Offer", null, "'InterviewPositive'", null, "ck_audit_log_entries_move_reason_stage")]
+    [InlineData("ApplicationMoved", "Interview", "Screening", null, "NULL", "gen_random_uuid()", "ck_audit_log_entries_bulk")]
+    public async Task S0020_AC7_the_database_refuses_a_move_reason_off_its_forward_step_and_a_bulk_reference_without_one(
+        string action, string from, string to, string? archiveReason, string moveReason, string? bulk, string constraint)
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        Seeded seeded = await SeedAsync(bed);
+        JobApplication a = seeded.Application;
+
+        PostgresException refused = await Should.ThrowAsync<PostgresException>(() => bed.AsOwnerAsync(
+            $"""
+            INSERT INTO audit_log_entries (id, tenant_id, actor_user_id, action, at, application_id, candidate_id, candidate_business_id, position_id, from_stage, to_stage, archive_reason, move_reason, bulk_move_id)
+            VALUES (gen_random_uuid(), '{a.TenantId}', '{bed.Administrator.Id}', '{action}', now(), '{a.Id}', '{a.CandidateId}', '{seeded.Candidate.BusinessId}', '{a.PositionId}', '{from}', '{to}', {archiveReason ?? "NULL"}, {moveReason}, {bulk ?? "NULL"})
+            """));
+
+        refused.ConstraintName.ShouldBe(constraint);
+        (await bed.ReadAsync(c => c.AuditLogEntries.CountAsync(Ct))).ShouldBe(0);
+    }
+
+    [Theory]
+    [InlineData("Screening", "Interview", "MeetsMustHaves")]
+    [InlineData("Screening", "Interview", "PointsToClarify")]
+    [InlineData("Interview", "Offer", "InterviewPositive")]
+    [InlineData("Interview", "Offer", "ReferencesChecked")]
+    [InlineData("Offer", "Outcome", "OfferAccepted")]
+    [InlineData("Offer", "Outcome", "ProcessCompleted")]
+    [InlineData("Offer", "Outcome", "Other")]
+    public async Task S0020_AC1_each_reason_on_its_forward_step_is_accepted_with_and_without_a_bulk_reference(string from, string to, string reason)
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        Seeded seeded = await SeedAsync(bed);
+        JobApplication a = seeded.Application;
+        foreach (string bulk in new[] { "NULL", "gen_random_uuid()" })
+        {
+            await bed.AsOwnerAsync(
+                $"""
+                INSERT INTO audit_log_entries (id, tenant_id, actor_user_id, action, at, application_id, candidate_id, candidate_business_id, position_id, from_stage, to_stage, move_reason, bulk_move_id)
+                VALUES (gen_random_uuid(), '{a.TenantId}', '{bed.Administrator.Id}', 'ApplicationMoved', now(), '{a.Id}', '{a.CandidateId}', '{seeded.Candidate.BusinessId}', '{a.PositionId}', '{from}', '{to}', '{reason}', {bulk})
+                """);
+        }
+
+        MoveReason expected = Enum.Parse<MoveReason>(reason);
+        (await bed.ReadAsync(c => c.AuditLogEntries.CountAsync(e => e.MoveReason == expected, Ct))).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task S0020_AC3_entries_written_before_spec_0020_read_back_unchanged_and_a_move_without_a_note_is_listed()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        Seeded seeded = await SeedAsync(bed);
+        JobApplication a = seeded.Application;
+        Guid old = Guid.CreateVersion7();
+
+        // A pre-0020 move, as spec 0011 wrote it: no reason, a rationale beside it.
+        await bed.AsOwnerAsync(
+            $"""
+            INSERT INTO audit_log_entries (id, tenant_id, actor_user_id, action, at, application_id, candidate_id, candidate_business_id, position_id, from_stage, to_stage)
+            VALUES ('{old}', '{a.TenantId}', '{bed.Administrator.Id}', 'ApplicationMoved', now(), '{a.Id}', '{a.CandidateId}', '{seeded.Candidate.BusinessId}', '{a.PositionId}', 'Screening', 'Interview');
+            INSERT INTO audit_rationales (audit_entry_id, tenant_id, rationale) VALUES ('{old}', '{a.TenantId}', 'Written before reasons existed.');
+            """);
+        a.Move(ApplicationStage.Interview, MoveReason.MeetsMustHaves, Now);
+        AuditLogEntry noted = AuditLogEntry.ForApplication(Guid.CreateVersion7(), bed.Administrator.Id, a, seeded.Candidate.BusinessId, a.Move(ApplicationStage.Offer, MoveReason.InterviewPositive, Now));
+        await bed.StoreAsync(noted);
+
+        IReadOnlyList<StoredHistoryLine> history;
+        using (IServiceScope scope = bed.Services.CreateScope())
+        {
+            history = await scope.ServiceProvider.GetRequiredService<IPipelineRepository>().ListHistoryAsync(a.Id, Ct);
+        }
+
+        history.Select(h => (h.FromStage, h.ToStage, h.MoveReason, h.Rationale, h.BatchSize)).ShouldBe(
+        [
+            (ApplicationStage.Screening, ApplicationStage.Interview, null, "Written before reasons existed.", null),
+            (ApplicationStage.Interview, ApplicationStage.Offer, MoveReason.InterviewPositive, null, null),
+        ]);
+        AuditLogEntry stored = await bed.ReadAsync(c => c.AuditLogEntries.AsNoTracking().SingleAsync(e => e.Id == old, Ct));
+        (stored.MoveReason, stored.BulkMoveId).ShouldBe(((MoveReason?)null, (Guid?)null));
+    }
+
+    [Fact]
+    public async Task S0020_AC6_a_bulk_lock_takes_the_rows_in_id_order_in_one_statement_and_waits_behind_a_held_one()
+    {
+        string connectionString = postgres.NewInstallation();
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(connectionString);
+        Seeded one = await SeedAsync(bed, number: 1);
+        Seeded two = await SeedAsync(bed, number: 2);
+        Guid low = new[] { one.Application.Id, two.Application.Id }.Min();
+        Guid high = new[] { one.Application.Id, two.Application.Id }.Max();
+
+        // The higher id is held elsewhere; the batch asks for them high first.
+        using IServiceScope first = bed.Services.CreateScope();
+        AnewHrDbContext firstContext = first.ServiceProvider.GetRequiredService<AnewHrDbContext>();
+        await using IDbContextTransaction held = await firstContext.Database.BeginTransactionAsync(Ct);
+        await first.ServiceProvider.GetRequiredService<IPipelineRepository>().LockAsync(high, Ct);
+
+        Task batch = LockManyInOwnTransactionAsync(bed, [high, low]);
+        await Task.WhenAny(batch, Task.Delay(Waits, Ct));
+        batch.IsCompleted.ShouldBeFalse("the batch waits for the held row");
+        (await PositionPersistenceTests.LockWaitersAsync(connectionString)).ShouldBe(1);
+        (await IsHeldAsync(connectionString, low)).ShouldBeTrue("the lower id was taken first, before the wait");
+
+        await held.CommitAsync(Ct);
+        await batch.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+    }
+
+    [Fact]
+    public async Task S0020_AC5_the_pipeline_list_carries_each_version_and_whether_the_retention_end_has_passed()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        Seeded seeded = await SeedAsync(bed);
+        DateOnly ends = seeded.Candidate.RetentionEndsOn;
+
+        using IServiceScope scope = bed.Services.CreateScope();
+        IPipelineRepository repository = scope.ServiceProvider.GetRequiredService<IPipelineRepository>();
+        PipelineCardView onTheDay = (await repository.ListForPositionAsync(seeded.Position.Id, ends, Ct)).ShouldHaveSingleItem();
+        PipelineCardView dayAfter = (await repository.ListForPositionAsync(seeded.Position.Id, ends.AddDays(1), Ct)).ShouldHaveSingleItem();
+        PipelineApplication found = (await repository.FindAsync(seeded.Application.Id, PositionScope.All, Ct)).ShouldNotBeNull();
+
+        (onTheDay.RetentionEnded, dayAfter.RetentionEnded).ShouldBe((false, true));
+        onTheDay.Version.ShouldBe(repository.VersionOf(found.Application));
+        onTheDay.Version.ShouldNotBe(0u);
+    }
+
+    private static async Task LockManyInOwnTransactionAsync(PersistenceBed bed, Guid[] applicationIds)
+    {
+        using IServiceScope scope = bed.Services.CreateScope();
+        AnewHrDbContext context = scope.ServiceProvider.GetRequiredService<AnewHrDbContext>();
+        await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(Ct);
+        await scope.ServiceProvider.GetRequiredService<IPipelineRepository>().LockManyAsync(applicationIds, Ct);
+        await transaction.CommitAsync(Ct);
     }
 
     /// <summary>Whether another transaction holds the application row: a <c>NOWAIT</c> lock from a connection of its own fails then.</summary>
