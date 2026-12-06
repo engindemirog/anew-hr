@@ -57,7 +57,9 @@ describe('Export CSV on the Pipeline (spec 0021, AC-1, AC-6, AC-8)', () => {
     expect(button).toHaveClass('button-secondary', 'pipeline-export');
     const toolbar = button.closest('.pipeline-toolbar')!;
     expect(within(toolbar as HTMLElement).getAllByRole('link').at(-1)).toHaveTextContent('Compare candidates');
-    expect(toolbar.lastElementChild).toBe(button);
+    // Spec 0022 (plan A-7): Import CSV follows Export CSV on an Open position and is the toolbar's last button then.
+    expect(button.nextElementSibling).toBe(within(toolbar as HTMLElement).getByRole('button', { name: 'Import CSV' }));
+    expect(toolbar.lastElementChild).toBe(button.nextElementSibling);
   });
 
   it('offers it with a single application too (no Compare candidates then)', async () => {

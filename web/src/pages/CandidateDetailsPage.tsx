@@ -128,7 +128,8 @@ export function CandidateDetailsPage() {
                 </div>
                 <div>
                   <dt>{t('candidateRecord.added')}</dt>
-                  <dd>{day(candidate.createdAt)}</dd>
+                  {/* Spec 0022: an imported candidate's origin, beside the date added. */}
+                  <dd>{candidate.addedByImport ? `${day(candidate.createdAt)} · ${t('import.byImport')}` : day(candidate.createdAt)}</dd>
                 </div>
               </dl>
             </section>

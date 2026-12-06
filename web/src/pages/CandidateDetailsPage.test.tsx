@@ -145,3 +145,25 @@ describe('Candidate record (spec 0010, AC-4, AC-6, AC-10)', () => {
     expect(missingKeys).toEqual([]);
   });
 });
+
+describe('Candidate record of an imported candidate (spec 0022, AC-1, AC-9)', () => {
+  it('reads "Added on <date> · by CSV import" in English and Turkish', async () => {
+    const { i18n, container, missingKeys } = show(aCandidate({ addedByImport: true }));
+
+    await screen.findByRole('heading', { name: 'Ayşe Yılmaz — A-0001', level: 2 });
+    expect(termsOf(card('Contact'))[3]).toEqual(['Added on', 'Dec 4, 2026 · by CSV import']);
+
+    await i18n.changeLanguage('tr');
+    expect(await screen.findByText(/· CSV içe aktarımıyla$/)).toBeInTheDocument();
+    expect(rawKeysIn(container)).toEqual([]);
+    expect(missingKeys).toEqual([]);
+  });
+
+  it('shows the date alone for a candidate recorded by hand', async () => {
+    show(aCandidate({ addedByImport: false }));
+
+    await screen.findByRole('heading', { name: 'Ayşe Yılmaz — A-0001', level: 2 });
+    expect(termsOf(card('Contact'))[3]).toEqual(['Added on', 'Dec 4, 2026']);
+    expect(screen.queryByText(/by CSV import/)).not.toBeInTheDocument();
+  });
+});

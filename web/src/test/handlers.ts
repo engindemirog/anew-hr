@@ -383,6 +383,7 @@ export function aCandidate(overrides: Partial<CandidateDetails> = {}): Candidate
     createdAt: '2026-12-04T09:00:00Z',
     version: 7,
     applications: [],
+    addedByImport: false,
     ...overrides,
   };
 }
