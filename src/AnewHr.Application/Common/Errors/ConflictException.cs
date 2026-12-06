@@ -156,5 +156,38 @@ public sealed class ConflictException(string code) : Exception(code)
     /// </summary>
     public const string MatchChanged = "match.changed";
 
+    /// <summary>The application is archived: no questions are suggested, decided, added or removed and no scorecard is recorded (spec 0018).</summary>
+    public const string KitArchived = "kit.archived";
+
+    /// <summary>The candidate's retention end has passed: nothing of the kit is shown or recorded (spec 0018, Requirement 8).</summary>
+    public const string KitRetentionEnded = "kit.retention-ended";
+
+    /// <summary>Questions are suggested only for an application of an <i>Open</i> position (spec 0018, Requirement 3).</summary>
+    public const string KitPositionNotOpen = "kit.position-not-open";
+
+    /// <summary>The application has no match assessment yet (spec 0018, Requirement 3).</summary>
+    public const string KitNoAssessment = "kit.no-assessment";
+
+    /// <summary>The newest assessment's evidence was deleted with its CV (spec 0018, Requirement 3).</summary>
+    public const string KitEvidenceDeleted = "kit.evidence-deleted";
+
+    /// <summary>No row of the newest assessment is <i>Uncertain</i> as a person sees it (spec 0018, Requirement 3).</summary>
+    public const string KitNoUncertain = "kit.no-uncertain";
+
+    /// <summary>A question request for the application is already running (spec 0018, Requirement 3, AC-4).</summary>
+    public const string KitRunning = "kit.running";
+
+    /// <summary>What the request rests on changed meanwhile (spec 0018): the assessment, CV, application, a question or a scorecard.</summary>
+    public const string KitChanged = "kit.changed";
+
+    /// <summary>The suggestion was already decided (spec 0018, AC-6).</summary>
+    public const string KitDecided = "kit.decided";
+
+    /// <summary>The suggestion belongs to an earlier answer: a newer one replaced it (spec 0018, AC-5, AC-6).</summary>
+    public const string KitReplaced = "kit.replaced";
+
+    /// <summary>The kit already holds 40 questions (spec 0018, Limits).</summary>
+    public const string KitFull = "kit.full";
+
     public string Code { get; } = code;
 }

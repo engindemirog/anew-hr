@@ -258,6 +258,12 @@ obvious gets an ADR.
   explanation quoting the CV outside its passages (invalid), one echoing its own accepted passage (valid) and
   one echoing a passage one character off the CV (the passage dropped, so the echo is a quote: invalid) —
   review round 2, L-2.
+- **The interview kit's evaluation set** (spec 0018) is in the same project: replayed answers (`KitReplays/*.json`)
+  over the same masked CVs, each naming the criteria sent with their accepted passages and the expected outcome —
+  read at all, the criteria of the kept suggestions in order, and the counts set aside by the rules and as protected.
+  Replays cover a typical answer (en, tr), protected words (incl. Turkish, and a word that only starts like one),
+  an unknown criterion, over-long texts, repeats and the per-criterion limit, a CV quote outside the passages, an
+  empty answer and an unreadable one.
 - **Converter tests elsewhere:** the offline request shape (`AnthropicProviderAdapterTests`), the handlers on a
   scripted engine (`SuggestionCommandTests`), and the endpoints on PostgreSQL with `FakeProviderAdapter`'s
   `Script` (answers or failure reasons in order), `DuringCall` (hold a call open or wait for a cancellation)
@@ -287,3 +293,10 @@ obvious gets an ADR.
   asked again — for coverage or an explanation quoting the CV, AC-7; *Invalid answer* with 3 = all three refused):
   over the runs, the share of entries with more than one attempt is the re-ask rate, the cost of the AC-7 rule
   (review round 2, L-2). A high rate is a reason to revisit the instructions, never to loosen the rule.
+- **Manual real-key check of interview questions** (spec 0018; not automated, never in CI, never with a key in the
+  repository or the chat): on the application of the match matrix check, record a human *Uncertain* verdict on one
+  row so two or three rows are seen as *Uncertain*, and press **Suggest interview questions**. Expected: one to three
+  questions per Uncertain criterion, each with a listen-for line, in the user's language; none about age, family,
+  health, beliefs, origin or other protected characteristics; few or none set aside; an audit entry with purpose
+  *Interview questions*, outcome *Succeeded*. Repeat in Turkish. Record the duration, the attempt count and the
+  set-aside counts; a high protected count is a reason to revisit the instructions, never to loosen the check.

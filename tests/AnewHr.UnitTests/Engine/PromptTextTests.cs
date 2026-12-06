@@ -16,7 +16,8 @@ public sealed class PromptTextTests
         typeof(PromptText).GetMethods(BindingFlags.Static | BindingFlags.Public).Select(m => m.Name)
             .ShouldBe(
                 [nameof(PromptText.FromPostingText), nameof(PromptText.FromCriterionText), nameof(PromptText.FromCriterionNote),
-                 nameof(PromptText.FromMaskedCvEvidence), nameof(PromptText.FromLanguageTag)], // spec 0016 adds the masked CV evidence and the language tag
+                 nameof(PromptText.FromMaskedCvEvidence), nameof(PromptText.FromLanguageTag), // spec 0016 adds the masked CV evidence and the language tag
+                 nameof(PromptText.FromMatchExplanation), nameof(PromptText.FromMatchPassages)], // spec 0018: an opened match row's explanation and passages
                 ignoreOrder: true);
 
         PromptText.FromPostingText("p").Source.ShouldBe(PromptTextSource.PostingText);
@@ -24,6 +25,9 @@ public sealed class PromptTextTests
         PromptText.FromCriterionNote("n").Source.ShouldBe(PromptTextSource.CriterionNote);
         PromptText.FromMaskedCvEvidence(new Application.Features.CandidateCvs.MaskedCvPage(1, "m")).Source.ShouldBe(PromptTextSource.MaskedCvEvidence);
         PromptText.FromLanguageTag("tr").Source.ShouldBe(PromptTextSource.LanguageTag);
+        Application.Features.MatchAssessments.OpenedMatchRow row = InterviewKits.UncertainRowsTests.Row(1, Domain.CandidateEngine.MatchVerdict.Uncertain, null, "c", "e", "p");
+        PromptText.FromMatchExplanation(row).Source.ShouldBe(PromptTextSource.MatchExplanation);
+        PromptText.FromMatchPassages(row).ShouldHaveSingleItem().Source.ShouldBe(PromptTextSource.MaskedCvEvidence);
     }
 
     [Fact]

@@ -29,6 +29,8 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             CvUnreadableException => (StatusCodes.Status500InternalServerError, CvUnreadableException.Code, null),
             // Spec 0016: stored evidence that does not open is an error, never another row's words.
             MatchEvidenceUnreadableException => (StatusCodes.Status500InternalServerError, MatchEvidenceUnreadableException.Code, null),
+            // Spec 0018: stored suggestion words that do not open are an error, never another suggestion's words.
+            AnewHr.Application.Features.InterviewKits.KitSuggestionUnreadableException => (StatusCodes.Status500InternalServerError, AnewHr.Application.Features.InterviewKits.KitSuggestionUnreadableException.Code, null),
             // The engine gave no answer (spec 0014, AC-7): the reason is shown to the person; nothing was stored.
             EngineUnavailableException => (StatusCodes.Status503ServiceUnavailable, EngineUnavailableException.Code, null),
             ValidationException e => (StatusCodes.Status400BadRequest, "validation", Errors(e)),

@@ -14,6 +14,7 @@ import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
 import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
 import { BUILT_IN_LANGUAGES, type LanguageInfo } from '../i18n/useLanguages';
+import type { Finding, InterviewKitView, KitCriterion, KitQuestion, KitSuggestion, ScorecardView } from '../pages/kitApi';
 import { noteLength, VERDICTS, type MatchAssessmentDetails, type MatchAssessmentView, type MatchRow, type Verdict } from '../pages/matchApi';
 import type { ComparisonCell, ComparisonColumn, ComparisonCriterion, ComparisonView } from '../pages/comparisonApi';
 
@@ -638,6 +639,11 @@ export function pipelineOrganization({ positions = [aPosition({ status: 'Open' }
         const row = find(params.id);
         return row ? HttpResponse.json(row) : problem(404, 'not-found');
       }),
+      // Spec 0018: an empty interview kit, unless a test brings its own kit handlers first.
+      http.get(`${APPLICATIONS_URL}/:id/interview-kit`, ({ params }) => {
+        const row = find(params.id);
+        return row ? HttpResponse.json(emptyKit(row.id, row.candidateBusinessId)) : problem(404, 'not-found');
+      }),
       // Spec 0016: an application nobody assessed yet, unless a test brings its own match handlers first.
       http.get(`${APPLICATIONS_URL}/:id/match-assessment`, ({ params }) => {
         const row = find(params.id);
@@ -864,6 +870,64 @@ export function matchOrganization({ view = notAssessed(), script = [] as Array<M
 export const engineUnavailable = (reason: string) =>
   HttpResponse.json({ status: 503, title: 'engine-unavailable', code: 'engine-unavailable', reason }, { status: 503 });
 
+// Spec 0018: the interview kit and scorecards of an application.
+
+/** An interview kit with no question, no suggestion and no scorecard; HR may not ask yet (no assessment). */
+export const emptyKit = (applicationId = 'app-1', candidateBusinessId = 'A-0001'): InterviewKitView => ({
+  applicationId,
+  candidateBusinessId,
+  archived: false,
+  retentionEnded: false,
+  suggest: { unavailable: 'NoAssessment', uncertain: 0 },
+  run: null,
+  criteria: [],
+  kitCount: 0,
+  scorecards: [],
+  myScorecardId: null,
+});
+
+/** A kit question; any field can be overridden. */
+export const aKitQuestion = (overrides: Partial<KitQuestion> = {}): KitQuestion => ({
+  id: 'q-1',
+  question: 'Which clusters did you run in production, and how large were they?',
+  listenFor: 'Names the cluster size, the upgrades and an incident.',
+  origin: 'EngineAccepted',
+  addedBy: 'Sena Specialist',
+  addedAt: '2026-12-05T09:40:00Z',
+  ...overrides,
+});
+
+/** An engine suggestion; any field can be overridden. */
+export const aKitSuggestion = (overrides: Partial<KitSuggestion> = {}): KitSuggestion => ({
+  id: 's-1',
+  question: 'How did you roll out a change to a production cluster?',
+  listenFor: 'Describes the rollout steps and how they checked it.',
+  ...overrides,
+});
+
+/** The criteria of the usual match rows (Required met, Required uncertain, Preferred not met), none with a question. */
+export const KIT_CRITERIA: KitCriterion[] = [
+  { criterionId: 'c-1', place: 1, text: '5+ years of backend development in C#', type: 'Required', verdict: 'Met', questions: [], suggestions: [] },
+  { criterionId: 'c-2', place: 2, text: 'Kubernetes in production', type: 'Required', verdict: 'Uncertain', questions: [], suggestions: [] },
+  { criterionId: 'c-3', place: 3, text: 'React experience', type: 'Preferred', verdict: 'NotMet', questions: [], suggestions: [] },
+];
+
+/** HR's kit of the usual criteria: questions and suggestions on criterion c-2 as given, one uncertain criterion. */
+export function aKit({ questions = [] as KitQuestion[], suggestions = [] as KitSuggestion[], overrides = {} as Partial<InterviewKitView> } = {}): InterviewKitView {
+  const criteria = KIT_CRITERIA.map((c) => (c.criterionId === 'c-2' ? { ...c, questions, suggestions } : c));
+  return {
+    ...emptyKit(),
+    suggest: { unavailable: null, uncertain: 1 },
+    run:
+      suggestions.length > 0
+        ? { id: 'run-1', model: 'claude-opus-5-5', suggestedAt: '2026-12-05T09:35:00Z', suggestedBy: 'Sena Specialist', kept: suggestions.length, setAsideByRules: 0, setAsideProtected: 0, undecided: suggestions.length, fromEarlierAssessment: false }
+        : null,
+    criteria,
+    kitCount: criteria.reduce((sum, c) => sum + c.questions.length, 0),
+    ...overrides,
+  };
+}
+
 // Spec 0017: the comparison of a position's applications.
 
 /** The rows of a comparison, as the position holds them now (Must-have first): the criteria of {@link MATCH_ROWS}. */
@@ -885,6 +949,183 @@ export function aColumn(application: ApplicationDetails, overrides: Partial<Comp
     summary: summaryOf(MATCH_ROWS),
     cells: cellsOf(MATCH_ROWS),
     ...overrides,
+  };
+}
+
+/** The kit as a Hiring Manager reads it: no suggest state, no run, no suggestion. */
+export const asHiringManager = (view: InterviewKitView): InterviewKitView => ({
+  ...view,
+  suggest: null,
+  run: null,
+  criteria: view.criteria.map((c) => ({ ...c, suggestions: [] })),
+});
+
+/** Line feed, carriage return, next line, line separator, paragraph separator (as the server counts them). */
+const LINE_BREAKS = [0x0a, 0x0d, 0x85, 0x2028, 0x2029];
+
+const textError = (text: unknown, min: number, max: number, optional: boolean): string | undefined => {
+  if (optional && (typeof text !== 'string' || text.trim() === '')) return undefined;
+  if (typeof text !== 'string') return 'length';
+  if ([...text].some((c) => LINE_BREAKS.includes(c.codePointAt(0)!))) return 'line-break';
+  const length = rationaleLength(text);
+  return length < min || length > max ? 'length' : undefined;
+};
+
+/**
+ * The kit API of one application (spec 0018): the read answers the current kit; each question request takes the next
+ * scripted answer (a kit to show, or a response such as a refusal), else adds one suggestion to c-2; decisions, added
+ * and removed questions and scorecards are checked as the server checks them (lengths, line breaks, 40 questions, a
+ * decided or replaced suggestion, the interview date, notes) and change the kit. Every request is recorded.
+ */
+export function kitOrganization({
+  view = aKit(),
+  script = [] as Array<InterviewKitView | Response | (() => Promise<Response>)>,
+  scorecards = {} as Record<string, ScorecardView>,
+  today = '2026-12-05',
+} = {}) {
+  let current = view;
+  const stored = { ...scorecards };
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  const record = async (request: Request) => {
+    const body = request.method === 'GET' ? null : await request.json();
+    requests.push({ method: request.method, url: new URL(request.url).pathname, body });
+    return body as Record<string, unknown>;
+  };
+  const set = (next: InterviewKitView) => {
+    current = { ...next, kitCount: next.criteria.reduce((sum, c) => sum + c.questions.length, 0) };
+    return HttpResponse.json(current);
+  };
+  const ownerOf = (suggestionId: string) => current.criteria.find((c) => c.suggestions.some((s) => s.id === suggestionId));
+  const undecided = (criteria: KitCriterion[]) => criteria.reduce((sum, c) => sum + c.suggestions.length, 0);
+  const decide = (suggestionId: string, question?: KitQuestion) =>
+    set({
+      ...current,
+      criteria: current.criteria.map((c) => ({
+        ...c,
+        suggestions: c.suggestions.filter((s) => s.id !== suggestionId),
+        questions: question && c.suggestions.some((s) => s.id === suggestionId) ? [...c.questions, question] : c.questions,
+      })),
+      run: current.run ? { ...current.run, undecided: current.run.undecided - 1 } : null,
+    });
+  const textErrors = (body: Record<string, unknown>, listenOptional: boolean) => {
+    const errors: Record<string, string[]> = {};
+    const question = textError(body.question, 10, 500, false);
+    if (question) errors.question = [question === 'line-break' ? 'kit.line-break' : 'kit.question-length'];
+    const listen = textError(body.listenFor, 10, 300, listenOptional);
+    if (listen) errors.listenFor = [listen === 'line-break' ? 'kit.line-break' : 'kit.listen-for-length'];
+    return errors;
+  };
+  let added = 0;
+  return {
+    get view() {
+      return current;
+    },
+    script,
+    requests,
+    stored,
+    handlers: [
+      http.get(`${APPLICATIONS_URL}/:id/interview-kit`, async ({ request }) => {
+        await record(request);
+        return HttpResponse.json(current);
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/interview-question-runs`, async ({ request }) => {
+        await record(request);
+        const next = script.shift();
+        if (typeof next === 'function') return next();
+        if (next instanceof Response) return next;
+        if (next) return set(next);
+        const fresh = aKitSuggestion({ id: `s-run-${requests.length}`, question: `How did you size the production cluster, round ${requests.length}?` });
+        const criteria = current.criteria.map((c) => (c.criterionId === 'c-2' ? { ...c, suggestions: [fresh] } : { ...c, suggestions: [] }));
+        return set({
+          ...current,
+          criteria,
+          run: { id: `run-${requests.length}`, model: 'claude-opus-5-5', suggestedAt: '2026-12-05T10:00:00Z', suggestedBy: 'Sena Specialist', kept: 1, setAsideByRules: 0, setAsideProtected: 0, undecided: undecided(criteria), fromEarlierAssessment: false },
+        });
+      }),
+      http.post('/api/v1/interview-question-suggestions/:sid/accept', async ({ params, request }) => {
+        const body = await record(request);
+        const edited = body.question !== undefined || body.listenFor !== undefined;
+        if (edited) {
+          const errors = textErrors(body, false);
+          if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        }
+        const owner = ownerOf(String(params.sid));
+        if (!owner) return problem(409, 'kit.replaced');
+        if (current.kitCount >= 40) return problem(409, 'kit.full');
+        const suggestion = owner.suggestions.find((s) => s.id === params.sid)!;
+        return decide(
+          suggestion.id,
+          aKitQuestion({
+            id: `q-from-${suggestion.id}`,
+            question: edited ? String(body.question).trim() : suggestion.question,
+            listenFor: edited ? String(body.listenFor).trim() : suggestion.listenFor,
+            origin: edited ? 'EngineEdited' : 'EngineAccepted',
+          }),
+        );
+      }),
+      http.post('/api/v1/interview-question-suggestions/:sid/dismiss', async ({ params, request }) => {
+        await record(request);
+        if (!ownerOf(String(params.sid))) return problem(409, 'kit.replaced');
+        return decide(String(params.sid));
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/interview-kit/questions`, async ({ request }) => {
+        const body = await record(request);
+        const errors = textErrors(body, true);
+        if (typeof body.criterionId !== 'string' || body.criterionId === '') errors.criterionId = ['kit.criterion-required'];
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        if (current.kitCount >= 40) return problem(409, 'kit.full');
+        if (!current.criteria.some((c) => c.criterionId === body.criterionId)) return problem(409, 'kit.changed');
+        const listenFor = typeof body.listenFor === 'string' && body.listenFor.trim() !== '' ? body.listenFor.trim() : null;
+        const question = aKitQuestion({ id: `q-added-${++added}`, question: String(body.question).trim(), listenFor, origin: 'Human', addedBy: 'Sena Specialist' });
+        return set({ ...current, criteria: current.criteria.map((c) => (c.criterionId === body.criterionId ? { ...c, questions: [...c.questions, question] } : c)) });
+      }),
+      http.post('/api/v1/interview-kit/questions/:qid/removal', async ({ params, request }) => {
+        await record(request);
+        if (!current.criteria.some((c) => c.questions.some((q) => q.id === params.qid))) return problem(409, 'kit.changed');
+        return set({ ...current, criteria: current.criteria.map((c) => ({ ...c, questions: c.questions.filter((q) => q.id !== params.qid) })) });
+      }),
+      http.post(`${APPLICATIONS_URL}/:id/scorecards`, async ({ request }) => {
+        const body = await record(request);
+        const errors: Record<string, string[]> = {};
+        const date = String(body.interviewDate ?? '');
+        const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(days) || days < 0 || days > 90) errors.interviewDate = ['scorecard.date'];
+        const findings = (body.findings ?? []) as Array<{ criterionId: string; finding: Finding | null; note: string }>;
+        findings.forEach((f, index) => {
+          if (!f.finding) errors[`findings[${index}].Finding`] = ['scorecard.finding-required'];
+          const note = typeof f.note === 'string' ? f.note : '';
+          const length = rationaleLength(note);
+          const needs = f.finding === 'Met' || f.finding === 'NotMet';
+          if (needs && note.trim() === '') errors[`findings[${index}].Note`] = ['scorecard.note-required'];
+          else if (length > 1000 || (needs && length < 10)) errors[`findings[${index}].Note`] = ['scorecard.note-length'];
+        });
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        if (current.archived) return problem(409, 'kit.archived');
+        if ((body.replaces ?? null) !== current.myScorecardId) return problem(409, 'kit.changed');
+        const id = `sc-${Object.keys(stored).length + 1}`;
+        const count = (kind: Finding) => findings.filter((f) => f.finding === kind).length;
+        stored[id] = {
+          id,
+          applicationId: current.applicationId,
+          candidateBusinessId: current.candidateBusinessId,
+          author: 'Sena Specialist',
+          mine: true,
+          interviewDate: date,
+          submittedAt: '2026-12-05T10:00:00Z',
+          blocks: findings.map((f) => {
+            const criterion = current.criteria.find((c) => c.criterionId === f.criterionId)!;
+            return { criterionId: f.criterionId, place: criterion.place, criterionText: criterion.text, criterionType: criterion.type, finding: f.finding!, note: f.note.trim() || null };
+          }),
+        };
+        const summary = { id, author: 'Sena Specialist', mine: true, interviewDate: date, submittedAt: '2026-12-05T10:00:00Z', met: count('Met'), notMet: count('NotMet'), stillUnclear: count('StillUnclear'), notCovered: count('NotCovered') };
+        return set({ ...current, scorecards: [...current.scorecards.filter((s) => s.id !== current.myScorecardId), summary], myScorecardId: id });
+      }),
+      http.get('/api/v1/scorecards/:sid', async ({ params, request }) => {
+        await record(request);
+        const card = stored[String(params.sid)];
+        return card ? HttpResponse.json(card) : problem(404, 'not-found');
+      }),
+    ],
   };
 }
 

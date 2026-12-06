@@ -98,6 +98,41 @@ public sealed partial class MatchAssessmentReading(
             rows);
     }
 
+    /// <summary>
+    /// The newest assessment of <paramref name="subject"/> with its rows opened (spec 0018, plan amendment A-2): each row's
+    /// criterion, shown verdict, newest human verdict, explanation and accepted passages. None when the application was
+    /// never assessed; no rows once its evidence was deleted with the CV. The caller has found the subject in the person's
+    /// scope and decides on the retention end.
+    /// </summary>
+    public async Task<OpenedAssessment?> OpenNewestAsync(MatchSubject subject, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        MatchAssessment? newest = await assessments.NewestAsync(subject.ApplicationId, cancellationToken);
+        if (newest is null)
+        {
+            return null;
+        }
+
+        IReadOnlyList<MatchAssessmentEvidence> stored = await assessments.EvidenceAsync(newest.Id, cancellationToken);
+        if (stored.Count == 0)
+        {
+            return new OpenedAssessment(newest.Id, newest.CvId, subject.Cv is null ? MatchEvidenceState.CvRemoved : MatchEvidenceState.CvReplaced, []);
+        }
+
+        IReadOnlyList<StoredHumanVerdict> verdicts = await assessments.NewestHumanVerdictsAsync(newest.Id, cancellationToken);
+        IReadOnlyDictionary<Guid, MatchCriterion> criteria = await subjects.CriteriaAsync([.. newest.Rows.Select(r => r.CriterionId)], cancellationToken);
+        Dictionary<Guid, MatchAssessmentEvidence> evidence = stored.ToDictionary(e => e.CriterionId);
+        Dictionary<Guid, MatchVerdict> human = verdicts.ToDictionary(v => v.CriterionId, v => v.Verdict);
+        List<OpenedMatchRow> rows = [];
+        foreach (MatchAssessmentRow row in newest.Rows)
+        {
+            rows.Add(new OpenedMatchRow(
+                criteria[row.CriterionId], row.Place, row.ShownVerdict, human.TryGetValue(row.CriterionId, out MatchVerdict h) ? h : null, Open(subject, newest, evidence[row.CriterionId])));
+        }
+
+        return new OpenedAssessment(newest.Id, newest.CvId, MatchEvidenceState.Present, rows);
+    }
+
     private MatchEvidence Open(MatchSubject subject, MatchAssessment assessment, MatchAssessmentEvidence evidence)
     {
         try

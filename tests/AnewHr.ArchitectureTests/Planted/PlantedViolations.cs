@@ -224,6 +224,44 @@ namespace AnewHr.ArchitectureTests.Planted.MatchWriters
     }
 }
 
+namespace AnewHr.ArchitectureTests.Planted.InterviewKitPrompt
+{
+    // Spec 0018, AC-3: an opened row made outside the matrix's reading, and its words turned into prompt text elsewhere.
+    public sealed class PlantedRowMaker
+    {
+        public AnewHr.Application.Features.MatchAssessments.OpenedMatchRow Make(string explanation) =>
+            new(new AnewHr.Application.Features.MatchAssessments.MatchCriterion(Guid.Empty, "c", AnewHr.Domain.Recruiting.CriterionType.Required, "n"), 1,
+                AnewHr.Domain.CandidateEngine.MatchVerdict.Uncertain, null, new AnewHr.Application.Features.MatchAssessments.MatchEvidence(explanation, []));
+    }
+
+    public sealed class PlantedExplanationQuote
+    {
+        public AnewHr.Application.Common.Engine.PromptText Quote(AnewHr.Application.Features.MatchAssessments.OpenedMatchRow row) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMatchExplanation(row);
+
+        public IReadOnlyList<AnewHr.Application.Common.Engine.PromptText> Passages(AnewHr.Application.Features.MatchAssessments.OpenedMatchRow row) =>
+            AnewHr.Application.Common.Engine.PromptText.FromMatchPassages(row);
+    }
+}
+
+namespace AnewHr.ArchitectureTests.Planted.KitWriters
+{
+    // Spec 0018, AC-6, AC-7 and AC-9: a second writer of the interview kit's records, outside its write paths.
+    public sealed class PlantedKitSealer(AnewHr.Application.Common.Security.IKitSuggestionSealer sealer)
+    {
+        public byte[] Seal(byte[] words, Guid tenantId) => sealer.Seal(words, new AnewHr.Application.Common.Security.KitSuggestionBinding(tenantId, Guid.Empty, Guid.Empty));
+    }
+
+    public sealed class PlantedKitStore(AnewHr.Application.Common.Persistence.IInterviewKitRepository repository)
+    {
+        public void Store(AnewHr.Domain.CandidateEngine.InterviewQuestionRun run) => repository.AddRun(run, [], []);
+
+        public void Decide(AnewHr.Domain.CandidateEngine.InterviewQuestionDecision decision) => repository.AddDecision(decision, null);
+
+        public void Score(AnewHr.Domain.CandidateEngine.InterviewScorecard scorecard) => repository.AddScorecard(scorecard, [], []);
+    }
+}
+
 namespace AnewHr.ArchitectureTests.Planted.Comparisons
 {
     /// <summary>Spec 0017, ComparisonNoRankingTests: a comparison view that ranks — a score on the column, an order one level down.</summary>

@@ -1,0 +1,14 @@
+{
+  "description": "Two Uncertain criteria; three plain, job-related questions are kept in order.",
+  "cv": "data-engineer-en.txt",
+  "criteria": [
+    { "number": 1, "text": "Streaming data pipelines", "note": "Ask about scale.", "passages": ["Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."] },
+    { "number": 3, "text": "Python", "note": "Read the CV.", "passages": [] }
+  ],
+  "answer": { "suggestions": [
+    { "criterionNumber": 1, "question": "How much data moved through the streaming pipeline on a busy day?", "listenFor": "Names volumes, peaks and how they were measured." },
+    { "criterionNumber": 1, "question": "What made the report latency drop, step by step?", "listenFor": "Explains the design change and the measurement." },
+    { "criterionNumber": 3, "question": "Which Python libraries do you use for data work, and why?", "listenFor": "Names libraries and a task each solved." }
+  ] },
+  "expected": { "readable": true, "kept": [1, 1, 3], "rules": 0, "protected": 0 }
+}

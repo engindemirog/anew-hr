@@ -109,6 +109,17 @@ public sealed partial class MaskedViewTests
         PersonalDataMembers(typeof(MatchSubject)).ShouldBeEmpty();
     }
 
+    // Spec 0018, AC-8 and AC-9 (S2): the interview kit and scorecards name the candidate by business id only; the names they
+    // show are members of staff (who added a question, who asked for suggestions, who wrote a scorecard).
+    [Fact]
+    public void The_interview_kit_and_scorecards_have_no_member_named_like_personal_data_except_staff_names()
+    {
+        PersonalDataMembers(typeof(AnewHr.Application.Features.InterviewKits.InterviewKitView)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(AnewHr.Application.Features.InterviewKits.ScorecardView)).ShouldBeEmpty();
+        typeof(AnewHr.Application.Features.InterviewKits.InterviewKitView).GetProperty("CandidateBusinessId")!.PropertyType.ShouldBe(typeof(string));
+        typeof(AnewHr.Application.Features.InterviewKits.ScorecardView).GetProperties().Select(p => p.Name).ShouldNotContain("CandidateId");
+    }
+
     // Spec 0017, AC-5 (S2): the comparison names candidates by business id only; the one name it holds is, as on the card,
     // the member of staff who recorded a human verdict. What it reads of the position and its applications holds none.
     [Fact]

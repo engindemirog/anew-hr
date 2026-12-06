@@ -58,7 +58,7 @@ describe('Criteria match card (spec 0016, AC-1, AC-4, AC-10)', () => {
     const region = await card();
     const main = region.parentElement!;
     expect(main).toHaveClass('application-main');
-    expect(Array.from(main.querySelectorAll(':scope > section h3'), (h) => h.textContent)).toEqual(['Criteria match', 'History']);
+    expect(Array.from(main.querySelectorAll(':scope > section h3'), (h) => h.textContent)).toEqual(['Criteria match', 'Interview kit · 0 questions', 'History']);
   });
 
   it('offers HR the assessment with the paid-call line when nothing was assessed', async () => {

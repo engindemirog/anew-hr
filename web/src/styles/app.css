@@ -2466,6 +2466,361 @@ a.button-secondary:hover {
   }
 }
 
+/* ---------- interview kit (spec 0018): the kit card below Criteria match, the scorecard screen; tokens only ---------- */
+
+/* Suggest interview questions under the Assessment information card (Screen 1's violet button); it takes the
+   unavailable and running looks of .match-ask. */
+.kit-suggest {
+  padding: 0;
+}
+
+.kit-card {
+  container: kit-card / inline-size;
+}
+
+.kit-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-right: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.kit-card-header .card-title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  border-bottom: 0;
+}
+
+.kit-card-header .kit-add {
+  margin: var(--space-2) 0 var(--space-2) var(--space-5);
+}
+
+.kit-line,
+.kit-message,
+.kit-run {
+  padding: var(--space-4) var(--space-5) 0;
+}
+
+.kit-line {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.kit-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.kit-meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* One group per criterion, as the matrix's rows: the criterion, its type and verdict left; its questions right. */
+.kit-group {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/* The first group right under the header (the Hiring Manager, or HR before any run) draws no second divider (VERIFY r1 Info-5). */
+.kit-card-header + .kit-group {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.kit-group-heading {
+  margin: 0;
+  font-size: var(--text-base);
+}
+
+.kit-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.kit-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.kit-item[aria-busy='true'] {
+  cursor: progress;
+}
+
+/* The question as written (engine or person): text only, wrapping inside its column. */
+.kit-question-text {
+  margin: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.kit-number {
+  font-weight: 700;
+}
+
+.kit-listen,
+.kit-origin {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.kit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+/* The row buttons, small as the matrix's Record human verdict. */
+.kit-small {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.kit-actions > button[aria-disabled='true'] {
+  cursor: progress;
+}
+
+/* The Criteria match row's "→ n interview questions", Screen 1's "→ mülakat sorusuna dönüştürüldü". */
+.match-kit-link {
+  color: var(--color-accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.kit-scorecards {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.kit-scorecards-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-base);
+}
+
+.kit-scorecards-empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.kit-scorecard-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.kit-scorecard-list a {
+  color: var(--color-accent);
+}
+
+.kit-record {
+  margin-top: var(--space-1);
+}
+
+/* The violet notice strip at the card's foot (brief Screen 1), as the matrix's. */
+.kit-notice {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-tint-border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-tint);
+  color: var(--color-tint-text);
+  font-size: var(--text-sm);
+}
+
+/* Findings as the verdict badges (Badges): Met green, Not met red, Still unclear amber, Not covered grey; the word always shown. */
+.finding-badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
+
+.finding-badge-Met {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.finding-badge-NotMet {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.finding-badge-StillUnclear {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text);
+}
+
+.finding-badge-NotCovered {
+  background: var(--color-border);
+  color: var(--color-text-muted-page);
+}
+
+.question-form textarea {
+  min-height: 5rem;
+}
+
+/* ---- the Interview scorecard screen ---- */
+.scorecard-card {
+  container: scorecard-card / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.scorecard-reminder,
+.scorecard-meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.scorecard-summary ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+}
+
+.scorecard-summary a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.scorecard-date input {
+  max-width: 14rem;
+}
+
+.scorecard-blocks {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scorecard-block {
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.scorecard-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.scorecard-legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+/* A block as the matrix's rows: the criterion's context left, the finding and note right; stacked on a narrow card. */
+.scorecard-body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--space-3) var(--space-5);
+}
+
+.scorecard-context,
+.scorecard-inputs {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.scorecard-inputs .form-field {
+  width: 100%;
+}
+
+.scorecard-questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.scorecard-label {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.scorecard-finding,
+.scorecard-note {
+  margin: 0;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scorecard-findings .reason-options {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.scorecard-findings .radio-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+@container kit-card (width < 36rem) {
+  .kit-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container scorecard-card (width < 36rem) {
+  .scorecard-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- pipeline (spec 0011): brief Screen 2's board and Screen 1's application; tokens only ---------- */
 /* The archive reason and ARCHIVED in grey, with their words. */
 .archive-reason-badge,

@@ -86,6 +86,26 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
 
     internal DbSet<Configurations.MatchAssessmentClaim> MatchAssessmentClaims => Set<Configurations.MatchAssessmentClaim>();
 
+    public DbSet<InterviewQuestionRun> InterviewQuestionRuns => Set<InterviewQuestionRun>();
+
+    public DbSet<InterviewQuestionSuggestion> InterviewQuestionSuggestions => Set<InterviewQuestionSuggestion>();
+
+    public DbSet<InterviewQuestionSuggestionText> InterviewQuestionSuggestionTexts => Set<InterviewQuestionSuggestionText>();
+
+    public DbSet<InterviewQuestionDecision> InterviewQuestionDecisions => Set<InterviewQuestionDecision>();
+
+    public DbSet<InterviewKitQuestion> InterviewKitQuestions => Set<InterviewKitQuestion>();
+
+    public DbSet<InterviewKitQuestionRemoval> InterviewKitQuestionRemovals => Set<InterviewKitQuestionRemoval>();
+
+    public DbSet<InterviewScorecard> InterviewScorecards => Set<InterviewScorecard>();
+
+    public DbSet<ScorecardFinding> ScorecardFindings => Set<ScorecardFinding>();
+
+    public DbSet<ScorecardNote> ScorecardNotes => Set<ScorecardNote>();
+
+    internal DbSet<Configurations.InterviewQuestionClaim> InterviewQuestionClaims => Set<Configurations.InterviewQuestionClaim>();
+
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 
     internal DbSet<Configurations.PositionNumberCounter> PositionNumberCounters => Set<Configurations.PositionNumberCounter>();

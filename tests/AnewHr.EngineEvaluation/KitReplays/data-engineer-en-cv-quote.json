@@ -1,0 +1,13 @@
+{
+  "description": "Five CV words outside the criterion's passages are set aside; a question echoing its own passage is kept.",
+  "cv": "data-engineer-en.txt",
+  "criteria": [
+    { "number": 1, "text": "Streaming data pipelines", "note": "Ask about scale.", "passages": ["Built a streaming pipeline in Kafka and Spark that cut report latency by 40%."] },
+    { "number": 3, "text": "Python", "note": "Read the CV.", "passages": [] }
+  ],
+  "answer": { "suggestions": [
+    { "criterionNumber": 3, "question": "You ran nightly batch loads into PostgreSQL: in which language?", "listenFor": "Names the language and the tooling." },
+    { "criterionNumber": 1, "question": "You built a streaming pipeline in Kafka and Spark: what was hardest?", "listenFor": "Names one hard part and the fix." }
+  ] },
+  "expected": { "readable": true, "kept": [1], "rules": 1, "protected": 0 }
+}
