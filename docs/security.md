@@ -767,6 +767,27 @@
     list carries ids, the business id of an application the person may see, and codes only
     (`MaskedViewTests`); the request's `ToString` omits the note. A single application's decision
     (0011, 0016, 0018) locks one row, so it cannot cycle with a batch's id-ordered locks.
+  - **Pipeline CSV export (spec 0021) — data leaves the system:** `POST /positions/{id}/pipeline/export`
+    (`{ separator: "Comma" | "Semicolon" }`) is for the HR roles only: the position's Hiring Manager, an
+    Administrator and an Employee get 403 before any lookup; another organization's position and an unknown
+    id answer the same 404 (the row rule, `PositionVisibility`); a separator other than the two exact names
+    is 400 `export.separator-invalid`. **Masking:** the file has nine columns — position business id and
+    title, the application's business id, stage, Active/Archived, archive reason (a product text), and the
+    applied, in-stage-since and archived dates (UTC, `YYYY-MM-DD`); no name, contact data, CV text,
+    rationale, note, move reason, kit, scorecard or engine output. The handler reads the board's masked read
+    (`IPipelineRepository.ListForPositionAsync`), never `ICandidateRepository`, the engine, a match or a kit
+    (`PipelineExportRolesTests`). **Retention:** an application whose candidate's retention period ended
+    (before today, UTC) is left out and only counted. **Formula guard (OWASP CSV injection):** a cell starting
+    with `= + - @`, a tab, a carriage return or their full-width forms gets a leading `'`; a cell holding the
+    separator, a quote or a line break is quoted with quotes doubled (RFC 4180), UTF-8 with BOM, CRLF rows.
+    **Audit before send:** one `ApplicationsExported` entry (actor, time, position; no application,
+    candidate or stage) with `audit_export_details` (rows written and left out, each 0–500, database-checked;
+    append-only by trigger) is saved before the file is returned; a failed save sends no file. The answer is
+    `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`, an attachment named
+    `<position id>_<UTC date>.csv`; the log line names the position by business id and the two counts only,
+    and the command and its answer override `ToString` (no bytes, no title). **Residuals:** once downloaded
+    the file is outside the system's access rules and retention (the dialog says so); the position title is
+    exported as written; the export is not rate-limited beyond the API's limits.
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).
