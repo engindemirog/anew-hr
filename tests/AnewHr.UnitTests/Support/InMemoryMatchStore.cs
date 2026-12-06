@@ -54,11 +54,11 @@ public sealed class InMemoryMatchStore : IMatchSubjectReader, IMatchAssessmentRe
         return Task.FromResult(InScope && Position?.Id == positionId ? Position : null);
     }
 
-    public Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(Guid positionId, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(MatchPosition position, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken)
     {
         Reads.Add("columns");
         return Task.FromResult<IReadOnlyList<MatchColumnSubject>>(
-            InScope ? [.. Columns.Where(c => c.Subject.PositionId == positionId && applicationIds.Contains(c.Subject.ApplicationId))] : []);
+            InScope ? [.. Columns.Where(c => c.Subject.PositionId == position.Id && applicationIds.Contains(c.Subject.ApplicationId))] : []);
     }
 
     public Task<IReadOnlyDictionary<Guid, MatchCriterion>> CriteriaAsync(IReadOnlyCollection<Guid> criterionIds, CancellationToken cancellationToken) =>

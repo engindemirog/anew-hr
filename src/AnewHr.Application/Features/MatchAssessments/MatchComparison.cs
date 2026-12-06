@@ -21,7 +21,7 @@ public sealed class MatchComparison(PositionVisibility visibility, IMatchSubject
         ArgumentNullException.ThrowIfNull(applicationIds);
         PositionScope scope = visibility.Scope;
         MatchPosition position = await subjects.PositionAsync(positionId, scope, cancellationToken) ?? throw new NotFoundException();
-        IReadOnlyList<MatchColumnSubject> found = await subjects.ColumnsAsync(position.Id, applicationIds, scope, cancellationToken);
+        IReadOnlyList<MatchColumnSubject> found = await subjects.ColumnsAsync(position, applicationIds, scope, cancellationToken);
         HashSet<Guid> named = [.. applicationIds];
         if (found.Count != named.Count || found.Any(c => !named.Contains(c.Subject.ApplicationId) || c.Subject.PositionId != position.Id))
         {

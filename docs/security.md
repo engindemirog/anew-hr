@@ -511,8 +511,8 @@
   never reaches the gateway, the audit log, the pipeline's write path or a unit of work (planted self-test).
   **Who:** HR Specialists and HR Managers on every position, the position's Hiring Manager on own positions (the same
   answer as HR); Administrators and Employees get 403 before any lookup or validation (`MatchAssessmentRolesTests`).
-  **Not found, never partial:** the position and every named application are found through `PositionVisibility` in one
-  read (tenant filter, row rule in the query) before any assessment is read; an unknown, malformed, another position's
+  **Not found, never partial:** the position and every named application are found through `PositionVisibility` before
+  any assessment is read (tenant filter, row rule in each query; the position's criteria are read once); an unknown, malformed, another position's
   or another organization's id answers 404 with no grid. 1 or 5 ids, or one twice, is a 400 (`comparison.count`,
   `comparison.duplicate`, codes only). **Masking:** business ids only, for every role; `MaskedViewTests` (the one name
   is a human verdict's staff author) and raw-body tests over the decoded JSON strings. **Evidence after deletion or the

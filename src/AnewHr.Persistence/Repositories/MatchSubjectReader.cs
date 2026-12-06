@@ -57,11 +57,14 @@ internal sealed class MatchSubjectReader(AnewHrDbContext context) : IMatchSubjec
         return found is null ? null : new MatchPosition(found.Id, found.BusinessId, found.Title, await CurrentCriteriaAsync(found.Id, cancellationToken));
     }
 
-    public async Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(Guid positionId, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(MatchPosition position, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(position);
+        Guid positionId = position.Id;
+
         // One read of the named applications of this position, through the row rule; unknown and foreign ids drop out.
         var found = await (from application in context.Applications.AsNoTracking()
-                           join position in Scoped(scope) on application.PositionId equals position.Id
+                           join visible in Scoped(scope) on application.PositionId equals visible.Id
                            join candidate in context.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
                            where application.PositionId == positionId && applicationIds.Contains(application.Id)
                            select new
@@ -73,8 +76,8 @@ internal sealed class MatchSubjectReader(AnewHrDbContext context) : IMatchSubjec
                                application.ArchivedAt,
                                application.Stage,
                                application.AppliedAt,
-                               position.Status,
-                               position.CriteriaRevision,
+                               visible.Status,
+                               visible.CriteriaRevision,
                            })
             .ToListAsync(cancellationToken);
         if (found.Count == 0)
@@ -82,7 +85,8 @@ internal sealed class MatchSubjectReader(AnewHrDbContext context) : IMatchSubjec
             return [];
         }
 
-        IReadOnlyList<MatchCriterion> criteria = await CurrentCriteriaAsync(positionId, cancellationToken);
+        // The position's current criteria as PositionAsync read them: not read a second time (fix round 1, I-2).
+        IReadOnlyList<MatchCriterion> criteria = position.Criteria;
         Guid[] candidateIds = [.. found.Select(f => f.CandidateId).Distinct()];
         Dictionary<Guid, MatchSubjectCv> cvs = await context.CandidateCvs.AsNoTracking()
             .Where(c => candidateIds.Contains(c.CandidateId))

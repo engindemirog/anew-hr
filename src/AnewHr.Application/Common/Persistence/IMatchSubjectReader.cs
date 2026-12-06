@@ -55,8 +55,9 @@ public interface IMatchSubjectReader
     Task<MatchPosition?> PositionAsync(Guid positionId, PositionScope scope, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The named applications that belong to this position, through the row rule, in one read (spec 0017). An id of another
-    /// position or organization, or an unknown one, is simply absent: the caller answers "not found" on any shortfall.
+    /// The named applications that belong to this position, through the row rule, in one read (spec 0017); each subject
+    /// carries the position's criteria as already read, so they are not read again. An id of another position or
+    /// organization, or an unknown one, is simply absent: the caller answers "not found" on any shortfall.
     /// </summary>
-    Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(Guid positionId, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken);
+    Task<IReadOnlyList<MatchColumnSubject>> ColumnsAsync(MatchPosition position, IReadOnlyCollection<Guid> applicationIds, PositionScope scope, CancellationToken cancellationToken);
 }
