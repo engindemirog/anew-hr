@@ -79,7 +79,9 @@ public sealed class TextCatalogueTests
         moves.Length.ShouldBe(39);
         int first = Array.IndexOf(keys, moves[0]);
         keys[first..(first + moves.Length)].ShouldBe(moves, "the spec's keys are listed together");
-        keys[first - 1].ShouldStartWith("scorecard.");
+        // Spec 0019's summary group merged first and sits between spec 0018's scorecard group and these.
+        keys[first - 1].ShouldStartWith("summary.");
+        Array.FindLastIndex(keys, k => k.StartsWith("scorecard.", StringComparison.Ordinal)).ShouldBeLessThan(first);
         keys[first + moves.Length].ShouldStartWith("cv.");
         IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
         foreach (string key in moves)

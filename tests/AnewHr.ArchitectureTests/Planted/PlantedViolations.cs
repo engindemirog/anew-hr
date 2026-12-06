@@ -280,3 +280,26 @@ namespace AnewHr.ArchitectureTests.Planted.Comparisons
         public object Parts() => (gateway, log, decisions);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.Summaries
+{
+    /// <summary>Spec 0019, ComparisonNoRankingTests: a summary that recommends — a recommendation on the view, a fit score and strength one level down.</summary>
+    public sealed record PlantedRecommendingSummary(Guid ApplicationId, string Recommendation, IReadOnlyList<PlantedRatedBlock> Blocks);
+
+    public sealed record PlantedRatedBlock(Guid CriterionId, double FitScore, int Strength, string? ScorecardNote);
+
+    /// <summary>
+    /// Spec 0019, NoSilentStageChangeTests: a "summary" that asks the engine, writes the audit log, opens suggestion words and
+    /// reads the undecided suggestions of a kit.
+    /// </summary>
+    public sealed class PlantedSummaryWriter(
+        AnewHr.Application.Common.Engine.IEngineGateway gateway,
+        AnewHr.Application.Common.Persistence.IAuditLog log,
+        AnewHr.Application.Common.Security.IKitSuggestionSealer sealer,
+        AnewHr.Application.Common.Persistence.IInterviewKitRepository kits)
+    {
+        public object Parts() => (gateway, log, sealer);
+
+        public Task<IReadOnlyList<AnewHr.Application.Common.Persistence.StoredKitSuggestion>> Undecided(Guid runId) => kits.SuggestionsAsync(runId, CancellationToken.None);
+    }
+}

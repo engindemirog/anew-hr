@@ -14,6 +14,7 @@ import { ArchivedBadge, MaskedScreeningBadge } from './pipelineBadges';
 import { applicationUrl, nextStage, previousStage, type ApplicationDetails } from './pipelineApi';
 import { managesPositions } from './positionBadges';
 import { SuggestQuestionsButton } from './SuggestQuestionsButton';
+import { summaryPath } from './summaryApi';
 
 type ApplicationState = { kind: 'loading' } | { kind: 'loaded'; application: ApplicationDetails } | { kind: 'error' } | { kind: 'not-found' } | { kind: 'forbidden' };
 
@@ -201,6 +202,10 @@ export function ApplicationPage({ role }: { role: Role }) {
               </dl>
             </section>
             {managesPositions(role) && <SuggestQuestionsButton kit={kit} />}
+            {/* Spec 0019: every role that reaches this screen (HR and the position's Hiring Manager) reads the summary. */}
+            <Link to={summaryPath(application.id)} className="button-secondary application-summary-link">
+              {t('summary.open')}
+            </Link>
             {managesPositions(role) && <DecisionPanel application={application} headingId={decisionId} onDecide={setDeciding} />}
           </div>
         </div>

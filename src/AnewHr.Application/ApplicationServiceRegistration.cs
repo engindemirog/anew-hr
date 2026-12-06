@@ -33,6 +33,7 @@ public static class ApplicationServiceRegistration
         services.AddScoped<Features.InterviewKits.InterviewScorecards>();
         services.AddScoped<Features.InterviewKits.InterviewKitReading>();
         services.AddScoped<Features.MatchAssessments.MatchComparison>();
+        services.AddScoped<Features.CandidateSummaries.CandidateSummaryReading>();
         services.TryAddSingleton(Common.Documents.CvLimits.Default);
         services.AddScoped<Features.Pipeline.ApplicationViews>();
         services.AddScoped<Features.Pipeline.PipelineDecisions>();
