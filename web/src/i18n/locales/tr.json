@@ -889,88 +889,6 @@
     "replaced": "Bu önerinin yerini daha yeni öneriler aldı. Onları görmek için yeniden yükleyin.",
     "serverError": "Öneri kabul edilemedi. Lütfen tekrar deneyin."
   },
-  "cv": {
-    "title": "Özgeçmiş",
-    "loading": "Özgeçmiş bilgileri alınıyor…",
-    "loadError": "Özgeçmiş görüntülenemedi.",
-    "retry": "Tekrar dene",
-    "none": "Henüz özgeçmiş yok",
-    "formats": "PDF veya DOCX, en fazla 5 MB ve 20 sayfa",
-    "upload": "Özgeçmiş yükle",
-    "replace": "Özgeçmişi değiştir",
-    "uploadingShort": "Gönderiliyor…",
-    "uploading": "Gönderiliyor ve okunuyor…",
-    "uploaded": "Özgeçmiş yüklendi.",
-    "replaced": "Özgeçmiş değiştirildi.",
-    "removed": "Özgeçmiş kaldırıldı.",
-    "serverError": "Özgeçmiş kaydedilemedi. Lütfen tekrar deneyin.",
-    "downloadError": "Orijinal dosya indirilemedi. Lütfen tekrar deneyin.",
-    "reload": "Yenile",
-    "format": "Biçim",
-    "formatName": {
-      "Pdf": "PDF",
-      "Docx": "DOCX"
-    },
-    "size": "Boyut",
-    "pages": "Sayfa",
-    "uploadedOn": "Yüklenme",
-    "uploadedValue": "{{date}}, {{name}} tarafından",
-    "text": "Metin",
-    "textState": {
-      "TextRead": "Metin okundu",
-      "NoTextFound": "Metin bulunamadı"
-    },
-    "noTextNotice": "Motor bu özgeçmişi okuyamaz. Metin tabanlı bir PDF veya DOCX yükleyin.",
-    "download": "Orijinali indir",
-    "removeButton": "Kaldır",
-    "retentionEnded": "Saklama süresi doldu — özgeçmiş yalnızca kaldırılabilir",
-    "retentionEndedNoCv": "Saklama süresi doldu — özgeçmiş yüklenemez",
-    "evidence": {
-      "show": "Maskelenmiş kanıt metnini göster",
-      "hide": "Maskelenmiş kanıt metnini gizle",
-      "label": "Maskelenmiş kanıt metni",
-      "loading": "Maskelenmiş metin alınıyor…",
-      "error": "Maskelenmiş metin görüntülenemedi. Lütfen tekrar deneyin.",
-      "page": "Sayfa {{number}}",
-      "risk": "Ad, iletişim bilgileri, bağlantılar, adres ve kişisel bilgiler otomatik olarak değiştirilir. Başka tanımlayıcı ayrıntılar kalabilir — kullanmadan önce kontrol edin."
-    },
-    "remove": {
-      "title": "Özgeçmişi kaldır",
-      "body": "{{businessId}} adayının özgeçmişi kaldırılsın mı? Dosya ve kanıt metni silinir.",
-      "confirm": "Kaldır",
-      "removing": "Kaldırılıyor…",
-      "changed": "Bu özgeçmiş bu arada değiştirildi veya kaldırıldı. Hiçbir şey kaldırılmadı. Güncel özgeçmişi görmek için Yenile’ye basın.",
-      "notFound": "Bu aday artık yok.",
-      "serverError": "Özgeçmiş kaldırılamadı. Lütfen tekrar deneyin."
-    }
-  },
-  "errors": {
-    "cvs": {
-      "empty": "Dosya boş. Bir PDF veya DOCX dosyası seçin.",
-      "too-large": "Dosya 5 MB’tan büyük. Daha küçük bir dosya seçin.",
-      "unsupported-format": "Yalnızca PDF ve DOCX dosyaları yüklenebilir. Bu dosya ikisi de değil.",
-      "macros": "Bu DOCX dosyası makro içeriyor. Makrosuz kaydedip yeniden yükleyin.",
-      "too-many-pages": "PDF 20 sayfadan uzun. Daha kısa bir özgeçmiş yükleyin.",
-      "protected": "PDF parolalı ya da şifreli olduğu için okunmadı. Adaydan korumasız bir kopya isteyip onu yükleyin.",
-      "damaged": "Dosya bozuk ve okunamadı.",
-      "archive-limits": "DOCX dosyası açıldığında çok büyük; okunmadı.",
-      "doctype": "DOCX dosyası bir belge türü bildiriyor; okunmadı.",
-      "too-slow": "Dosyayı okumak çok uzun sürdü. Daha sade bir kopya yükleyin.",
-      "text-too-long": "Dosyada 100.000 karakterden fazla metin var. Daha kısa bir özgeçmiş yükleyin.",
-      "already-exists": "Bu adayın zaten bir özgeçmişi var. Yenile’ye basın, ardından Özgeçmişi değiştir’i kullanın.",
-      "retention-ended": "Saklama süresi doldu: özgeçmiş yalnızca kaldırılabilir.",
-      "changed": "Özgeçmiş bu arada değiştirildi veya kaldırıldı. Hiçbir şey değişmedi. Güncel özgeçmişi görmek için Yenile’ye basın.",
-      "no-text": "Bu özgeçmişte metin bulunamadı; kanıt metni yok.",
-      "unreadable": "Kayıtlı özgeçmiş açılamadı. Lütfen yöneticinize başvurun.",
-      "pdf-limits": "PDF dosyası açıldığında çok büyük; okunmadı."
-    }
-  },
-  "applicationEvidence": {
-    "label": "Kanıt",
-    "TextRead": "Özgeçmiş var — metin okundu · {{date}}",
-    "NoTextFound": "Özgeçmiş var — metin bulunamadı · {{date}}",
-    "None": "Özgeçmiş yok"
-  },
   "match": {
     "heading": "Kriter eşleşmesi",
     "loading": "Kriter eşleşmesi yükleniyor…",
@@ -1065,5 +983,87 @@
     "infoVersion": "Motor sürümü",
     "infoVersionValue": "{{version}} · insan denetiminde",
     "infoAssessed": "Değerlendirildi"
+  },
+  "cv": {
+    "title": "Özgeçmiş",
+    "loading": "Özgeçmiş bilgileri alınıyor…",
+    "loadError": "Özgeçmiş görüntülenemedi.",
+    "retry": "Tekrar dene",
+    "none": "Henüz özgeçmiş yok",
+    "formats": "PDF veya DOCX, en fazla 5 MB ve 20 sayfa",
+    "upload": "Özgeçmiş yükle",
+    "replace": "Özgeçmişi değiştir",
+    "uploadingShort": "Gönderiliyor…",
+    "uploading": "Gönderiliyor ve okunuyor…",
+    "uploaded": "Özgeçmiş yüklendi.",
+    "replaced": "Özgeçmiş değiştirildi.",
+    "removed": "Özgeçmiş kaldırıldı.",
+    "serverError": "Özgeçmiş kaydedilemedi. Lütfen tekrar deneyin.",
+    "downloadError": "Orijinal dosya indirilemedi. Lütfen tekrar deneyin.",
+    "reload": "Yenile",
+    "format": "Biçim",
+    "formatName": {
+      "Pdf": "PDF",
+      "Docx": "DOCX"
+    },
+    "size": "Boyut",
+    "pages": "Sayfa",
+    "uploadedOn": "Yüklenme",
+    "uploadedValue": "{{date}}, {{name}} tarafından",
+    "text": "Metin",
+    "textState": {
+      "TextRead": "Metin okundu",
+      "NoTextFound": "Metin bulunamadı"
+    },
+    "noTextNotice": "Motor bu özgeçmişi okuyamaz. Metin tabanlı bir PDF veya DOCX yükleyin.",
+    "download": "Orijinali indir",
+    "removeButton": "Kaldır",
+    "retentionEnded": "Saklama süresi doldu — özgeçmiş yalnızca kaldırılabilir",
+    "retentionEndedNoCv": "Saklama süresi doldu — özgeçmiş yüklenemez",
+    "evidence": {
+      "show": "Maskelenmiş kanıt metnini göster",
+      "hide": "Maskelenmiş kanıt metnini gizle",
+      "label": "Maskelenmiş kanıt metni",
+      "loading": "Maskelenmiş metin alınıyor…",
+      "error": "Maskelenmiş metin görüntülenemedi. Lütfen tekrar deneyin.",
+      "page": "Sayfa {{number}}",
+      "risk": "Ad, iletişim bilgileri, bağlantılar, adres ve kişisel bilgiler otomatik olarak değiştirilir. Başka tanımlayıcı ayrıntılar kalabilir — kullanmadan önce kontrol edin."
+    },
+    "remove": {
+      "title": "Özgeçmişi kaldır",
+      "body": "{{businessId}} adayının özgeçmişi kaldırılsın mı? Dosya ve kanıt metni silinir.",
+      "confirm": "Kaldır",
+      "removing": "Kaldırılıyor…",
+      "changed": "Bu özgeçmiş bu arada değiştirildi veya kaldırıldı. Hiçbir şey kaldırılmadı. Güncel özgeçmişi görmek için Yenile’ye basın.",
+      "notFound": "Bu aday artık yok.",
+      "serverError": "Özgeçmiş kaldırılamadı. Lütfen tekrar deneyin."
+    }
+  },
+  "errors": {
+    "cvs": {
+      "empty": "Dosya boş. Bir PDF veya DOCX dosyası seçin.",
+      "too-large": "Dosya 5 MB’tan büyük. Daha küçük bir dosya seçin.",
+      "unsupported-format": "Yalnızca PDF ve DOCX dosyaları yüklenebilir. Bu dosya ikisi de değil.",
+      "macros": "Bu DOCX dosyası makro içeriyor. Makrosuz kaydedip yeniden yükleyin.",
+      "too-many-pages": "PDF 20 sayfadan uzun. Daha kısa bir özgeçmiş yükleyin.",
+      "protected": "PDF parolalı ya da şifreli olduğu için okunmadı. Adaydan korumasız bir kopya isteyip onu yükleyin.",
+      "damaged": "Dosya bozuk ve okunamadı.",
+      "archive-limits": "DOCX dosyası açıldığında çok büyük; okunmadı.",
+      "doctype": "DOCX dosyası bir belge türü bildiriyor; okunmadı.",
+      "too-slow": "Dosyayı okumak çok uzun sürdü. Daha sade bir kopya yükleyin.",
+      "text-too-long": "Dosyada 100.000 karakterden fazla metin var. Daha kısa bir özgeçmiş yükleyin.",
+      "already-exists": "Bu adayın zaten bir özgeçmişi var. Yenile’ye basın, ardından Özgeçmişi değiştir’i kullanın.",
+      "retention-ended": "Saklama süresi doldu: özgeçmiş yalnızca kaldırılabilir.",
+      "changed": "Özgeçmiş bu arada değiştirildi veya kaldırıldı. Hiçbir şey değişmedi. Güncel özgeçmişi görmek için Yenile’ye basın.",
+      "no-text": "Bu özgeçmişte metin bulunamadı; kanıt metni yok.",
+      "unreadable": "Kayıtlı özgeçmiş açılamadı. Lütfen yöneticinize başvurun.",
+      "pdf-limits": "PDF dosyası açıldığında çok büyük; okunmadı."
+    }
+  },
+  "applicationEvidence": {
+    "label": "Kanıt",
+    "TextRead": "Özgeçmiş var — metin okundu · {{date}}",
+    "NoTextFound": "Özgeçmiş var — metin bulunamadı · {{date}}",
+    "None": "Özgeçmiş yok"
   }
 }
