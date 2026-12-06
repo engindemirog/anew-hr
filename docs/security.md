@@ -799,7 +799,8 @@
     1 MB + 64 KB (declared or streamed) is drained up to 64 MB and refused `import.too-large`; the part's
     file name and declared type are never read, stored or logged — content decides. **Parser (S3):** a
     hand-written single-pass state machine over the bytes (`CandidateCsvReader`, pure: no persistence, file
-    system, network, clock or regex — `CandidateImportRolesTests`): strict UTF-8 (BOM allowed, NUL refused),
+    system, network, clock or regex — `CandidateImportRolesTests`): strict UTF-8 (BOM allowed; a NUL byte in the heading row refused as not UTF-8 — UTF-16 without a BOM —, elsewhere a
+    control character),
     separator from the heading row, RFC 4180 quoting, lone CR, field ≤ 1,000 characters and ≤ 500 rows
     enforced while reading; hostile inputs (1 MB of quotes or separators, one 1 MB field, 100,000 empty
     lines) answered under 200 ms. Control, bidirectional-formatting and BOM characters inside a field are
@@ -807,13 +808,15 @@
     export's one guarding apostrophe; a name or e-mail still starting with `= + - @` (or full-width forms) is
     refused. **Consent and retention are never invented:** each row carries its own; no default; the person's
     confirmation is required (`import.not-confirmed` otherwise). **Duplicates:** a row matching another row
-    or a candidate of the organization by lower-case e-mail or phone digits is refused; the match is a raw
+    or a candidate of the organization by e-mail (A–Z folded, nothing else: `EmailKey.Of` in .NET and
+    `lower(email COLLATE "C")` in the query and its index — one rule on both sides) or phone digits is refused; the match is a raw
     query with the tenant explicit and the indexes' exact expressions, taken after the organization's
-    number counter so a parallel import's rows are seen; another organization is never matched and a refusal
+    number counter so a parallel import's rows are seen (the position's 500-application count is taken after it
+    too); another organization is never matched and a refusal
     names no business id. **All or nothing:** one transaction (position share lock → counter → rows); any
     refusal or failure leaves no candidate, application, record or entry and takes no number. **Masking in
-    the answer and logs (S2):** refusals carry row numbers, column keys and reason names only (409
-    `import.rows-refused` with `refused[]` and `more` past 100 lines; 409 `import.too-many-applications`
+    the answer and logs (S2):** refusals carry row numbers, column keys and reason names only (400 `import.form-unreadable` for a
+    malformed form; 409 `import.rows-refused` with `refused[]` and `more` past 100 lines; 409 `import.too-many-applications`
     with `placesLeft`; 400 `import.<reason>` with `row`); log lines name the position and counts; the command,
     rows and results override `ToString`; every answer is `no-store`. **Audit (S6):** one
     `CandidatesImported` entry (actor, time, position) with `audit_import_details` (count 1–500,

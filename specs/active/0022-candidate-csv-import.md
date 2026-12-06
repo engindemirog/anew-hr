@@ -61,7 +61,9 @@ S1 touched: asked, answered by the agent and written here, as ADR-0001 allows):
   that each row's consent and retention end are as recorded with them." An import sent without it is refused. Rejected:
   a prefilled retention end as on the form (on a file of hundreds that is a default nobody reads).
 - **Duplicates (B-56, minimal rule).** An import only creates **new** people. A row is refused when:
-  - its e-mail (trimmed, letter case ignored) or its phone (its digits only — `+90 (555) 111 22 33` equals
+  - its e-mail (trimmed, letter case ignored — exactly: the letters A–Z match their lower case, every other character
+    only itself, so `İLKER@…` and `ilker@…` are different addresses; fix round 1, the same rule in the file and on
+    file) or its phone (its digits only — `+90 (555) 111 22 33` equals
     `905551112233`) appears in **another row of the same file** — every such row is refused; or
   - it matches a candidate **already on file in the organization** by the same e-mail or phone — "already on file: add
     them from their candidate record" (spec 0010's **Add to position**), whatever positions they applied to.
@@ -95,7 +97,9 @@ S1 touched: asked, answered by the agent and written here, as ADR-0001 allows):
 - **Parser hardening (S3, S4).** The file is read as data only and never evaluated:
   - **Encoding:** UTF-8, with or without a byte-order mark. Any byte sequence that is not valid UTF-8 — a spreadsheet's
     "CSV" saved in a Windows code page with Turkish letters, a UTF-16 file — refuses the file with "Save the file as CSV
-    UTF-8". The file's name and declared type are never read, stored or logged; content decides.
+    UTF-8". A NUL byte in the heading row marks a UTF-16 file without a byte-order mark and is refused the same way;
+    elsewhere it is a control character (below). The file's name and declared type are never read, stored or logged;
+    content decides.
   - **Separator:** comma or semicolon, detected from the heading row (the headings contain neither; exactly one of the
     two must separate them, otherwise the file is refused). Spec 0021's export writes either; the same rule reads both.
   - **Quoting (RFC 4180):** a field may be quoted; a doubled quote inside is one quote; separators and line breaks
