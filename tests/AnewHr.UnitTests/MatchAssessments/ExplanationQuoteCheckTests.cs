@@ -162,4 +162,141 @@ public sealed class ExplanationQuoteCheckTests
         quotes.ShouldBeTrue("word5000 … word5004 stand in the CV");
         timer.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
     }
+
+    // Fix round 4 (review round 3, L-1; R-06): an invisible character is ambiguous — a joiner inside a word or a
+    // separator between words — so the check compares under every reading and neither meaning lets a quote escape.
+
+    /// <summary>Every kind of default-ignorable code point the check must treat as ambiguous (Cf and the others), by escape.</summary>
+    private static readonly string[] Invisible =
+    [
+        "\u00AD", "\u034F", "\u061C", "\u115F", "\u1160", "\u17B4", "\u17B5", "\u180B", "\u180C", "\u180D", "\u180E", "\u180F",
+        "\u200B", "\u200C", "\u200D", "\u200E", "\u200F", "\u202A", "\u202B", "\u202C", "\u202D", "\u202E",
+        "\u2060", "\u2061", "\u2062", "\u2063", "\u2064", "\u2066", "\u2067", "\u2068", "\u2069", "\u206A", "\u206F",
+        "\u3164", "\uFE00", "\uFE0F", "\uFEFF", "\uFFA0", "\uFFF9", "\uFFFA", "\uFFFB",
+        "\U000E0001", "\U000E0020", "\U000E007F", "\U000E0100", "\U0001BCA0", "\U0001D173",
+    ];
+
+    /// <summary>Space-like characters: they separate words in every reading.</summary>
+    private static readonly string[] Spaces =
+    [
+        " ", "\t", "\n", "\r\n", "\u00A0", "\u1680", "\u2000", "\u2002", "\u2007", "\u2009", "\u200A", "\u2028", "\u2029", "\u202F", "\u205F", "\u3000",
+    ];
+
+    public static TheoryData<string> InvisibleCharacters() => [.. Invisible.Select(c => char.ConvertToUtf32(c, 0).ToString("X4", System.Globalization.CultureInfo.InvariantCulture))];
+
+    private static string FromHex(string hex) => char.ConvertFromUtf32(Convert.ToInt32(hex, 16));
+
+    [Fact]
+    public void AC7_a_zero_width_space_between_the_explanation_s_words_does_not_join_them()
+    {
+        Cv.QuotesOutside("They write: tuned\u200Bthe\u200Bslowest\u200Bqueries\u200Bled\u200Ba team.", []).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AC7_a_zero_width_space_between_the_CV_s_words_does_not_join_them()
+    {
+        ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of(["Tuned\u200Bthe\u200Bslowest\u200Bqueries\u200Bfor\u200Bthe reports team."]);
+
+        cv.QuotesOutside("Says they tuned the slowest queries for the team.", []).ShouldBeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(InvisibleCharacters))]
+    public void AC7_an_invisible_character_between_every_word_of_a_run_is_caught(string hex)
+    {
+        string c = FromHex(hex);
+
+        Cv.QuotesOutside(string.Join(c, "and tuned the slowest queries".Split(' ')), []).ShouldBeTrue(hex);
+        Cv.QuotesOutside(string.Join(c + " ", "and tuned the slowest queries".Split(' ')), []).ShouldBeTrue(hex + " before a space");
+    }
+
+    [Theory]
+    [MemberData(nameof(InvisibleCharacters))]
+    public void AC7_an_invisible_character_inside_every_word_of_a_run_is_caught(string hex)
+    {
+        string c = FromHex(hex);
+        string run = string.Join(' ', "and tuned the slowest queries".Split(' ').Select(w => w[..1] + c + w[1..]));
+
+        Cv.QuotesOutside(run, []).ShouldBeTrue(hex);
+    }
+
+    [Fact]
+    public void AC7_an_explanation_mixing_joiners_inside_words_and_separators_between_them_is_caught()
+    {
+        // Every window holds both kinds: neither "all joined" nor "all split" reads the CV's words.
+        Cv.QuotesOutside("tu\u00ADned\u200Bthe slo\u200Dwest\u2060queries le\u00ADd", []).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AC7_an_invisible_character_in_a_word_of_the_CV_still_matches_the_plain_word()
+    {
+        ExplanationQuoteCheck cv = ExplanationQuoteCheck.Of(["Wrote the docu\u00ADmen\u200Btation of the billing service."]);
+
+        cv.QuotesOutside("Wrote the documentation of the billing.", []).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void AC7_property_random_invisible_characters_and_spaces_never_hide_a_quoted_run_seeded()
+    {
+        string[] runs =
+        [
+            "Ran nightly batch loads into PostgreSQL and tuned the slowest queries.",
+            "Led a team of four engineers. Basic Docker knowledge.",
+            "İstanbul Teknik Üniversitesi, Bilgisayar Mühendisliği bölümünden ılık bir derece",
+        ];
+        var random = new Random(160_004);
+        for (int trial = 0; trial < 2_000; trial++)
+        {
+            string disguised = Disguise(runs[random.Next(runs.Length)], random);
+
+            Cv.QuotesOutside(disguised, []).ShouldBeTrue($"trial {trial}: {Escaped(disguised)}");
+        }
+    }
+
+    [Fact]
+    public void AC7_property_random_invisible_characters_in_an_echo_of_the_row_s_own_passage_never_flag_it_seeded()
+    {
+        const string passage = "Ran nightly batch loads into PostgreSQL and tuned the slowest queries.";
+        var random = new Random(160_005);
+        for (int trial = 0; trial < 2_000; trial++)
+        {
+            string disguised = Disguise(passage, random);
+
+            Cv.QuotesOutside(disguised, [passage]).ShouldBeFalse($"trial {trial}: {Escaped(disguised)}");
+        }
+    }
+
+    /// <summary>
+    /// One to twelve insertions at random positions: an invisible character anywhere (inside a word or between words), or
+    /// a space-like character next to an existing gap (a space inside a word changes the words in every reading).
+    /// </summary>
+    private static string Disguise(string run, Random random)
+    {
+        var text = new StringBuilder(run);
+        int insertions = random.Next(1, 13);
+        for (int i = 0; i < insertions; i++)
+        {
+            if (random.Next(4) == 0)
+            {
+                int[] gaps = [.. Enumerable.Range(0, text.Length).Where(p => text[p] == ' ')];
+                text.Insert(gaps[random.Next(gaps.Length)], Spaces[random.Next(Spaces.Length)]);
+            }
+            else
+            {
+                int position;
+                do
+                {
+                    position = random.Next(text.Length + 1);
+                }
+                while (position > 0 && position < text.Length && char.IsLowSurrogate(text[position]));
+
+                text.Insert(position, Invisible[random.Next(Invisible.Length)]);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private static string Escaped(string text) =>
+        string.Concat(text.EnumerateRunes().Select(r => r.Value is >= 0x20 and < 0x7F ? r.ToString() : $"<U+{r.Value:X4}>"));
 }

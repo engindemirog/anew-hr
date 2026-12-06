@@ -436,9 +436,16 @@
   as **words** in the same comparison form the masking uses (`CompatibilityFold`, shared with
   `EvidenceRedactor`; review round 2, L-1): compatibility forms unfolded (ligatures such as `ﬁ`, full-width
   letters), lower case, the Turkish `İ`, `I`, `ı`, `i` folded to one letter, diacritics dropped; then every
-  maximal run of letters, digits and marks is a word, a format character (`Cf`: soft hyphen, zero-width
-  joiner, non-joiner or space) inside a word is dropped without splitting it, and white space, line breaks and
-  punctuation only separate. Any run of **five consecutive words** of the explanation — the meaning of AC-7's
+  maximal run of letters, digits and marks is a word, and white space, line breaks and punctuation only
+  separate. An **invisible** character — every format character (`Cf`: soft hyphen, zero-width space, joiner and
+  non-joiner, word joiner, `U+FEFF`, `U+180E`, bidi controls, tags) and the other default-ignorable code points
+  (combining grapheme joiner, variation selectors, Hangul fillers) — has no visible meaning, so it is ambiguous:
+  a joiner inside a word or a separator between words. No single reading is safe (dropping it everywhere joins
+  words a zero-width space separates; splitting on it everywhere splits words a soft hyphen holds — review
+  round 3, L-1, fix round 4 under R-06), so the explanation is compared under **every** reading (each invisible
+  character joins or separates; any reading that yields a quote is a quote) and the CV text and the accepted
+  passages under both global readings (every one a joiner; every one a separator); a seeded property test
+  inserts every such character and every Unicode space at random positions into a quoted run. Any run of **five consecutive words** of the explanation — the meaning of AC-7's
   "distinctive phrase" (triage round 2, Info-2) — that also stands as consecutive words in the masked text
   (all pages read as one, so a run across a page break counts) and does not stand inside one of that row's
   **accepted** passages is a quote; longer runs are caught by their five-word windows, and a window spanning
@@ -449,10 +456,12 @@
   answer with a quote is an invalid answer: asked again within the three attempts, then *Engine unavailable
   — invalid answer*, nothing stored, one audit entry (BR-05). The instructions say so, so a re-ask is not
   blind. Four shared words or fewer are not a quote (a paraphrase naming a skill is allowed). Cost: the masked
-  text (≤ 100,000 characters) is indexed once per answer — as hashed five-word windows for this check and as
-  collapsed, position-mapped pages for the passage check (`PassageMatcher.Index`), both passed to every row
-  (review round 2, L-3) — O(C); then each explanation (≤ 500 code points) is O(E) lookups and each row's
-  passages (≤ 3 × 500 characters) O(P) for the check, so the check is O(C + Σ(E + P)) per answer; finding a
+  text (≤ 100,000 characters) is indexed once per answer — as hashed five-word windows and their prefixes, in
+  both readings, for this check and as collapsed, position-mapped pages for the passage check
+  (`PassageMatcher.Index`), both passed to every row (review round 2, L-3) — O(C); then each explanation (≤ 500
+  code points) is searched word by word over its readings, each step a hash lookup kept only while it extends a
+  CV window's prefix (O(E) lookups for an explanation without invisible characters), and each row's passages
+  (≤ 3 × 500 characters) O(P) for the check, so the check is O(C + Σ(E + P)) per answer in the common case; finding a
   row's passages adds at most three ordinal searches of the indexed pages (as the store does for the same answer).
   **Who:** HR Specialists and HR Managers assess and record human verdicts; the position's Hiring Manager
   reads verdicts, passages and explanations of their own positions' applications (closes B-96); Admins and
@@ -465,7 +474,10 @@
   boundary, shown only to HR and the position's Hiring Manager); a word hyphenated across a line end in the CV
   (`devel-` / `oped`) is read as two words and is not joined, so an explanation writing `developed` there is not
   matched across that point (joining would merge real compounds and line-end dashes; the run either side of the
-  break is still checked); passages and explanations have no server guard against protected characteristics left in the masked
+  break is still checked); a masked CV whose own text holds invisible characters of both meanings within five
+  words (a soft hyphen inside one word and a zero-width space between two others) is indexed in its two global
+  readings only, so an explanation writing those words plainly is not matched across that stretch (CV text is
+  extracted from the uploaded document, not chosen by the engine); passages and explanations have no server guard against protected characteristics left in the masked
   prose (B-139) — the instructions forbid them, an evaluation baseline records today's outcome.
 - **Error responses** (ProblemDetails) never contain stack traces, SQL, personal data, or the
   existence of another tenant's data — cross-tenant access returns **404**, not 403.
