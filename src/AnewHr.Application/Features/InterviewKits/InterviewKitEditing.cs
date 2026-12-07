@@ -55,7 +55,7 @@ public sealed partial class InterviewKitEditing(
             var added = new InterviewKitQuestion(
                 Guid.CreateVersion7(now), TenantId, subject.ApplicationId, criterionId, KitQuestionOrigin.Human, null, question, string.IsNullOrWhiteSpace(listenFor) ? null : listenFor, ActorId, now);
             kits.AddKitQuestion(added);
-            LogChanged(logger, "added", added.Id, subject.ApplicationId, subject.CandidateBusinessId);
+            LogChanged(logger, "added", added.Id, subject.ApplicationId);
         }, cancellationToken);
         return applicationId;
     }
@@ -72,7 +72,7 @@ public sealed partial class InterviewKitEditing(
             }
 
             kits.AddRemoval(new InterviewKitQuestionRemoval(question.Id, TenantId, ActorId, clock.GetUtcNow()));
-            LogChanged(logger, "removed", question.Id, subject.ApplicationId, subject.CandidateBusinessId);
+            LogChanged(logger, "removed", question.Id, subject.ApplicationId);
         }, cancellationToken);
         return question.ApplicationId;
     }
@@ -97,7 +97,7 @@ public sealed partial class InterviewKitEditing(
             if (!accept)
             {
                 kits.AddDecision(new InterviewQuestionDecision(suggestion.Id, TenantId, InterviewQuestionDecisionKind.Dismissed, null, ActorId, now), null);
-                LogDecided(logger, suggestion.Id, subject.ApplicationId, subject.CandidateBusinessId, InterviewQuestionDecisionKind.Dismissed);
+                LogDecided(logger, suggestion.Id, subject.ApplicationId, InterviewQuestionDecisionKind.Dismissed);
                 return;
             }
 
@@ -111,7 +111,7 @@ public sealed partial class InterviewKitEditing(
                 suggestion.Id, adoptedQuestion, adoptedListenFor, ActorId, now);
             InterviewQuestionDecisionKind kind = changed ? InterviewQuestionDecisionKind.AcceptedWithChanges : InterviewQuestionDecisionKind.Accepted;
             kits.AddDecision(new InterviewQuestionDecision(suggestion.Id, TenantId, kind, adopted.Id, ActorId, now), adopted);
-            LogDecided(logger, suggestion.Id, subject.ApplicationId, subject.CandidateBusinessId, kind);
+            LogDecided(logger, suggestion.Id, subject.ApplicationId, kind);
         }, cancellationToken);
         return run.ApplicationId;
     }
@@ -160,9 +160,9 @@ public sealed partial class InterviewKitEditing(
     }
 
     /// <summary>Ids, the business id and the kind only: never a question or listen-for line (AC-9).</summary>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Interview suggestion {SuggestionId} of application {ApplicationId} (candidate {CandidateBusinessId}): {Kind}")]
-    private static partial void LogDecided(ILogger logger, Guid suggestionId, Guid applicationId, string candidateBusinessId, InterviewQuestionDecisionKind kind);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Interview suggestion {SuggestionId} of application {ApplicationId}: {Kind}")]
+    private static partial void LogDecided(ILogger logger, Guid suggestionId, Guid applicationId, InterviewQuestionDecisionKind kind);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Interview kit question {Change}: {QuestionId} of application {ApplicationId} (candidate {CandidateBusinessId})")]
-    private static partial void LogChanged(ILogger logger, string change, Guid questionId, Guid applicationId, string candidateBusinessId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Interview kit question {Change}: {QuestionId} of application {ApplicationId}")]
+    private static partial void LogChanged(ILogger logger, string change, Guid questionId, Guid applicationId);
 }

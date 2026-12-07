@@ -101,11 +101,11 @@ public sealed partial class CvReading(
         }
         catch (CryptographicException)
         {
-            LogUnreadable(logger, candidate.BusinessId, part);
+            LogUnreadable(logger, candidate.Id, part);
             throw new CvUnreadableException();
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The stored CV of candidate {CandidateBusinessId} does not open ({Part})")]
-    private static partial void LogUnreadable(ILogger logger, string candidateBusinessId, CvPart part);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The stored CV of candidate {CandidateId} does not open ({Part})")]
+    private static partial void LogUnreadable(ILogger logger, Guid candidateId, CvPart part);
 }

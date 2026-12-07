@@ -165,7 +165,7 @@ public sealed class PipelineExportEndpointTests(PostgresFixture postgres) : ICla
         rows[1][..3].ShouldBe([positionId, "Backend Developer", candidateId]);
 
         string[] lines = [.. install.Logs.Lines];
-        lines.ShouldContain(l => l.Contains($"Applications of position {positionId} exported: 1 rows, 0 left out", StringComparison.Ordinal));
+        lines.ShouldContain(l => l.Contains($"Applications of position {ready.Position} exported: 1 rows, 0 left out", StringComparison.Ordinal));
         foreach (string secret in texts.Append("Backend Developer"))
         {
             lines.Where(l => l.Contains(secret, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"no log line holds {secret}");

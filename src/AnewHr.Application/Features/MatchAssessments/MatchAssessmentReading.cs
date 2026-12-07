@@ -141,11 +141,11 @@ public sealed partial class MatchAssessmentReading(
         }
         catch (Exception exception) when (exception is CryptographicException or MatchEvidenceUnreadableException)
         {
-            LogUnreadable(logger, assessment.Id, subject.CandidateBusinessId);
+            LogUnreadable(logger, assessment.Id, subject.ApplicationId);
             throw new MatchEvidenceUnreadableException();
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The stored evidence of match assessment {AssessmentId} (candidate {CandidateBusinessId}) does not open")]
-    private static partial void LogUnreadable(ILogger logger, Guid assessmentId, string candidateBusinessId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The stored evidence of match assessment {AssessmentId} (application {ApplicationId}) does not open")]
+    private static partial void LogUnreadable(ILogger logger, Guid assessmentId, Guid applicationId);
 }

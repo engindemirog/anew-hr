@@ -104,7 +104,7 @@ public sealed partial class PipelineDecisions(
                 }
 
                 // The candidate by business id only, never the rationale (docs/security.md, Logs; AC-8).
-                LogDecided(logger, found.Application.Id, found.CandidateBusinessId, entry.Action, decision.From, decision.To);
+                LogDecided(logger, found.Application.Id, entry.Action, decision.From, decision.To);
                 return await views.ViewAsync(found, token);
             },
             cancellationToken);
@@ -219,7 +219,7 @@ public sealed partial class PipelineDecisions(
 
                 foreach (PipelineApplication application in found.Values)
                 {
-                    LogDecided(logger, application.Application.Id, application.CandidateBusinessId, AuditAction.ApplicationMoved, from, to);
+                    LogDecided(logger, application.Application.Id, AuditAction.ApplicationMoved, from, to);
                 }
 
                 LogBulkMoved(logger, bulkMoveId, found.Count, from, to);
@@ -269,8 +269,8 @@ public sealed partial class PipelineDecisions(
     private static ValidationException FieldRefusal(string field, string code) =>
         new([new ValidationExceptionModel { Property = field, Errors = [code] }]);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Application {ApplicationId} of candidate {CandidateBusinessId}: {Action} {FromStage} -> {ToStage}")]
-    private static partial void LogDecided(ILogger logger, Guid applicationId, string candidateBusinessId, AuditAction action, ApplicationStage fromStage, ApplicationStage toStage);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Application {ApplicationId}: {Action} {FromStage} -> {ToStage}")]
+    private static partial void LogDecided(ILogger logger, Guid applicationId, AuditAction action, ApplicationStage fromStage, ApplicationStage toStage);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Bulk move {BulkMoveId}: {Count} applications {FromStage} -> {ToStage}")]
     private static partial void LogBulkMoved(ILogger logger, Guid bulkMoveId, int count, ApplicationStage fromStage, ApplicationStage toStage);

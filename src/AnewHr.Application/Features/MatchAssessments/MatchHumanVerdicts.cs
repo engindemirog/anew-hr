@@ -35,7 +35,7 @@ public sealed partial class MatchHumanVerdicts(
             throw new NotFoundException();
         }
 
-        string businessId = await unitOfWork.InTransactionAsync(
+        _ = await unitOfWork.InTransactionAsync(
             async token =>
             {
                 MatchSubject subject = await subjects.FindAsync(assessment.ApplicationId, visibility.Scope, token) ?? throw new NotFoundException();
@@ -59,14 +59,14 @@ public sealed partial class MatchHumanVerdicts(
                 var recorded = new HumanVerdict(Guid.CreateVersion7(now), tenantId, assessment.Id, criterionId, verdict, actorId, now);
                 assessments.AddHumanVerdict(recorded, new HumanVerdictNote(recorded.Id, tenantId, note));
                 await unitOfWork.SaveChangesAsync(token);
-                return subject.CandidateBusinessId;
+                return recorded.Id;
             },
             cancellationToken);
-        LogRecorded(logger, assessment.Id, criterionId, businessId, verdict);
+        LogRecorded(logger, assessment.Id, criterionId, verdict);
         return assessment.ApplicationId;
     }
 
     /// <summary>Ids, the business id and the verdict only: never the note (AC-9).</summary>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Human verdict on match assessment {AssessmentId}, criterion {CriterionId} (candidate {CandidateBusinessId}): {Verdict}")]
-    private static partial void LogRecorded(ILogger logger, Guid assessmentId, Guid criterionId, string candidateBusinessId, MatchVerdict verdict);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Human verdict on match assessment {AssessmentId}, criterion {CriterionId}: {Verdict}")]
+    private static partial void LogRecorded(ILogger logger, Guid assessmentId, Guid criterionId, MatchVerdict verdict);
 }

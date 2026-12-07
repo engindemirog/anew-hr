@@ -146,11 +146,11 @@ public sealed partial class InterviewKitReading(
         }
         catch (Exception exception) when (exception is CryptographicException or KitSuggestionUnreadableException)
         {
-            LogUnreadable(logger, run.Id, subject.CandidateBusinessId);
+            LogUnreadable(logger, run.Id, subject.ApplicationId);
             throw new KitSuggestionUnreadableException();
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "A stored suggestion of interview question run {RunId} (candidate {CandidateBusinessId}) does not open")]
-    private static partial void LogUnreadable(ILogger logger, Guid runId, string candidateBusinessId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "A stored suggestion of interview question run {RunId} (application {ApplicationId}) does not open")]
+    private static partial void LogUnreadable(ILogger logger, Guid runId, Guid applicationId);
 }

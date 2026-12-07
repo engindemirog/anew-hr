@@ -90,7 +90,7 @@ public sealed partial class MatchAssessmentRun(
                     return true;
                 },
                 CancellationToken.None);
-            LogAssessed(logger, assessment.Id, subject.ApplicationId, subject.CandidateBusinessId, assessment.Rows.Count, assessment.Rows.Sum(r => r.PassagesDropped));
+            LogAssessed(logger, assessment.Id, subject.ApplicationId, assessment.Rows.Count, assessment.Rows.Sum(r => r.PassagesDropped));
             return assessment.Id;
         }
         finally
@@ -153,6 +153,6 @@ public sealed partial class MatchAssessmentRun(
     }
 
     /// <summary>Ids, the business id and counts only: never a passage, an explanation or CV text (AC-9).</summary>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Match assessment {AssessmentId} of application {ApplicationId} (candidate {CandidateBusinessId}): {Rows} rows, {Dropped} passages dropped")]
-    private static partial void LogAssessed(ILogger logger, Guid assessmentId, Guid applicationId, string candidateBusinessId, int rows, int dropped);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Match assessment {AssessmentId} of application {ApplicationId}: {Rows} rows, {Dropped} passages dropped")]
+    private static partial void LogAssessed(ILogger logger, Guid assessmentId, Guid applicationId, int rows, int dropped);
 }

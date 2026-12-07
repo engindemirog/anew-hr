@@ -335,7 +335,9 @@ public sealed class CvEndpointTests(PostgresFixture postgres) : IClassFixture<Po
         moved.Body.AsSpan().IndexOf(phrase).ShouldBe(-1);
         (await bed.Cvs.EvidenceTextAsync(bed.Sena, ayse, ayseCv)).Code.ShouldBe("cvs.unreadable");
         (await bed.Cvs.OriginalAsync(bed.Sena, oliver, oliverCv)).Body.ShouldBe(file);
-        bed.Logs.Lines.ShouldContain(l => l.Contains("A-0002", StringComparison.Ordinal) && l.Contains("does not open", StringComparison.Ordinal));
+        // Plan 0024, fix round 1 (VERIFY round 1, F-7): the line names the candidate by its internal id, never its business id.
+        bed.Logs.Lines.ShouldContain(l => l.Contains($"The stored CV of candidate {ayse}", StringComparison.Ordinal) && l.Contains("does not open", StringComparison.Ordinal));
+        bed.Logs.Lines.ShouldNotContain(l => l.Contains("A-0002", StringComparison.Ordinal));
     }
 
     // ---- AC-9 ----
@@ -367,7 +369,9 @@ public sealed class CvEndpointTests(PostgresFixture postgres) : IClassFixture<Po
         }
 
         string[] lines = [.. bed.Logs.Lines];
-        lines.ShouldContain(l => l.Contains("CV Uploaded for candidate A-0001", StringComparison.Ordinal));
+        lines.ShouldContain(l => l.Contains($"CV Uploaded for candidate {candidate}", StringComparison.Ordinal));
+        // The product's own lines (the framework's file result line names the download, A-0001-cv.docx: B-198).
+        lines.Where(l => l.StartsWith("AnewHr.", StringComparison.Ordinal)).ShouldNotContain(l => l.Contains("A-0001", StringComparison.Ordinal), "the internal id, never the business id (plan 0024, fix round 1)");
         foreach (string secret in new[] { "Brennan", "Oliver-Brennan-Hartley-CV", SyntheticCvs.DistinctivePhrase, "Zephyrine", "oliver.bh@example.test" })
         {
             lines.Where(l => l.Contains(secret, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"no log line holds {secret}");

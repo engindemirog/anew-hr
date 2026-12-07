@@ -227,7 +227,8 @@ public sealed class CandidatesEndpointTests(PostgresFixture postgres) : IClassFi
         (await candidates.CandidateRecordsAsync()).Count.ShouldBe(2); // created, consent; refused ones wrote none
         (await candidates.ApplicationRecordsAsync()).Count.ShouldBe(1);
         string[] lines = [.. logs.Lines];
-        lines.ShouldContain(l => l.Contains("Candidate A-0001 recorded", StringComparison.Ordinal));
+        lines.ShouldContain(l => l.Contains($"Candidate {id} recorded", StringComparison.Ordinal));
+        lines.ShouldNotContain(l => l.Contains("A-0001", StringComparison.Ordinal), "the internal id, never the business id (plan 0024, fix round 1)");
         string[] dates = [.. new[] { consentDate, consentChangeDate }.SelectMany(DateForms)];
         foreach (string secret in new[] { Name, "Zümrüt", "Gizlisoy", "gizlisoy", Email, "private.test", Phone, "987 65 43", "905329876543" }.Concat(dates))
         {
