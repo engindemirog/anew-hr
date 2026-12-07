@@ -28,17 +28,20 @@ public interface IWebhookDeliveryDirectory
     public const int PerEndpointPerMinute = 60;
 
     /// <summary>
-    /// While another organization has deliveries ready, one organization's endpoints hold at most this many lanes — its
-    /// endpoints with a delivery held right now, in any process, count (review round 1, M-1).
+    /// One organization holds at most this many lanes at any time, with no exception (not even when it is the only one
+    /// with deliveries ready): its endpoints busy in the claiming process or with an unexpired held delivery in any
+    /// process count (review round 1, M-1; plan A-20, VERIFY round 2 F-8).
     /// </summary>
     public const int LanesPerOrganization = 2;
 
     /// <summary>
-    /// Claims due deliveries in one short transaction (serialized among claimers, so the minute budget holds across
-    /// processes): <i>Pending</i>, due at <paramref name="now"/>, not held by an unexpired lease, of an <i>Active</i>
-    /// endpoint not in <paramref name="busyEndpoints"/>; at most <paramref name="endpoints"/> endpoints and
-    /// <paramref name="perEndpoint"/> deliveries each, oldest due first, and never more for an endpoint than its minute
-    /// budget leaves (attempts of the last 60 s and deliveries held right now count). Each is held until
+    /// Claims due deliveries in one short transaction (serialized among claimers, so the minute budget and the lane rules
+    /// hold across processes): <i>Pending</i>, due at <paramref name="now"/>, of an <i>Active</i> endpoint that is not in
+    /// <paramref name="busyEndpoints"/> and has no delivery held by an unexpired lease in any process (one lane per
+    /// endpoint cluster-wide); at most <see cref="LanesPerOrganization"/> lanes per organization in all, endpoints in
+    /// turns (least recently served first), at most <paramref name="endpoints"/> endpoints and
+    /// <paramref name="perEndpoint"/> deliveries each (1 after a timed-out attempt), oldest due first, and never more for
+    /// an endpoint than its minute budget leaves (attempts of the last 60 s). Each is held until
     /// <paramref name="now"/> + <see cref="Lease"/> under a new token.
     /// </summary>
     Task<IReadOnlyList<ClaimedDelivery>> ClaimAsync(DateTimeOffset now, int endpoints, int perEndpoint, IReadOnlyCollection<Guid> busyEndpoints, CancellationToken cancellationToken);

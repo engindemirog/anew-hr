@@ -274,9 +274,13 @@ public sealed class WebhookPersistenceTests(PostgresFixture postgres) : IClassFi
         (await ClaimAsync(bed, Now.AddSeconds(5))).ShouldBeEmpty("lanes held in another process count too");
     }
 
-    /// <summary>Review round 1, M-1: the cap holds only while another organization has deliveries ready; alone, an organization uses every lane.</summary>
+    /// <summary>
+    /// Plan A-20 (VERIFY round 2, F-8; replaces fix round 1's "alone, an organization uses every lane"): a lone
+    /// organization never holds more than 2 lanes — not in this process, not with another process's claim — and takes its
+    /// least recently served endpoints first, whatever their deliveries' due times.
+    /// </summary>
     [Fact]
-    public async Task M1_an_organization_alone_with_deliveries_ready_uses_every_lane_in_turns_of_its_least_recently_served_endpoints()
+    public async Task A20_a_lone_organization_never_holds_more_than_2_lanes_and_takes_its_least_recently_served_endpoints_first()
     {
         await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
         User acme = bed.Administrator;
@@ -288,17 +292,122 @@ public sealed class WebhookPersistenceTests(PostgresFixture postgres) : IClassFi
             endpoints.Add(endpoint);
         }
 
-        (await ClaimAsync(bed, Now, endpoints: 8)).Select(c => c.EndpointId).Distinct().Count().ShouldBe(5);
+        IReadOnlyList<ClaimedDelivery> first = await ClaimAsync(bed, Now, endpoints: 8);
+        first.Select(c => c.EndpointId).Distinct().ShouldBe([endpoints[4].Id, endpoints[3].Id], ignoreOrder: true, "2 lanes, the endpoints served longest ago");
+        await ShouldKeepTheLaneRulesAsync(bed, Now);
 
-        // Two lanes free: the two endpoints served longest ago, whatever their deliveries' due times.
-        await bed.AsOwnerAsync("UPDATE webhook_deliveries SET lease_until = NULL, lease_token = NULL");
-        (await ClaimAsync(bed, Now, endpoints: 2)).Select(c => c.EndpointId).Distinct().ShouldBe([endpoints[4].Id, endpoints[3].Id], ignoreOrder: true);
+        (await ClaimAsync(bed, Now.AddSeconds(5), busy: [.. first.Select(c => c.EndpointId).Distinct()])).ShouldBeEmpty("alone, still 2 lanes in this process");
+        (await ClaimAsync(bed, Now.AddSeconds(5))).ShouldBeEmpty("and in another process, which sees the 2 held");
+        await ShouldKeepTheLaneRulesAsync(bed, Now.AddSeconds(5));
     }
 
     /// <summary>
-    /// VERIFY round 1, F-2: another process's live lease is respected. A second claim within the lease (from a process that
-    /// runs no lane, so no busy list) takes only what is not held, and an endpoint whose due deliveries are all held is not
-    /// chosen over one with a delivery ready.
+    /// The lane rules of plan A-20, read from the database at <paramref name="at"/>: an organization holds at most 2
+    /// endpoints with an unexpired held delivery, and each endpoint's held deliveries belong to one claim (one lane
+    /// cluster-wide).
+    /// </summary>
+    private static async Task ShouldKeepTheLaneRulesAsync(PersistenceBed bed, DateTimeOffset at)
+    {
+        var held = await bed.ReadAsync(c => c.WebhookDeliveries.IgnoreQueryFilters().AsNoTracking()
+            .Where(d => d.Status == WebhookDeliveryStatus.Pending && d.LeaseUntil != null && d.LeaseUntil > at)
+            .Select(d => new { d.TenantId, d.EndpointId, d.LeaseToken })
+            .ToListAsync(Ct));
+        held.GroupBy(h => h.TenantId).ShouldAllBe(g => g.Select(h => h.EndpointId).Distinct().Count() <= IWebhookDeliveryDirectory.LanesPerOrganization, "at most 2 lanes per organization, every process counted");
+        held.GroupBy(h => h.EndpointId).ShouldAllBe(g => g.Select(h => h.LeaseToken).Distinct().Count() == 1, "an endpoint is worked by one lane at a time, cluster-wide");
+    }
+
+    /// <summary>Five endpoints of one organization, each with <paramref name="due"/> deliveries due before <paramref name="at"/>.</summary>
+    private static async Task<WebhookEndpoint[]> OrganizationWithDueAsync(PersistenceBed bed, User admin, string prefix, int due, DateTimeOffset at)
+    {
+        List<WebhookEndpoint> endpoints = [];
+        for (int n = 0; n < 5; n++)
+        {
+            endpoints.Add((await EndpointWithDueAsync(bed, admin, $"{prefix} {n}", due, at)).Endpoint);
+        }
+
+        return [.. endpoints];
+    }
+
+    /// <summary>
+    /// VERIFY round 2, F-8 (plan A-20), one process: organization A is briefly alone with five slow endpoints (their lanes
+    /// stay busy), then B has deliveries ready, then C. A never takes more than 2 lanes, B gets its 2, and C is served in
+    /// the very next pass — the lanes left free are never all taken by the first organizations to arrive.
+    /// </summary>
+    [Fact]
+    public async Task F8_organizations_arriving_one_after_another_hold_2_lanes_each_and_the_third_is_served_in_the_next_pass()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        User a = bed.Administrator;
+        Tenant bTenant = await TestTenants.AddTenantAsync(bed.Factory, "Globex");
+        User b = await TestTenants.AddUserAsync(bed.Factory, bTenant.Id, "Gul Globex", "gul@globex.test", Role.Admin);
+        Tenant cTenant = await TestTenants.AddTenantAsync(bed.Factory, "Initech");
+        User c = await TestTenants.AddUserAsync(bed.Factory, cTenant.Id, "Ilke Initech", "ilke@initech.test", Role.Admin);
+        List<Guid> busy = [];
+
+        async Task<IReadOnlyList<ClaimedDelivery>> PassAsync(DateTimeOffset at)
+        {
+            // As the dispatcher: the free lanes of this process, its busy endpoints; the claimed lanes stay busy (slow).
+            IReadOnlyList<ClaimedDelivery> claimed = await ClaimAsync(bed, at, endpoints: 8 - busy.Count, busy: busy);
+            busy.AddRange(claimed.Select(x => x.EndpointId).Distinct());
+            await ShouldKeepTheLaneRulesAsync(bed, at);
+            return claimed;
+        }
+
+        await OrganizationWithDueAsync(bed, a, "A", 15, Now);
+        (await PassAsync(Now)).Select(x => x.EndpointId).Distinct().Count().ShouldBe(2, "A alone takes 2 lanes, not 5");
+
+        await OrganizationWithDueAsync(bed, b, "B", 15, Now.AddSeconds(5));
+        IReadOnlyList<ClaimedDelivery> second = await PassAsync(Now.AddSeconds(5));
+        second.ShouldAllBe(x => x.TenantId == b.TenantId, "A already holds its 2 lanes");
+        second.Select(x => x.EndpointId).Distinct().Count().ShouldBe(2);
+
+        (_, WebhookDelivery[] cDue) = await EndpointWithDueAsync(bed, c, "C", 1, Now.AddSeconds(10));
+        (await PassAsync(Now.AddSeconds(10))).Select(x => x.Id).ShouldBe([cDue[0].Id], "C is served in the next pass");
+    }
+
+    /// <summary>
+    /// VERIFY round 2, F-8 (plan A-20), two processes sharing the database (each with its own busy lanes): the same
+    /// arrivals. No endpoint is held by two claims at once, no organization holds more than 2 lanes in total, and C is
+    /// served by the next claim of either process.
+    /// </summary>
+    [Fact]
+    public async Task F8_two_processes_never_work_one_endpoint_at_once_nor_give_an_organization_more_than_2_lanes_in_total()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        User a = bed.Administrator;
+        Tenant bTenant = await TestTenants.AddTenantAsync(bed.Factory, "Globex");
+        User b = await TestTenants.AddUserAsync(bed.Factory, bTenant.Id, "Gul Globex", "gul@globex.test", Role.Admin);
+        Tenant cTenant = await TestTenants.AddTenantAsync(bed.Factory, "Initech");
+        User c = await TestTenants.AddUserAsync(bed.Factory, cTenant.Id, "Ilke Initech", "ilke@initech.test", Role.Admin);
+        List<Guid> one = [];
+        List<Guid> two = [];
+
+        async Task<IReadOnlyList<ClaimedDelivery>> PassAsync(List<Guid> busy, DateTimeOffset at)
+        {
+            IReadOnlyList<ClaimedDelivery> claimed = await ClaimAsync(bed, at, endpoints: 8 - busy.Count, busy: busy);
+            busy.AddRange(claimed.Select(x => x.EndpointId).Distinct());
+            await ShouldKeepTheLaneRulesAsync(bed, at);
+            return claimed;
+        }
+
+        await OrganizationWithDueAsync(bed, a, "A", 15, Now);
+        (await PassAsync(one, Now)).Select(x => x.EndpointId).Distinct().Count().ShouldBe(2);
+        (await PassAsync(two, Now.AddSeconds(1))).ShouldBeEmpty("A holds its 2 lanes in the first process; its endpoints there are held");
+        one.Intersect(two).ShouldBeEmpty();
+
+        await OrganizationWithDueAsync(bed, b, "B", 15, Now.AddSeconds(5));
+        (await PassAsync(two, Now.AddSeconds(5))).ShouldAllBe(x => x.TenantId == b.TenantId);
+        (await PassAsync(one, Now.AddSeconds(6))).ShouldBeEmpty("A and B each hold 2 lanes, across both processes");
+        one.Intersect(two).ShouldBeEmpty("no endpoint has a lane in both processes");
+
+        (_, WebhookDelivery[] cDue) = await EndpointWithDueAsync(bed, c, "C", 1, Now.AddSeconds(10));
+        (await PassAsync(one, Now.AddSeconds(10))).Select(x => x.Id).ShouldBe([cDue[0].Id], "C is served in the next pass");
+    }
+
+    /// <summary>
+    /// VERIFY round 1, F-2, under plan A-20's rule: another process's live lease is respected. An endpoint with a delivery
+    /// held by a claim gets no second lane, in this process or another (its deliveries not held wait for that lane), so a
+    /// second claim within the lease takes another endpoint's delivery, and never a held one.
     /// </summary>
     [Fact]
     public async Task F2_a_second_claim_within_the_lease_never_takes_a_held_delivery()
@@ -312,10 +421,9 @@ public sealed class WebhookPersistenceTests(PostgresFixture postgres) : IClassFi
         first.Select(c => c.Id).ShouldBe(heldDue.Take(10).Select(d => d.Id), ignoreOrder: true);
 
         IReadOnlyList<ClaimedDelivery> second = await ClaimAsync(bed, Now.AddSeconds(1), endpoints: 1);
-        second.Select(c => c.Id).ShouldBe(heldDue.Skip(10).Select(d => d.Id), ignoreOrder: true, "only the five not held");
+        second.Select(c => c.Id).ShouldBe([readyDue[0].Id], "an endpoint with a delivery held gets no second lane; its five not held wait");
 
-        IReadOnlyList<ClaimedDelivery> third = await ClaimAsync(bed, Now.AddSeconds(2), endpoints: 1);
-        third.Select(c => c.Id).ShouldBe([readyDue[0].Id], "an endpoint with every due delivery held is not chosen");
+        (await ClaimAsync(bed, Now.AddSeconds(2), endpoints: 8)).ShouldBeEmpty("nothing ready but the held endpoint's");
         (await ClaimAsync(bed, Now.AddSeconds(119), endpoints: 8)).ShouldBeEmpty("everything is held for 2 minutes");
         held.Id.ShouldNotBe(ready.Id);
     }

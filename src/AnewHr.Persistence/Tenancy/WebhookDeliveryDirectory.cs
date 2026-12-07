@@ -36,17 +36,24 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({ClaimLock})", cancellationToken);
 
             // Rationale (A7): no organization is known here. Each delivery is joined to its endpoint on its own tenant.
-            // Per endpoint, once (review round 1, L-2): whether it has a delivery ready (due, not held, endpoint Active,
-            // no lane here), how many it may take — the per-pass cap, 1 when its last attempt timed out, and what its
-            // minute budget leaves after the attempts of the last 60 s and the deliveries held right now (any process) —
-            // and when it was last served. Fairness (review round 1, M-1): each organization's ready endpoints take turns,
-            // the least recently served first; every organization's first turn comes before any second turn; and while
-            // more than one organization has an endpoint ready, an organization holds at most LanesPerOrganization (2)
-            // lanes, its endpoints held right now (here or in another process) counting. Then each chosen endpoint's
-            // oldest due deliveries are taken, skipping rows another claimer has locked.
+            // Per endpoint, once (review round 1, L-2). The lane rules (plan A-20, VERIFY round 2 F-8 — no exception for an
+            // organization that is alone):
+            // (a) an organization holds at most LanesPerOrganization (2) lanes at any time, counted across every process:
+            //     its endpoints busy here or with an unexpired held delivery anywhere;
+            // (b) an endpoint is worked by one lane cluster-wide: an endpoint with any unexpired held delivery is not ready
+            //     anywhere, so its deliveries not held wait for that lane;
+            // (c) ready endpoints take turns, the least recently served first, every organization's first turn before any
+            //     second turn; an endpoint whose last attempt timed out takes 1 delivery a pass;
+            // (d) the minute budget: what the attempt records of the last 60 s leave of 60 (a ready endpoint holds no
+            //     delivery, so none is subtracted).
+            // Then each chosen endpoint's oldest due deliveries are taken, skipping rows another claimer has locked.
             claimed = await context.Database.SqlQuery<Guid>(
                 $"""
-                WITH ready AS (
+                WITH held AS (
+                    SELECT DISTINCT h.endpoint_id
+                    FROM webhook_deliveries h
+                    WHERE h.status = 'Pending' AND h.lease_until IS NOT NULL AND h.lease_until > {utcNow}
+                ), ready AS (
                     SELECT d.endpoint_id, d.tenant_id
                     FROM webhook_deliveries d
                     JOIN webhook_endpoints e ON e.id = d.endpoint_id AND e.tenant_id = d.tenant_id
@@ -54,21 +61,14 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
                       AND (d.lease_until IS NULL OR d.lease_until <= {utcNow})
                       AND e.status = 'Active'
                       AND NOT (d.endpoint_id = ANY ({busy}))
+                      AND d.endpoint_id NOT IN (SELECT held.endpoint_id FROM held)
                     GROUP BY d.endpoint_id, d.tenant_id
-                ), held AS (
-                    SELECT h.endpoint_id, h.tenant_id, count(*) AS deliveries
-                    FROM webhook_deliveries h
-                    WHERE h.status = 'Pending' AND h.lease_until IS NOT NULL AND h.lease_until > {utcNow}
-                    GROUP BY h.endpoint_id, h.tenant_id
                 ), budgets AS (
                     SELECT r.endpoint_id, r.tenant_id, last.at AS last_attempt_at,
                            least(
                                CASE WHEN last.outcome = {timedOut} THEN 1 ELSE {perEndpoint} END,
-                               {budget}
-                                   - (SELECT count(*) FROM webhook_attempt_records a WHERE a.endpoint_id = r.endpoint_id AND a.at > {since})
-                                   - coalesce(held.deliveries, 0)) AS take
+                               {budget} - (SELECT count(*) FROM webhook_attempt_records a WHERE a.endpoint_id = r.endpoint_id AND a.at > {since})) AS take
                     FROM ready r
-                    LEFT JOIN held ON held.endpoint_id = r.endpoint_id
                     LEFT JOIN LATERAL (
                         SELECT a.at, a.outcome FROM webhook_attempt_records a WHERE a.endpoint_id = r.endpoint_id ORDER BY a.at DESC, a.id DESC LIMIT 1
                     ) last ON true
@@ -80,14 +80,13 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
                 ), running AS (
                     SELECT e.tenant_id, count(*) AS lanes
                     FROM webhook_endpoints e
-                    WHERE e.id = ANY ({busy}) OR e.id IN (SELECT held.endpoint_id FROM held WHERE held.tenant_id = e.tenant_id)
+                    WHERE e.id = ANY ({busy}) OR e.id IN (SELECT held.endpoint_id FROM held)
                     GROUP BY e.tenant_id
                 ), chosen AS (
                     SELECT el.endpoint_id, el.take
                     FROM eligible el
                     LEFT JOIN running ON running.tenant_id = el.tenant_id
-                    WHERE (SELECT count(DISTINCT tenant_id) FROM eligible) = 1
-                       OR coalesce(running.lanes, 0) + el.turn <= {lanesPerOrganization}
+                    WHERE coalesce(running.lanes, 0) + el.turn <= {lanesPerOrganization}
                     ORDER BY el.turn, el.last_attempt_at NULLS FIRST, el.endpoint_id
                     LIMIT {endpoints}
                 ), picked AS (
