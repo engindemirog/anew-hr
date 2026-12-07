@@ -83,9 +83,9 @@ export function WebhookDeliveriesPage() {
       {view && view.deliveries.length === 0 && <p className="state-card webhook-log-empty">{t('webhooks.log.empty')}</p>}
       {view && view.deliveries.length > 0 && (
         <div className="card table-card">
-          <div className="table-scroll" role="region" aria-label={t('webhooks.log.caption', { name: view.endpoint.name, count: view.shown })} tabIndex={0}>
+          <div className="table-scroll" role="region" aria-label={t('webhooks.log.caption', { name: view.endpoint.name, count: view.deliveries.length })} tabIndex={0}>
             <table className="users-table webhook-log-table">
-              <caption>{t('webhooks.log.caption', { name: view.endpoint.name, count: view.shown })}</caption>
+              <caption>{t('webhooks.log.caption', { name: view.endpoint.name, count: view.deliveries.length })}</caption>
               <thead>
                 <tr>
                   <th scope="col">{t('webhooks.log.column.event')}</th>

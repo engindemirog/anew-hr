@@ -130,6 +130,18 @@ describe('Add webhook endpoint (spec 0024, AC-1, AC-2, AC-9, AC-10)', () => {
     expect(missingKeys).toEqual([]);
   });
 
+  it('on an empty submit focuses the name, the first field refused, and still announces the missing code (VERIFY round 1, Info-4a)', async () => {
+    const { user, dialog } = await openAdd();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Enter the code from your authenticator app.');
+    await waitFor(() => expect(within(dialog).getByLabelText('Name')).toHaveFocus());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(within(dialog).getByLabelText('Name')).toHaveFocus();
+    expect(within(dialog).getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('refuses no event chosen at the fieldset and focuses its first box', async () => {
     const { user, dialog } = await openAdd();
 

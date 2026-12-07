@@ -878,7 +878,8 @@
       "error": "The delivery log could not be loaded.",
       "notFound": "This webhook endpoint was not found.",
       "empty": "No deliveries yet.",
-      "caption": "Newest {{count}} deliveries of {{name}}",
+      "caption_one": "Newest {{count}} delivery of {{name}}",
+      "caption_other": "Newest {{count}} deliveries of {{name}}",
       "column": {
         "event": "Event",
         "happened": "Happened",

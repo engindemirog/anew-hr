@@ -4292,6 +4292,11 @@ a.button-secondary:hover {
   margin: var(--space-2) 0;
 }
 
+/* The pill keeps its own width in the column card (VERIFY round 1, Info-3). */
+.webhook-log-endpoint .status-badge {
+  align-self: flex-start;
+}
+
 .webhook-log-note {
   margin-top: var(--space-3);
 }

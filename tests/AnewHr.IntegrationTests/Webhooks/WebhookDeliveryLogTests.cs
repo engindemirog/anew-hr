@@ -20,6 +20,8 @@ public sealed class WebhookDeliveryLogTests(PostgresFixture postgres) : IClassFi
         (Guid endpoint, string secret) = await bed.Api.RegisteredAsync();
         string ada = await bed.Install.TokenAsync();
         Single(await bed.Api.ListAsync(ada), endpoint).GetProperty("lastDeliveryAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        ApiResult none = await bed.Api.DeliveriesAsync(ada, endpoint);
+        (none.Json.GetProperty("deliveries").GetArrayLength(), none.Json.GetProperty("shown").GetInt32()).ShouldBe((0, 0), "shown counts the deliveries listed (VERIFY round 1, F-6)");
 
         var queued = new List<Guid>();
         for (int i = 0; i < 105; i++)

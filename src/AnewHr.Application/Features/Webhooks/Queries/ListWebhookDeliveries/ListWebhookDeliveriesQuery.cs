@@ -22,6 +22,6 @@ public sealed class ListWebhookDeliveriesQueryHandler(IWebhookEndpointRepository
         return new WebhookDeliveriesView(
             new WebhookEndpointSummary(endpoint.Id, endpoint.Name, WebhookAddress.DisplayOf(endpoint.Url), endpoint.Status),
             deliveries,
-            IWebhookDeliveryLogReader.Shown);
+            deliveries.Count);
     }
 }

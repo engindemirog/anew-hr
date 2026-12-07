@@ -69,7 +69,7 @@ describe('Delivery log (spec 0024, AC-7, AC-10)', () => {
     const organization = webhooksOrganization([ENDPOINT], { 'h-1': DELIVERIES });
     organization.respond('deliveries', async () => {
       await delay(50);
-      return HttpResponse.json({ endpoint: { id: 'h-1', name: 'Reporting warehouse', address: 'https://hooks.example.test/in?…', status: 'Active' }, deliveries: DELIVERIES, shown: 100 });
+      return HttpResponse.json({ endpoint: { id: 'h-1', name: 'Reporting warehouse', address: 'https://hooks.example.test/in?…', status: 'Active' }, deliveries: DELIVERIES, shown: 4 });
     });
     const { missingKeys } = await open(organization);
 
@@ -78,7 +78,7 @@ describe('Delivery log (spec 0024, AC-7, AC-10)', () => {
     expect(screen.getByRole('link', { name: 'Back to Webhooks' })).toHaveAttribute('href', '/webhooks');
     expect(await screen.findByRole('heading', { level: 3, name: 'Reporting warehouse' })).toBeInTheDocument();
     expect(screen.getByText('https://hooks.example.test/in?…')).toBeInTheDocument();
-    const table = screen.getByRole('table', { name: 'Newest 100 deliveries of Reporting warehouse' });
+    const table = screen.getByRole('table', { name: 'Newest 4 deliveries of Reporting warehouse' });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Event', 'Happened', 'Status', 'Attempts', 'Last outcome']);
 
     const pending = rowOf('0193a1b2-0000-7000-8000-000000000004');
@@ -104,7 +104,7 @@ describe('Delivery log (spec 0024, AC-7, AC-10)', () => {
   it('shows the log in Turkish', async () => {
     const { missingKeys } = await open(undefined, 'tr');
 
-    expect(await screen.findByRole('table', { name: 'Reporting warehouse için en yeni 100 gönderim' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'Reporting warehouse için en yeni 4 gönderim' })).toBeInTheDocument();
     expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Olay', 'Gerçekleşti', 'Durum', 'Deneme', 'Son sonuç']);
     expect(within(rowOf('0193a1b2-0000-7000-8000-000000000004')).getByText('Bekliyor')).toBeInTheDocument();
     expect(within(rowOf('0193a1b2-0000-7000-8000-000000000004')).getByText(`Sonraki deneme ${at('2026-12-07T11:35:00Z', 'tr')}`)).toBeInTheDocument();
@@ -123,6 +123,16 @@ describe('Delivery log (spec 0024, AC-7, AC-10)', () => {
     await open(webhooksOrganization([ENDPOINT], { 'h-1': [aWebhookDelivery({ status: 'Pending', lastOutcome, lastStatusCode: null })] }));
 
     expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
+  it('counts the deliveries it shows in its caption, one in the singular (VERIFY round 1, F-6)', async () => {
+    const organization = webhooksOrganization([ENDPOINT], { 'h-1': DELIVERIES });
+    organization.respond('deliveries', () =>
+      HttpResponse.json({ endpoint: { id: 'h-1', name: 'Reporting warehouse', address: 'https://hooks.example.test/in?…', status: 'Active' }, deliveries: DELIVERIES.slice(0, 1), shown: 1 }),
+    );
+    await open(organization);
+
+    expect(await screen.findByRole('table', { name: 'Newest 1 delivery of Reporting warehouse' })).toBeInTheDocument();
   });
 
   it('names a redirect not followed by its status code', async () => {

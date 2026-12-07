@@ -40,7 +40,8 @@ export function AddWebhookDialog({ maxEndpoints, onClose, onRegistered, onReload
   const urlId = useId();
   const eventsId = useId();
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
-  const [failure, setFailure] = useState<{ kind: CodeFailure; at: number }>();
+  // focus: whether the alert takes focus — not when a field is refused too, which takes it first (VERIFY round 1, Info-4a).
+  const [failure, setFailure] = useState<{ kind: CodeFailure; at: number; focus: boolean }>();
   const [checking, setChecking] = useState(false);
   const [registered, setRegistered] = useState<RegisteredWebhookEndpoint>();
   const inFlight = useRef(false);
@@ -51,7 +52,7 @@ export function AddWebhookDialog({ maxEndpoints, onClose, onRegistered, onReload
   const alertRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    if (failure) alertRef.current?.focus();
+    if (failure?.focus) alertRef.current?.focus();
   }, [failure]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -92,7 +93,8 @@ export function AddWebhookDialog({ maxEndpoints, onClose, onRegistered, onReload
       if (next.name) queueMicrotask(() => nameRef.current?.focus());
       else if (next.url) queueMicrotask(() => urlRef.current?.focus());
       else if (next.events) queueMicrotask(() => firstEventRef.current?.focus());
-      if (kind) setFailure((previous) => ({ kind, at: (previous?.at ?? 0) + 1 }));
+      const fieldRefused = Boolean(next.name || next.url || next.events);
+      if (kind) setFailure((previous) => ({ kind, at: (previous?.at ?? 0) + 1, focus: !fieldRefused }));
       if (kind === 'invalid-code' || kind === 'code-required' || kind === 'locked') {
         if (codeRef.current) codeRef.current.value = '';
       }

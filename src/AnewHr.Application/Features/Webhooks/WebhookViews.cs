@@ -53,5 +53,8 @@ public sealed record WebhookEndpointSummary(Guid Id, string Name, string Address
     public override string ToString() => $"{nameof(WebhookEndpointSummary)} {{ Id = {Id}, Status = {Status} }}";
 }
 
-/// <summary>An endpoint's newest deliveries (spec 0024, AC-7): ids, enums, times and counts only — never a payload.</summary>
+/// <summary>
+/// An endpoint's newest deliveries (spec 0024, AC-7): ids, enums, times and counts only — never a payload. Shown is how
+/// many are listed here, at most 100 (VERIFY round 1, F-6).
+/// </summary>
 public sealed record WebhookDeliveriesView(WebhookEndpointSummary Endpoint, IReadOnlyList<WebhookDeliveryRow> Deliveries, int Shown);

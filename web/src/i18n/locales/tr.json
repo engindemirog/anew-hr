@@ -878,7 +878,8 @@
       "error": "Gönderim kaydı yüklenemedi.",
       "notFound": "Bu webhook uç noktası bulunamadı.",
       "empty": "Henüz gönderim yok.",
-      "caption": "{{name}} için en yeni {{count}} gönderim",
+      "caption_one": "{{name}} için en yeni {{count}} gönderim",
+      "caption_other": "{{name}} için en yeni {{count}} gönderim",
       "column": {
         "event": "Olay",
         "happened": "Gerçekleşti",

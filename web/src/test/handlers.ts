@@ -1586,7 +1586,7 @@ export function webhooksOrganization(initial: WebhookEndpoint[] = [], deliveries
         return HttpResponse.json({
           endpoint: { id: endpoint.id, name: endpoint.name, address: endpoint.address, status: endpoint.status },
           deliveries: deliveries[endpoint.id] ?? [],
-          shown: 100,
+          shown: (deliveries[endpoint.id] ?? []).length,
         } satisfies WebhookDeliveriesView);
       }),
     ],
