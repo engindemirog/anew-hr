@@ -50,8 +50,14 @@ public sealed class AnewHrApiFactory(
         builder.UseSetting(AuthSettings.SigningKeyKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)));
         builder.UseSetting(AuthSettings.SecretKeyKey, Convert.ToBase64String(RandomNumberGenerator.GetBytes(AuthSettings.SecretKeyBytes)));
         builder.UseSetting(DatabaseMigrator.MigrateOnStartupKey, migrate ? "true" : "false");
+        builder.UseSetting(AnewHr.Infrastructure.Webhooks.WebhookSettings.WorkerEnabledKey, "false");
         builder.ConfigureTestServices(services =>
         {
+            // Spec 0024: no test asks a real DNS server; the worker runs only when a test drives it (Webhooks:Worker:Enabled).
+            services.RemoveAll<AnewHr.Application.Common.Integrations.IHostResolver>();
+            services.AddSingleton<Support.TestHostResolver>();
+            services.AddSingleton<AnewHr.Application.Common.Integrations.IHostResolver>(sp => sp.GetRequiredService<Support.TestHostResolver>());
+
             if (timeProvider is not null)
             {
                 services.RemoveAll<TimeProvider>();

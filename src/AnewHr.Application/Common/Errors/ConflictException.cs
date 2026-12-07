@@ -198,5 +198,17 @@ public sealed class ConflictException(string code) : Exception(code)
     /// <summary>The key is already revoked, also by someone else meanwhile (spec 0023, AC-2).</summary>
     public const string IntegrationKeyAlreadyRevoked = "integration-keys.already-revoked";
 
+    /// <summary>The organization already has 5 webhook endpoints that are not deleted (spec 0024, AC-1).</summary>
+    public const string WebhookLimit = "webhooks.limit";
+
+    /// <summary>An endpoint of the organization that is not deleted already has this name, case ignored (spec 0024, AC-1).</summary>
+    public const string WebhookNameTaken = "webhooks.name-taken";
+
+    /// <summary>The endpoint's status changed meanwhile: the change does not apply to its status now (spec 0024, AC-8).</summary>
+    public const string WebhookAlreadyChanged = "webhooks.already-changed";
+
+    /// <summary>The endpoint is deleted: it is not enabled, disabled or deleted again (spec 0024, AC-8).</summary>
+    public const string WebhookDeleted = "webhooks.deleted";
+
     public string Code { get; } = code;
 }

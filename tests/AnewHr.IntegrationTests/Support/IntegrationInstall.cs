@@ -63,10 +63,11 @@ public sealed class IntegrationInstall : IAsyncDisposable
 
     public static readonly string[] OtherRoles = ["sena@acme.test", "mert@acme.test", "hilal@acme.test", "emre@acme.test"];
 
-    public static async Task<IntegrationInstall> CreateAsync(string connectionString, ILoggerProvider? logs = null)
+    /// <param name="replaceServices">Spec 0024: services replaced in the host (the webhook connector and trust).</param>
+    public static async Task<IntegrationInstall> CreateAsync(string connectionString, ILoggerProvider? logs = null, Action<IServiceCollection>? replaceServices = null)
     {
         var clock = new FakeTimeProvider(Start);
-        var factory = new AnewHrApiFactory(connectionString, migrate: true, timeProvider: clock, logs: logs);
+        var factory = new AnewHrApiFactory(connectionString, migrate: true, timeProvider: clock, logs: logs, replaceServices: replaceServices);
         var install = new IntegrationInstall(connectionString, factory, clock);
         ApiResult setup = await install.Auth.SetupAsync();
         ((int)setup.Status).ShouldBeLessThan(300, setup.Body);
