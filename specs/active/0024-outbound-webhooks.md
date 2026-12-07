@@ -118,7 +118,10 @@ asked, answered by the agent and written here, as ADR-0001 allows):
     endpoints take turns, the least recently served first; an endpoint whose last attempt timed out takes 1 delivery
     per pass. So one slow endpoint holds one lane, and every other endpoint — of its own organization (the second lane,
     in turns) or of another (lanes of its own) — is served meanwhile; only when both of an organization's lanes are
-    held by slow endpoints do its other endpoints wait for one of them, never for another organization's.
+    held by slow endpoints do its other endpoints wait for one of them — for one of the organization's own lanes, never
+    for another organization's, while the process has a lane free (8 per process) (R-08 wording, review round 3 Low-2 —
+    agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-07: the sentence states the bound `docs/security.md` states;
+    AC-6 unchanged).
 - **Disable, enable, delete.** *Disable* (after a confirmation): no new event is queued for the endpoint, and its
   waiting deliveries are *Cancelled* (never sent). *Enable* (with a fresh code): events are queued again from then on;
   nothing missed meanwhile is sent. *Delete* (after a confirmation, cannot be undone): as disable, and its signing

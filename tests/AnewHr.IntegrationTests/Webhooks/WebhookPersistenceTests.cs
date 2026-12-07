@@ -275,6 +275,41 @@ public sealed class WebhookPersistenceTests(PostgresFixture postgres) : IClassFi
     }
 
     /// <summary>
+    /// VERIFY round 3, F-9: turns across organizations. Five organizations with 2 ready endpoints each are more
+    /// organization-turns than one pass's 8 endpoints; the first four have the oldest due deliveries. Every organization's
+    /// first turn comes before any second turn, so each of the five gets an endpoint in the first pass (and none more than
+    /// 2) — an organization's second lane never takes the place of another organization's first.
+    /// </summary>
+    [Fact]
+    public async Task F9_five_organizations_with_2_ready_endpoints_each_all_get_an_endpoint_in_the_first_pass()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        List<User> admins = [bed.Administrator];
+        foreach (string name in new[] { "Orion", "Lyra", "Vela", "Draco" })
+        {
+            Tenant tenant = await TestTenants.AddTenantAsync(bed.Factory, name);
+            admins.Add(await TestTenants.AddUserAsync(bed.Factory, tenant.Id, $"Ada {name}", $"ada@{name.ToLowerInvariant()}.test", Role.Admin));
+        }
+
+        for (int o = 0; o < admins.Count; o++)
+        {
+            for (int n = 0; n < 2; n++)
+            {
+                // The last organization's deliveries are the newest; the others' are hours older.
+                DateTimeOffset dueAt = o == admins.Count - 1 ? Now : Now.AddHours(-5 + o).AddMinutes(n);
+                await EndpointWithDueAsync(bed, admins[o], $"Endpoint {o}-{n}", 3, dueAt);
+            }
+        }
+
+        IReadOnlyList<ClaimedDelivery> first = await ClaimAsync(bed, Now, endpoints: 8);
+
+        first.Select(c => c.EndpointId).Distinct().Count().ShouldBe(8, "the pass fills its 8 lanes");
+        first.Select(c => c.TenantId).Distinct().ShouldBe(admins.Select(a => a.TenantId), ignoreOrder: true, "every organization gets an endpoint in the first pass");
+        first.GroupBy(c => c.TenantId).ShouldAllBe(g => g.Select(c => c.EndpointId).Distinct().Count() <= IWebhookDeliveryDirectory.LanesPerOrganization, "at most 2 lanes per organization");
+        await ShouldKeepTheLaneRulesAsync(bed, Now);
+    }
+
+    /// <summary>
     /// Plan A-20 (VERIFY round 2, F-8; replaces fix round 1's "alone, an organization uses every lane"): a lone
     /// organization never holds more than 2 lanes — not in this process, not with another process's claim — and takes its
     /// least recently served endpoints first, whatever their deliveries' due times.

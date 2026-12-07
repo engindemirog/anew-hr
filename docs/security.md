@@ -953,7 +953,16 @@
     honoured only in Development; the product refuses to start with it set in any other environment.
   - **Residuals:** a send in flight when an endpoint is disabled may still complete (it started before the disable
     committed); delivery is at least once and unordered (the receiver dedupes by `Anew-Webhook-Id`); the receiver
-    keeps what it receives under its own rules; the timestamp's freshness is the receiver's to check.
+    keeps what it receives under its own rules; the timestamp's freshness is the receiver's to check. **Lane bound
+    while a send is cancelled (review round 3 Low-1, B-199):** a delivery cancelled (its endpoint disabled or deleted)
+    while its attempt is on the wire is no longer *Pending*, so it drops out of the held lanes other processes count;
+    the process sending it still counts it as busy. With several processes only, and for at most one attempt (about
+    10 s) per disable or delete, an organization may therefore have 3 sends in flight instead of 2, or an endpoint
+    re-enabled meanwhile a second lane. One process alone keeps both rules exactly.
+  - **Deployment assumption (review round 3 Info-1, B-205):** lease expiry and the minute budget are judged on each
+    process's own clock (`TimeProvider`), not the database's; several processes need their clocks synchronized (NTP)
+    to well under the 10 s attempt margin, or a process whose clock runs ahead may take over a lease another still
+    holds (at-least-once still holds: same id and body).
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).
