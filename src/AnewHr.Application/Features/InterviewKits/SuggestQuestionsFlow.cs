@@ -163,7 +163,7 @@ public sealed partial class SuggestQuestionsFlow(
         }
     }
 
-    /// <summary>Ids, the business id and counts only: never a question, a listen-for line or CV text (AC-9).</summary>
+    /// <summary>Internal ids and counts only: never a business id, a question, a listen-for line or CV text (AC-9).</summary>
     [LoggerMessage(Level = LogLevel.Information, Message = "Interview questions {RunId} of application {ApplicationId}: {Kept} kept, {SetAsideByRules} set aside by the rules, {SetAsideProtected} set aside as protected")]
     private static partial void LogSuggested(ILogger logger, Guid runId, Guid applicationId, int kept, int setAsideByRules, int setAsideProtected);
 }

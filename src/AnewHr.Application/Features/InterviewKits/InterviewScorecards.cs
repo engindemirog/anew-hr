@@ -109,7 +109,7 @@ public sealed partial class InterviewScorecards(
         }
     }
 
-    /// <summary>Ids and the business id only: never a note (AC-9).</summary>
+    /// <summary>Internal ids only: never a business id or a note (AC-9).</summary>
     [LoggerMessage(Level = LogLevel.Information, Message = "Interview scorecard {ScorecardId} of application {ApplicationId}, replacing: {Replacing}")]
     private static partial void LogSubmitted(ILogger logger, Guid scorecardId, Guid applicationId, bool replacing);
 }

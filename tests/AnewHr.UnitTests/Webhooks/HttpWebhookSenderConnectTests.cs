@@ -88,6 +88,7 @@ public sealed class HttpWebhookSenderConnectTests
         handler.Proxy.ShouldBeNull();
         handler.AllowAutoRedirect.ShouldBeFalse();
         handler.MaxResponseDrainSize.ShouldBe(0);
+        handler.MaxResponseHeadersLength.ShouldBe(16, "answer headers capped at 16 KB (review round 2, Info-3)");
         handler.ConnectTimeout.ShouldBe(IWebhookSender.ConnectTimeout);
         handler.UseCookies.ShouldBeFalse();
         handler.ConnectCallback.ShouldNotBeNull();

@@ -35,7 +35,7 @@ public sealed partial class MatchHumanVerdicts(
             throw new NotFoundException();
         }
 
-        _ = await unitOfWork.InTransactionAsync(
+        Guid verdictId = await unitOfWork.InTransactionAsync(
             async token =>
             {
                 MatchSubject subject = await subjects.FindAsync(assessment.ApplicationId, visibility.Scope, token) ?? throw new NotFoundException();
@@ -62,11 +62,11 @@ public sealed partial class MatchHumanVerdicts(
                 return recorded.Id;
             },
             cancellationToken);
-        LogRecorded(logger, assessment.Id, criterionId, verdict);
+        LogRecorded(logger, verdictId, assessment.Id, criterionId, verdict);
         return assessment.ApplicationId;
     }
 
-    /// <summary>Ids, the business id and the verdict only: never the note (AC-9).</summary>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Human verdict on match assessment {AssessmentId}, criterion {CriterionId}: {Verdict}")]
-    private static partial void LogRecorded(ILogger logger, Guid assessmentId, Guid criterionId, MatchVerdict verdict);
+    /// <summary>Internal ids and the verdict only: never a business id or the note (AC-9).</summary>
+    [LoggerMessage(Level = LogLevel.Information, Message = "Human verdict {VerdictId} on match assessment {AssessmentId}, criterion {CriterionId}: {Verdict}")]
+    private static partial void LogRecorded(ILogger logger, Guid verdictId, Guid assessmentId, Guid criterionId, MatchVerdict verdict);
 }

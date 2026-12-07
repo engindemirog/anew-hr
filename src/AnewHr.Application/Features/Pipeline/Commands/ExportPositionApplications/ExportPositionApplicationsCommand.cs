@@ -103,7 +103,7 @@ public sealed partial class ExportPositionApplicationsCommandHandler(
     public static string FileNameOf(string positionBusinessId, DateOnly day) =>
         $"{positionBusinessId}_{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv";
 
-    // The position by business id only: no title, no candidate (docs/security.md, Logs; AC-2).
+    // The position by internal id only: no business id, no title, no candidate (docs/security.md, Logs; AC-2).
     [LoggerMessage(Level = LogLevel.Information, Message = "Applications of position {PositionId} exported: {RowsWritten} rows, {RowsLeftOut} left out for retention")]
     private static partial void LogExported(ILogger logger, Guid positionId, int rowsWritten, int rowsLeftOut);
 }

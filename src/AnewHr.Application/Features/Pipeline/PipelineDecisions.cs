@@ -103,7 +103,7 @@ public sealed partial class PipelineDecisions(
                     throw new ConflictException(ConflictException.ApplicationChanged);
                 }
 
-                // The candidate by business id only, never the rationale (docs/security.md, Logs; AC-8).
+                // The application by internal id only: never a business id or the rationale (docs/security.md, Logs; AC-8).
                 LogDecided(logger, found.Application.Id, entry.Action, decision.From, decision.To);
                 return await views.ViewAsync(found, token);
             },

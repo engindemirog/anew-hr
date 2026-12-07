@@ -156,7 +156,7 @@ public sealed partial class CvAttachment(
     private void Record(CandidateCv cv, CandidateCvRecordKind kind, DateTimeOffset now) =>
         log.Append(new CandidateCvRecord(Guid.CreateVersion7(now), cv.TenantId, ActorId, cv.CandidateId, cv.Id, kind, cv.Arrival, cv.Format, cv.TextState, now));
 
-    /// <summary>A log line names the candidate by business id only (AC-9).</summary>
+    /// <summary>A log line names the candidate by internal id only, never by business id (AC-9; spec 0024, F-7).</summary>
     [LoggerMessage(Level = LogLevel.Information, Message = "CV {Kind} for candidate {CandidateId}")]
     private static partial void LogChanged(ILogger logger, Guid candidateId, CandidateCvRecordKind kind);
 

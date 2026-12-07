@@ -159,7 +159,7 @@ public sealed partial class InterviewKitEditing(
         }
     }
 
-    /// <summary>Ids, the business id and the kind only: never a question or listen-for line (AC-9).</summary>
+    /// <summary>Internal ids and the kind only: never a business id, a question or a listen-for line (AC-9).</summary>
     [LoggerMessage(Level = LogLevel.Information, Message = "Interview suggestion {SuggestionId} of application {ApplicationId}: {Kind}")]
     private static partial void LogDecided(ILogger logger, Guid suggestionId, Guid applicationId, InterviewQuestionDecisionKind kind);
 

@@ -152,7 +152,7 @@ public sealed partial class MatchAssessmentRun(
         }
     }
 
-    /// <summary>Ids, the business id and counts only: never a passage, an explanation or CV text (AC-9).</summary>
+    /// <summary>Internal ids and counts only: never a business id, a passage, an explanation or CV text (AC-9).</summary>
     [LoggerMessage(Level = LogLevel.Information, Message = "Match assessment {AssessmentId} of application {ApplicationId}: {Rows} rows, {Dropped} passages dropped")]
     private static partial void LogAssessed(ILogger logger, Guid assessmentId, Guid applicationId, int rows, int dropped);
 }

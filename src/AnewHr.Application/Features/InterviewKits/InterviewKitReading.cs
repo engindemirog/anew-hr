@@ -17,7 +17,7 @@ namespace AnewHr.Application.Features.InterviewKits;
 /// removed; for HR only, the undecided suggestions of the newest answer whose words still exist, its stamp and set-aside
 /// counts, and whether questions can be asked now; the shown scorecards. After the retention end nothing of it is returned
 /// (checked here, on the server). Masked: the business id only. Suggestion words that do not open are an error, never other
-/// words; the log names the business id only.
+/// words; the log names internal ids only.
 /// </summary>
 public sealed partial class InterviewKitReading(
     ICurrentUser currentUser,
