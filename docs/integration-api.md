@@ -142,7 +142,7 @@ certificate must be valid for the host name. Redirects are not followed; no prox
 Registering answers the endpoint's **signing secret once**, for example (synthetic):
 
 ```
-anhr_whsec_Xq3vR8sT1uW6yZ0bC4dF7gH2jK5mN9pQ2rS6tV8wY1z
+anhr_whsec_Xq3vR8sT1uW6yZ0bC4dF7gH2jK5mN9pQ2rS6tV8wY1w
 ```
 
 the marker `anhr_whsec_` and 43 base64url characters (256 random bits). Store it in your receiver; it is not shown
@@ -180,7 +180,7 @@ JSON), keyed with the secret's text (UTF-8); compare it with the header in fixed
 a few minutes from your clock. With the secret above, timestamp `1796635800` and the body above, the header is:
 
 ```
-Anew-Webhook-Signature: v1=c342a6281a3d23150f9b0caaa079ce68d9296a36873ceb929dd05e813a4f2b36
+Anew-Webhook-Signature: v1=6259ef565e174004bc79dd8d664dcc20e50a5b7544a8d382991d3960a318627c
 ```
 
 ```js
