@@ -23,6 +23,7 @@ public sealed class TenantFilterTests
             .Where(t => t.Namespace.FullName.StartsWith("AnewHr.", StringComparison.Ordinal) && !t.Namespace.FullName.StartsWith("AnewHr.ArchitectureTests", StringComparison.Ordinal))
             .Where(CallsIgnoreQueryFilters)
             .Select(t => t.FullName)
-            .ShouldBe(["AnewHr.Persistence.Tenancy.PublicLanguageDirectory", "AnewHr.Persistence.Tenancy.SetupLinkDirectory", "AnewHr.Persistence.Tenancy.SignInDirectory"], ignoreOrder: true);
+            // Spec 0023: the integration key directory is the fourth (the key check, before an organization is known).
+            .ShouldBe(["AnewHr.Persistence.Tenancy.IntegrationKeyDirectory", "AnewHr.Persistence.Tenancy.PublicLanguageDirectory", "AnewHr.Persistence.Tenancy.SetupLinkDirectory", "AnewHr.Persistence.Tenancy.SignInDirectory"], ignoreOrder: true);
     }
 }

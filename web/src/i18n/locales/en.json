@@ -818,6 +818,82 @@
   "engineProviderName": {
     "Anthropic": "Anthropic"
   },
+  "integrationKeys": {
+    "nav": "Integration keys",
+    "heading": "Integration keys",
+    "introHeading": "Integration keys",
+    "intro": "Integration keys let another system read this organization's positions and masked applications. Each call is recorded. A key never signs in as a person.",
+    "create": "Create key",
+    "loading": "Loading integration keys…",
+    "error": "The integration keys could not be loaded.",
+    "retry": "Try again",
+    "noPermission": "Only Administrators can manage integration keys.",
+    "empty": "No integration keys yet.",
+    "limit": "At most {{max}} active keys. Revoke one to create another.",
+    "caption": "Integration keys of {{organization}}",
+    "column": {
+      "name": "Name",
+      "key": "Key",
+      "permissions": "Permissions",
+      "created": "Created",
+      "expires": "Expires",
+      "lastUsed": "Last used",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "keyPrefix": "{{publicId}}…",
+    "keyLabel": "Key starting with {{publicId}}",
+    "createdBy": "by {{name}}",
+    "revokedBy": "by {{name}}, {{date}}",
+    "never": "Never",
+    "permission": {
+      "ReadPositions": "Read positions",
+      "ReadApplications": "Read applications (masked)"
+    },
+    "status": {
+      "Active": "Active",
+      "Expired": "Expired",
+      "Revoked": "Revoked"
+    },
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke {{name}}",
+    "created": "{{name}} was created.",
+    "revoked": "{{name}} was revoked.",
+    "alreadyRevoked": "This key had already been revoked. The list is up to date.",
+    "dialog": {
+      "heading": "Create integration key",
+      "name": "Name",
+      "permissions": "Permissions",
+      "expires": "Expires after",
+      "days": "{{days}} days",
+      "code": "Authenticator code",
+      "notice": "The key is shown once. Anyone holding it can read this data until it expires or is revoked.",
+      "create": "Create",
+      "creating": "Creating…",
+      "nameRequired": "Enter a name.",
+      "nameTooLong": "The name is too long: at most 100 characters.",
+      "nameLineBreak": "The name must fit on one line.",
+      "nameTaken": "An active key already has this name.",
+      "permissionRequired": "Choose at least one permission.",
+      "codeRequired": "Enter the code from your authenticator app.",
+      "serverError": "The key could not be created. Please try again."
+    },
+    "secret": {
+      "label": "Integration key",
+      "warning": "Copy it now: it will not be shown again.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "The key could not be copied. Select it and copy it yourself.",
+      "done": "Done"
+    },
+    "revokeDialog": {
+      "heading": "Revoke integration key",
+      "body": "Revoke {{name}}? Systems using this key lose access at once. This cannot be undone.",
+      "confirm": "Revoke",
+      "revoking": "Revoking…",
+      "serverError": "The key could not be revoked. Please try again."
+    }
+  },
   "suggestions": {
     "suggest": "Suggest from posting",
     "running": "Reading the posting… this can take a minute",

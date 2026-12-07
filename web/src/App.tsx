@@ -26,6 +26,7 @@ import { TranslatePage } from './pages/TranslatePage';
 import { UserDetailsPage } from './pages/UserDetailsPage';
 import { UsersPage } from './pages/UsersPage';
 import { EngineProviderPage } from './pages/EngineProviderPage';
+import { IntegrationKeysPage } from './pages/IntegrationKeysPage';
 import { AuthLayout } from './shell/AuthLayout';
 import { AppFrame } from './shell/AppFrame';
 import { LanguagesProvider } from './i18n/LanguagesProvider';
@@ -128,6 +129,7 @@ function Screens() {
           <Route path="/languages" element={<LanguagesPage organizationName={state.user.organizationName} />} />
           <Route path="/languages/:tag" element={<TranslatePage />} />
           <Route path="/engine-provider" element={<EngineProviderPage />} />
+          <Route path="/integration-keys" element={<IntegrationKeysPage organizationName={state.user.organizationName} />} />
           <Route path="/security" element={<SecurityPage />} />
           <Route path="/positions" element={<PositionsPage organizationName={state.user.organizationName} role={state.user.role} />} />
           <Route path="/positions/new" element={<PositionFormPage />} />

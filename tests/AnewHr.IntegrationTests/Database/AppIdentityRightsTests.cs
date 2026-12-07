@@ -27,7 +27,8 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
     /// suggestion answers, suggestions and decisions, spec 0015's CV records, and spec 0016's assessments, rows, human verdicts
     /// and notes (its evidence table is ordinary: it is deleted with the CV it came from), and spec 0018's runs, suggestions,
     /// decisions, kit questions, removals, scorecards, findings and notes (its suggestion texts table is ordinary, as 0016's evidence),
-    /// and spec 0021's export details, and spec 0022's import details.
+    /// and spec 0021's export details, and spec 0022's import details, and spec 0023's key change and call records (the
+    /// keys table itself is ordinary: revoking updates it).
     /// </summary>
     private static readonly string[] AppendOnlyTables =
     [
@@ -37,7 +38,7 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         "match_assessments", "match_assessment_rows", "match_human_verdicts", "match_human_verdict_notes",
         "interview_question_runs", "interview_question_suggestions", "interview_question_decisions", "interview_kit_questions",
         "interview_kit_question_removals", "interview_scorecards", "interview_scorecard_findings", "interview_scorecard_notes",
-        "audit_export_details", "audit_import_details",
+        "audit_export_details", "audit_import_details", "integration_key_change_records", "integration_call_records",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -161,6 +162,13 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         await bed.StoreAsync(scorecard);
         await bed.StoreAsync(new ScorecardFinding(scorecard.Id, admin.TenantId, criterionId, 1, InterviewFinding.Met));
         await bed.StoreAsync(new ScorecardNote(scorecard.Id, admin.TenantId, criterionId, "Note written by a person."));
+
+        // Spec 0023: one key (an ordinary table), its creation record and one answered call.
+        var key = new IntegrationKey(Guid.CreateVersion7(), admin.TenantId, "ABCDEFGHJK01", new byte[32], "Reporting warehouse", true, false, admin.Id, Now, Now.AddDays(90));
+        await bed.StoreAsync(key);
+        await bed.StoreAsync(
+            new IntegrationKeyChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, key.Id, IntegrationKeyChangeKind.Created, Now),
+            new IntegrationCallRecord(Guid.CreateVersion7(), admin.TenantId, key.Id, Now, IntegrationList.Positions, null, 0));
     }
 
     [Fact]

@@ -147,4 +147,23 @@ public sealed partial class MaskedViewTests
             .ShouldBe(["CandidateSummaryView.Blocks.Item.Evidence.Evidence.HumanVerdict.ActorName"]);
         typeof(AnewHr.Application.Features.CandidateSummaries.CandidateSummaryView).GetProperties().Select(p => p.Name).ShouldNotContain("CandidateId");
     }
+
+    // Spec 0023, AC-4 (S2, S3): what another system reads holds ids, enums, dates and the position title only — no name, contact
+    // data, free text or engine output; the read port projects straight into these views.
+    [Fact]
+    public void The_integration_views_hold_exactly_their_listed_fields_and_nothing_named_like_personal_data()
+    {
+        typeof(AnewHr.Application.Features.IntegrationApi.IntegrationPositionView).GetProperties().Select(p => p.Name)
+            .ShouldBe(["BusinessId", "Title", "Status", "OpenedOn", "ClosedOn"], ignoreOrder: true);
+        typeof(AnewHr.Application.Features.IntegrationApi.IntegrationApplicationView).GetProperties().Select(p => p.Name)
+            .ShouldBe(["CandidateBusinessId", "Stage", "Status", "ArchiveReason", "AppliedOn", "InStageSince", "ArchivedOn"], ignoreOrder: true);
+        typeof(AnewHr.Application.Features.IntegrationApi.IntegrationApplicationView).GetProperties()
+            .Where(p => p.PropertyType == typeof(string)).Select(p => p.Name).ShouldBe(["CandidateBusinessId"], "no free text");
+        typeof(AnewHr.Application.Features.IntegrationApi.IntegrationPositionView).GetProperties()
+            .Where(p => p.PropertyType == typeof(string)).Select(p => p.Name).ShouldBe(["BusinessId", "Title"], ignoreOrder: true);
+        PersonalDataMembers(typeof(AnewHr.Application.Features.IntegrationApi.IntegrationPage<AnewHr.Application.Features.IntegrationApi.IntegrationApplicationView>)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(AnewHr.Application.Features.IntegrationApi.IntegrationPage<AnewHr.Application.Features.IntegrationApi.IntegrationPositionView>)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(IntegrationApplicationRow)).ShouldBeEmpty();
+        PersonalDataMembers(typeof(IntegrationPositionRef)).ShouldBeEmpty();
+    }
 }

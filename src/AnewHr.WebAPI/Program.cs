@@ -36,6 +36,10 @@ builder.Services.AddPersistenceServices(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddSingleton<IProductVersionProvider, AssemblyProductVersionProvider>();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+builder.Services.AddScoped<IIntegrationCredential, HttpIntegrationCredential>();
+
+// Spec 0023 (plan A-9): a key sent in the address is dropped before the host logs the request or anything reads it.
+builder.Services.AddSingleton<IHttpContextFactory>(services => new KeyAddressScrub(ActivatorUtilities.CreateInstance<DefaultHttpContextFactory>(services)));
 
 // Authentication only reads the access token; access decisions are made in the Application
 // pipeline (docs/security.md): a missing or invalid token simply means nobody is signed in.
@@ -44,6 +48,20 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     .Configure<AuthSettings, TimeProvider>((options, auth, timeProvider) =>
     {
         options.MapInboundClaims = false;
+        // Spec 0023 (AC-6): the integration API reads no staff token — a person's session never answers there, and its
+        // calls are decided from the key alone in the Application pipeline.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                if (HttpIntegrationCredential.IsIntegrationPath(context.Request.Path))
+                {
+                    context.NoResult();
+                }
+
+                return Task.CompletedTask;
+            },
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidIssuer = AuthSettings.Issuer,
