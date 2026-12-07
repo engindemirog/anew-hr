@@ -856,13 +856,33 @@
     candidate's business id, stage, Active / Archived, archive reason and dates — as spec 0021's export. The
     read port projects straight into these views (`MaskedViewTests`); applications whose candidate's retention
     ended are left out in the query. Keyset pages (1–100, default 50) with markers bound to their list.
-  - **Secrecy (AC-9):** a key in a query parameter is dropped by `KeyAddressScrub` (an `IHttpContextFactory`
-    decorator) before the host logs the request; the key text, its secret part and the commands and answers
-    that carry them override `ToString`; a Trace-level log capture over create, call, every 401 case and revoke
-    finds no key (`IntegrationKeySecrecyTests`). Each answered call appends one call record (key, time, list,
-    position, item count; no item or key text), saved before the page is sent; a refused call appends none.
+  - **Secrecy (AC-9):** `KeyAddressScrub` (an `IHttpContextFactory` decorator) rewrites the request before the
+    host logs "Request starting", before routing and MVC log route values and action arguments, and before
+    anything reads it (fix round 1, review L-2): on `/api/integration/` only the `pageSize` and `after` query
+    parameters are kept and every other one is dropped; on every path, a query parameter (name or value) or a
+    path segment holding the marker `anhr_` or a key's shape without it (12 + `_` + 43, standing alone) is
+    dropped (a parameter) or replaced by `redacted` (a segment). Each text is judged as sent and after each of
+    up to three percent-decodings; one that still decodes further is treated as a key (fail closed). The key
+    text, its secret part and the commands and answers that carry them override `ToString`; a Trace-level log
+    capture over create, call, every 401 case, revoke, a double-encoded marker, a key without its marker and a
+    key in a 404 integration route's path finds no key (`IntegrationKeySecrecyTests`, `KeyAddressScrubTests`).
+    Each answered call appends one call record (key, time, list, position, item count; no item or key text),
+    saved before the page is sent; a refused call appends none.
+  - **Kept apart, twice (fix round 1, review L-3):** should a staff principal ever be authenticated on an
+    integration request, the behaviour refuses it with the same 401 after the same hashing work, and the tenant
+    filter prefers the verified key's organization over the person's (`IntegrationTenantSourceTests`).
+  - **Keys stay revoked (fix round 1, review I-4):** the trigger `integration_keys_revocation_final` refuses, for
+    every identity, any change to a revoked key's row (clearing or moving `revoked_at` included) and the deletion
+    of any key row; revoking an active key is the one change allowed. (Its name is deliberately not
+    `<table>_append_only`, which would take the application identity's right to revoke.)
   - **Residuals:** a leaked key reads masked data until it expires or is revoked, from any address (B-175); the
-    rate limit is per process (B-177); refused calls are not limited (B-180); a screen for the call records is B-174.
+    rate limit is per process (B-177); refused calls of a verified key count on its limit, but calls refused as
+    unauthenticated (401) are not limited — B-180, a gate before public exposure together with B-9; a screen for
+    the call records is B-174. **A request line the server refuses before a request exists** (Kestrel's "bad
+    request": an invalid request target, a line over the size limit) is never seen by `KeyAddressScrub`; Kestrel
+    logs such a refusal at Debug, with the line's text only when its error details are on. Keep
+    `Microsoft.AspNetCore.Server.Kestrel` above Debug in production (the shipped configuration filters
+    `Microsoft.AspNetCore` to Warning).
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).

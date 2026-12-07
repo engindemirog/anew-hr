@@ -12,7 +12,7 @@ copy it then. It looks like this (the fixed marker `anhr_`, a 12-character publi
 characters of secret):
 
 ```
-anhr_7K2M9QXW4T1B_q0Zb3vX8sJ-4nYp2LwR6tUo9eA1cK5mH7dG3fV0iS8x
+anhr_7K2M9QXW4T1B_q0Zb3vX8sJ-4nYp2LwR6tUo9eA1cK5mH7dG3fV0iS8w
 ```
 
 The list shows only the public identifier (`7K2M9QXW4T1B…`), so a leaked key can be recognised and revoked.
@@ -34,12 +34,13 @@ Send the key in the `Authorization` header — nowhere else:
 ```
 GET /api/integration/v1/positions?pageSize=50 HTTP/1.1
 Host: hr.example.test
-Authorization: Bearer anhr_7K2M9QXW4T1B_q0Zb3vX8sJ-4nYp2LwR6tUo9eA1cK5mH7dG3fV0iS8x
+Authorization: Bearer anhr_7K2M9QXW4T1B_q0Zb3vX8sJ-4nYp2LwR6tUo9eA1cK5mH7dG3fV0iS8w
 ```
 
-A key in the address (`?key=…`) is ignored and dropped before anything is logged; the call is answered as having no
-key. The organization is always the key's: no header or parameter selects another one. A person's sign-in token
-is not accepted here, and a key is not accepted by the product's screens.
+A key in the address (`?key=…`, or a path segment) is ignored and removed before anything is logged; the call is
+answered as having no key (in the path: as a position not found). Only the `pageSize` and `after` query parameters
+are read; any other is dropped. The organization is always the key's: no header or parameter selects another one. A
+person's sign-in token is not accepted here, and a key is not accepted by the product's screens.
 
 Every answer, errors included, is `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 

@@ -93,9 +93,10 @@ asked, answered by the agent and written here, as ADR-0001 allows):
 - **Recorded (S6).** Every call that returns data appends one **integration call record**: the key, the time, which
   list was read, the position (for applications) and the number of items returned — no item, no business id, no key
   text. Creating and revoking a key each append one change record (actor, time, key, kind). Both are append-only;
-  nothing in them is updated or deleted. Refused calls are not recorded (they returned nothing); they are
-  rate-limited. The key list shows each key's **last used** time (its newest call record), or *Never*. There is no
-  screen for the call records yet (B-174).
+  nothing in them is updated or deleted. Refused calls are not recorded (they returned nothing); refused calls of a
+  verified key are rate-limited (they count on its limit); unverified ones (401) are B-180 (wording corrected in fix
+  round 1, R-08: no criterion changes). The key list shows each key's **last used** time (its newest call record), or
+  *Never*. There is no screen for the call records yet (B-174).
 - **Secret handling.** The key text never appears in a log line (any level), an error, a record, a list or any answer
   but the creating one; that answer is never cached. The check compares hashes in constant time. A failed check takes
   the same work whether or not the public identifier exists.
@@ -173,9 +174,12 @@ None left open.
     create another." / "En fazla 10 etkin anahtar olabilir. Yenisini oluşturmak için birini iptal edin.") · error with
     retry · no permission (every role but Administrator: the screen's no-permission message, no menu item).
   - Create dialog: form · field errors (name empty / too long / already used by an active key; no permission chosen;
-    code missing) · wrong code ("The code is not valid. Try the current code." / "Kod geçerli değil. Güncel kodu
-    deneyin.") · locked ("Too many attempts. Try again in 15 minutes." — spec 0004's lock text) · creating (buttons
-    disabled, a second press ignored) · limit reached meanwhile · server error · secret step (copy, copied).
+    code missing) · wrong code ("That code is not correct. Check the app and try again." / "Bu kod doğru değil.
+    Uygulamayı kontrol edip tekrar deneyin." — spec 0004's code step text) · locked ("Too many failed attempts.
+    Please try again later." / "Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin." — spec 0002's locked
+    message, as spec 0004's code step shows it; wording corrected in fix round 1, R-08: no criterion changes) ·
+    creating (buttons disabled, a second press ignored) · limit reached meanwhile · server error · secret step (copy,
+    copied).
   - Revoke dialog: confirm · revoking · already revoked meanwhile (the list reloads) · server error.
   - The integration API has no screen; its answers are Clarify's.
 - **Design reference.** `docs/brief/anew-hr-domain-brief.pdf` v1.0, §6, pp. 4–5. The brief draws no administration
