@@ -4,6 +4,7 @@ using AnewHr.Application.Common.Security;
 using AnewHr.Application.Common.Services;
 using AnewHr.Infrastructure;
 using AnewHr.Infrastructure.Security;
+using AnewHr.Infrastructure.Webhooks;
 using AnewHr.Persistence;
 using AnewHr.Persistence.Services;
 using AnewHr.WebAPI.Errors;
@@ -83,6 +84,16 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 WebApplication app = builder.Build();
 
 ILoggerFactory loggerFactory = app.Services.GetRequiredService<ILoggerFactory>();
+
+// Spec 0024: the loopback receiver admits https://localhost:{port} as a webhook destination — for a developer's machine
+// only. Anywhere else the start is refused, logged once at Critical (the setting's name, never an address), exit 1.
+if (app.Services.GetRequiredService<WebhookSettings>().LoopbackReceiverPort is not null && !app.Environment.IsDevelopment())
+{
+    loggerFactory.CreateLogger("AnewHr.Webhooks").LogCritical("{Setting} is set outside Development; the host does not start.", WebhookSettings.LoopbackReceiverPortKey);
+    await app.DisposeAsync();
+    return 1;
+}
+
 if (app.Configuration.GetValue(DatabaseMigrator.MigrateOnStartupKey, defaultValue: true))
 {
     // As the owner identity of ConnectionStrings:AnewHrMigrations only; without it nothing is migrated (spec 0012).

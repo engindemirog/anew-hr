@@ -46,6 +46,11 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IWebhookConnector, SocketWebhookConnector>();
         services.AddSingleton<IWebhookSender>(sp => new HttpWebhookSender(sp.GetRequiredService<WebhookDestinations>(), sp.GetRequiredService<IWebhookConnector>(), sp.GetService<WebhookTlsTrust>()));
         services.AddSingleton<IWebhookSecretSealer, AesGcmWebhookSecretSealer>();
+        services.AddSingleton<WebhookDispatcher>();
+        if (webhooks.WorkerEnabled)
+        {
+            services.AddHostedService<WebhookWorker>();
+        }
 
         // Spec 0015: CV files are read with managed code only and sealed under a subkey of Auth:SecretKey.
         services.AddSingleton<ICvTextExtractor, CvTextExtractor>();
