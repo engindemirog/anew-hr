@@ -751,6 +751,146 @@
     "PositionClosedOrFilled": "Pozisyon kapandı veya doldu",
     "Other": "Diğer"
   },
+  "webhooks": {
+    "nav": "Webhook'lar",
+    "heading": "Webhook'lar",
+    "introHeading": "Webhook'lar",
+    "intro": "Webhook'lar, bir başvuru eklendiğinde ya da aşaması değiştiğinde başka bir sisteme haber verir. Her mesaj yalnızca maskeli kimlikler taşır ve imzalıdır. Ağınızın içindeki adreslere izin verilmez.",
+    "add": "Uç nokta ekle",
+    "loading": "Webhook uç noktaları yükleniyor…",
+    "error": "Webhook uç noktaları yüklenemedi.",
+    "retry": "Tekrar dene",
+    "noPermission": "Webhook'ları yalnızca Yöneticiler yönetebilir.",
+    "empty": "Henüz webhook uç noktası yok.",
+    "limit": "En fazla {{max}} uç nokta olabilir. Yenisini eklemek için birini silin.",
+    "caption": "{{organization}} webhook uç noktaları",
+    "column": {
+      "name": "Ad",
+      "address": "Adres",
+      "events": "Olaylar",
+      "created": "Oluşturuldu",
+      "lastDelivery": "Son gönderim",
+      "status": "Durum",
+      "actions": "İşlemler"
+    },
+    "createdBy": "{{name}} tarafından",
+    "changedBy": "{{name}} tarafından, {{date}}",
+    "none": "Yok",
+    "event": {
+      "ApplicationCreated": "Başvuru eklendi",
+      "ApplicationStageChanged": "Aşama değişti"
+    },
+    "status": {
+      "Active": "Etkin",
+      "Disabled": "Devre dışı",
+      "Deleted": "Silindi"
+    },
+    "delivery": {
+      "Delivered": "Teslim edildi",
+      "Pending": "Bekliyor",
+      "Failed": "Başarısız",
+      "Cancelled": "İptal edildi"
+    },
+    "outcome": {
+      "Delivered": "Teslim edildi",
+      "HttpStatus": "Hata ile yanıtladı",
+      "TimedOut": "Zaman aşımı",
+      "ConnectionFailed": "Bağlantı kurulamadı",
+      "TlsFailed": "TLS hatası",
+      "AddressNotAllowed": "Adrese izin verilmiyor",
+      "RedirectNotFollowed": "Yönlendirme izlenmedi",
+      "BodyTooLarge": "Gönderilmedi",
+      "SecretUnreadable": "Gönderilmedi"
+    },
+    "deliveries": "Gönderimler",
+    "deliveriesLabel": "{{name}} gönderimleri",
+    "disable": "Devre dışı bırak",
+    "disableLabel": "{{name}} uç noktasını devre dışı bırak",
+    "enable": "Etkinleştir",
+    "enableLabel": "{{name}} uç noktasını etkinleştir",
+    "delete": "Sil",
+    "deleteLabel": "{{name}} uç noktasını sil",
+    "registered": "{{name}} eklendi.",
+    "disabled": "{{name}} devre dışı bırakıldı.",
+    "enabled": "{{name}} etkinleştirildi.",
+    "deleted": "{{name}} silindi.",
+    "changedMeanwhile": "Bu uç nokta zaten değiştirilmişti. Liste güncel.",
+    "dialog": {
+      "heading": "Webhook uç noktası ekle",
+      "name": "Ad",
+      "address": "Adres (https)",
+      "addressHint": "https:// ile başlamalıdır.",
+      "events": "Olaylar",
+      "code": "Doğrulama kodu",
+      "codeHint": "Doğrulama uygulamanızdaki güncel kod.",
+      "notice": "Olaylar bu üründen yukarıdaki adrese gider. Yalnızca maskeli kimlikler taşırlar; alıcı onları kendi kurallarına göre saklar.",
+      "add": "Ekle",
+      "checking": "Adres denetleniyor…",
+      "nameRequired": "Bir ad girin.",
+      "nameTooLong": "Ad çok uzun: en fazla 100 karakter.",
+      "nameLineBreak": "Ad tek satıra sığmalıdır.",
+      "nameTaken": "Başka bir uç noktanın adı zaten bu.",
+      "addressRequired": "Bir adres girin.",
+      "addressTooLong": "Adres çok uzun: en fazla 2048 karakter.",
+      "addressNotHttps": "Adres https:// ile başlamalıdır.",
+      "addressInvalid": "Bu geçerli bir adres değil.",
+      "addressUserInfo": "Adres kullanıcı adı ya da parola içermemelidir.",
+      "addressFragment": "Adres # ile başlayan bir bölüm içermemelidir.",
+      "addressNotAllowed": "Bu adrese izin verilmiyor: herkese açık bir internet adresi değil.",
+      "hostNotFound": "Adresin sunucusu bulunamadı.",
+      "eventRequired": "En az bir olay seçin.",
+      "codeRequired": "Doğrulama uygulamanızdaki kodu girin.",
+      "serverError": "Uç nokta eklenemedi. Lütfen tekrar deneyin."
+    },
+    "secret": {
+      "label": "İmzalama anahtarı",
+      "warning": "Şimdi kopyalayın: bir daha gösterilmeyecek. Alıcı her mesajın imzasını bununla denetler.",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "copyFailed": "Anahtar kopyalanamadı. Seçip kendiniz kopyalayın.",
+      "done": "Tamam"
+    },
+    "disableDialog": {
+      "heading": "Webhook uç noktasını devre dışı bırak",
+      "body": "{{name}} devre dışı bırakılsın mı? Ona yeni olay gönderilmez ve bekleyen gönderimler iptal edilir.",
+      "confirm": "Devre dışı bırak",
+      "working": "Devre dışı bırakılıyor…",
+      "serverError": "Uç nokta devre dışı bırakılamadı. Lütfen tekrar deneyin."
+    },
+    "enableDialog": {
+      "heading": "Webhook uç noktasını etkinleştir",
+      "body": "{{name}} etkinleştirilsin mi? Bundan sonraki olaylar ona gönderilir; kaçırılanlar gönderilmez.",
+      "confirm": "Etkinleştir",
+      "working": "Etkinleştiriliyor…",
+      "serverError": "Uç nokta etkinleştirilemedi. Lütfen tekrar deneyin."
+    },
+    "deleteDialog": {
+      "heading": "Webhook uç noktasını sil",
+      "body": "{{name}} silinsin mi? İmzalama anahtarı yok edilir ve bekleyen gönderimler iptal edilir. Bu işlem geri alınamaz.",
+      "confirm": "Sil",
+      "working": "Siliniyor…",
+      "serverError": "Uç nokta silinemedi. Lütfen tekrar deneyin."
+    },
+    "log": {
+      "heading": "Gönderim kaydı",
+      "back": "Webhook'lara dön",
+      "loading": "Gönderim kaydı yükleniyor…",
+      "error": "Gönderim kaydı yüklenemedi.",
+      "notFound": "Bu webhook uç noktası bulunamadı.",
+      "empty": "Henüz gönderim yok.",
+      "caption": "{{name}} için en yeni {{count}} gönderim",
+      "column": {
+        "event": "Olay",
+        "happened": "Gerçekleşti",
+        "status": "Durum",
+        "attempts": "Deneme",
+        "lastOutcome": "Son sonuç"
+      },
+      "nextAttempt": "Sonraki deneme {{time}}",
+      "statusCode": "HTTP {{code}}",
+      "note": "Mesaj içerikleri burada tutulmaz."
+    }
+  },
   "engineProvider": {
     "nav": "Motor sağlayıcısı",
     "heading": "Motor sağlayıcısı",

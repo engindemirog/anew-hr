@@ -147,3 +147,14 @@ export function KeyIcon() {
     </Icon>
   );
 }
+
+/** Spec 0024: webhooks — a message leaving along an arrow to another system. */
+export function WebhookIcon() {
+  return (
+    <Icon>
+      <circle cx="6" cy="12" r="3" />
+      <path d="M9 12h10" />
+      <path d="M15 8l4 4-4 4" />
+    </Icon>
+  );
+}

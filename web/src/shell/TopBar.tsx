@@ -36,6 +36,8 @@ export function TopBar({ user, menuOpen, menuControls, menuButtonRef, onMenuTogg
         ? t('engineProvider.nav')
       : pathname.startsWith('/integration-keys')
         ? t('integrationKeys.nav')
+      : pathname.startsWith('/webhooks')
+        ? t('webhooks.nav')
       : pathname.startsWith('/security')
         ? t('nav.security')
         : /^\/positions\/[^/]+\/(pipeline|compare)$/.test(pathname) || pathname.startsWith('/applications')

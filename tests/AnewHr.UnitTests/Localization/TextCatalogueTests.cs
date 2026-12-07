@@ -202,4 +202,50 @@ public sealed class TextCatalogueTests
             group.ShouldContain($"integrationKeys.status.{status}");
         }
     }
+
+    /// <summary>
+    /// Spec 0024 (plan A-7): the webhook texts sit together right after the archive reasons, before the engine provider texts,
+    /// use strict placeholders only and are all in the bundled Turkish; every event, endpoint status, delivery status and
+    /// outcome has its text.
+    /// </summary>
+    [Fact]
+    public void S0024_the_webhook_texts_follow_the_archive_reasons_before_the_engine_provider_with_strict_placeholders_only()
+    {
+        string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
+        string[] group = [.. keys.Where(k => k.StartsWith("webhooks.", StringComparison.Ordinal))];
+
+        group.Length.ShouldBeGreaterThan(100);
+        group[0].ShouldBe("webhooks.nav");
+        int first = Array.IndexOf(keys, group[0]);
+        keys[first..(first + group.Length)].ShouldBe(group, "the spec's keys are listed together");
+        keys[first - 1].ShouldStartWith("archiveReason.");
+        keys[first + group.Length].ShouldStartWith("engineProvider.");
+        IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
+        IReadOnlyDictionary<string, string> turkish = new AnewHr.Infrastructure.Localization.EmbeddedBundledTexts().For("tr")!;
+        foreach (string key in group)
+        {
+            System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
+            turkish[key].ShouldNotBeNullOrWhiteSpace(key);
+        }
+
+        foreach (string type in Enum.GetNames<AnewHr.Domain.Integrations.WebhookEventType>())
+        {
+            group.ShouldContain($"webhooks.event.{type}");
+        }
+
+        foreach (string status in Enum.GetNames<AnewHr.Domain.Integrations.WebhookEndpointStatus>())
+        {
+            group.ShouldContain($"webhooks.status.{status}");
+        }
+
+        foreach (string status in Enum.GetNames<AnewHr.Domain.Integrations.WebhookDeliveryStatus>())
+        {
+            group.ShouldContain($"webhooks.delivery.{status}");
+        }
+
+        foreach (string outcome in Enum.GetNames<AnewHr.Domain.Integrations.WebhookOutcome>())
+        {
+            group.ShouldContain($"webhooks.outcome.{outcome}");
+        }
+    }
 }
