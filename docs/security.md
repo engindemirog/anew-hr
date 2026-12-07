@@ -566,8 +566,10 @@
   given and rendered **as text only**: React escapes them, there is no `dangerouslySetInnerHTML` (an
   ESLint rule refuses it) and no `<Trans>` with markup. The server checks the length (at most 1000)
   and that the placeholders equal those of the English original.
-- **Logs** contain no personal data; candidates appear by business id (`A-NNNN`) only. The audit
-  log (S6) is separate from application logs.
+- **Logs** contain no personal data; candidates, applications and positions appear by internal id (GUID) only —
+  never by name or business id (plan 0024, fix round 1). The framework's file-result line still names a download
+  (`A-NNNN-cv.docx`, `<position id>_<date>.csv`) at Information (B-198). The audit log (S6) is separate from
+  application logs.
 
 ## AuthN / AuthZ
 - **Staff (spec 0002):** e-mail + password; one login per e-mail across the installation.
@@ -753,7 +755,7 @@
   - **No free text or personal data in an entry:** ids, the candidate business id (a `CHECK` against
     `^A-[0-9]{4,10}$`), action, stages, reason and time. The rationale is user content: kept in its own
     row, never logged (requests, commands and views override `ToString`), rendered as a text node. The
-    decision log line names the candidate by business id only.
+    decision log line names the application by internal id only.
   - **Masking (S2):** the pipeline and application views carry the business id and "masked" only;
     moving to *Interview* unmasks nothing. `MaskedViewTests` covers the new views (the history's actor
     is a member of staff, allowed by name).
@@ -790,7 +792,7 @@
     candidate or stage) with `audit_export_details` (rows written and left out, each 0–500, database-checked;
     append-only by trigger) is saved before the file is returned; a failed save sends no file. The answer is
     `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`, an attachment named
-    `<position id>_<UTC date>.csv`; the log line names the position by business id and the two counts only,
+    `<position id>_<UTC date>.csv`; the log line names the position by internal id and the two counts only,
     and the command and its answer override `ToString` (no bytes, no title). **Residuals:** once downloaded
     the file is outside the system's access rules and retention (the dialog says so); the position title is
     exported as written; the export is not rate-limited beyond the API's limits.
@@ -909,9 +911,10 @@
   - **Destinations (SSRF, AC-2):** `https://` only, no user information or fragment, at most 2048 characters.
     `DestinationPolicy` refuses every non-public IPv4 and IPv6 range (0/8, 10/8, 100.64/10, 127/8, 169.254/16,
     172.16/12, 192.0.0/24, 192.0.2/24, 192.168/16, 198.18/15, 198.51.100/24, 203.0.113/24, 224/4, 240/4; `::`,
-    `::1`, `100::/64`, `2001:db8::/32`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`), judges an IPv6 address
-    that embeds an IPv4 one (mapped, compatible, NAT64) by that IPv4 address, refuses the 6to4 and Teredo prefixes,
-    and refuses `localhost` and `*.localhost` without resolving. A name is resolved (at most 5 s) and refused when
+    `::1`, `100::/64`, `64:ff9b:1::/48` (local-use NAT64, refused whatever it embeds), `2001:db8::/32`,
+    `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`), judges an IPv6 address that embeds an IPv4 one (mapped,
+    compatible, the well-known NAT64 prefix `64:ff9b::/96`) by that IPv4 address, refuses the 6to4 and Teredo
+    prefixes, and refuses `localhost` and `*.localhost` without resolving. A name is resolved (at most 5 s) and refused when
     **any** of its addresses is. The check runs at adding and enabling (400 `webhooks.address-not-allowed` /
     `webhooks.host-not-found`) and again **inside the sender's `ConnectCallback` before every connection**, which
     connects the socket to the very `IPAddress` that passed (no second resolution to race: DNS rebinding,
@@ -927,14 +930,22 @@
     (`MaxResponseDrainSize = 0`, headers capped at 16 KB).
   - **Delivery bounds (AC-5, AC-6):** 5 s to connect, 10 s per attempt; retries after 1 min, 5 min, 30 min, 2 h and
     6 h, then *Failed*; 60 attempts per endpoint per minute across processes; 8 endpoints in parallel per process.
-    Claims carry a 2-minute lease and a token; a stale worker's finish never overwrites a newer claim.
+    Claims carry a 2-minute lease and a token; a stale worker's finish never overwrites a newer claim, and an
+    attempt is sent only while its lease outlasts one more attempt. **Fairness across organizations:** a claim
+    serves each organization's ready endpoints in turns, the least recently served first and every organization's
+    first turn before any second; while more than one organization has deliveries ready, one holds at most 2 lanes
+    (held deliveries in any process count); an endpoint whose last attempt timed out gets 1 delivery per pass. A
+    slow receiver therefore cannot hold the lanes another organization needs. An attempt in flight when its
+    endpoint is disabled or deleted is counted on the cancelled delivery. The database refuses to delete an
+    endpoint or a delivery for every identity (trigger); the product marks them instead.
   - **Secrecy (AC-9):** the sender logs nothing and uses no client factory or logging handler (architecture test);
     the dispatcher logs ids, outcomes and status codes only; the address's query string is never logged, shown again
     or answered (the list shows `?…`); every request, answer and view that holds an address, code or secret
     overrides `ToString`. A Trace-level capture over adding, a refused address, delivered, failed, redirected and
     refused attempts, disabling, enabling and deleting finds no secret, sealed value, query string or business id
     in any log line, answer or record (`WebhookSecrecyTests`).
-  - **Development receiver:** `Webhooks:Development:LoopbackReceiverPort` admits exactly `https://localhost:<port>`,
+  - **Development receiver:** `Webhooks:Development:LoopbackReceiverPort` admits exactly `https://localhost:<port>`
+    (the name `localhost` or `localhost.`, any case; never a name under it),
     honoured only in Development; the product refuses to start with it set in any other environment.
   - **Residuals:** a send in flight when an endpoint is disabled may still complete (it started before the disable
     committed); delivery is at least once and unordered (the receiver dedupes by `Anew-Webhook-Id`); the receiver

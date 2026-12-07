@@ -177,7 +177,7 @@ Stages are `Screening`, `Interview`, `Offer`, `Outcome`; `occurred_at` is UTC to
 
 Compute the HMAC-SHA256 of the timestamp header, a full stop and the **raw body bytes as received** (not re-encoded
 JSON), keyed with the secret's text (UTF-8); compare it with the header in fixed time; refuse a timestamp more than
-a few minutes from your clock. With the secret above, timestamp `1796635800` and the body above, the header is:
+5 minutes from your clock. With the secret above, timestamp `1796635800` and the body above, the header is:
 
 ```
 Anew-Webhook-Signature: v1=6259ef565e174004bc79dd8d664dcc20e50a5b7544a8d382991d3960a318627c

@@ -64,7 +64,7 @@ asked, answered by the agent and written here, as ADR-0001 allows):
   `fc00::/7` (unique local, including the metadata address `fd00:ec2::254`), `fe80::/10`, `fec0::/10`, `ff00::/8`; and
   an IPv6 address that embeds an IPv4 one — IPv4-mapped `::ffff:0:0/96`, IPv4-compatible `::/96`, NAT64
   `64:ff9b::/96` — is judged by the IPv4 address it embeds; the tunnel prefixes 6to4 `2002::/16` and Teredo
-  `2001::/32` are refused outright (their embedded address is not worth parsing for a receiver). **At send time** the host is resolved again and every resolved address is checked again before
+  `2001::/32` are refused outright (their embedded address is not worth parsing for a receiver), and so is the local-use NAT64 prefix `64:ff9b:1::/48` (RFC 8215; R-08 wording, review round 1 L-4 — agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-07: a refused range added only strengthens AC-2). **At send time** the host is resolved again and every resolved address is checked again before
   connecting, and the connection goes to the address that was checked — so a name that later points inside the
   network (DNS rebinding) is refused at that attempt, recorded as *Address not allowed*. **No redirect is followed**: a
   `3xx` answer is a failed attempt. No proxy is used for these calls (a proxy would connect to the name itself, after
