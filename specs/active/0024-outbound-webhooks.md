@@ -112,7 +112,13 @@ asked, answered by the agent and written here, as ADR-0001 allows):
     over about 9 hours — then it is *Failed* and never sent again.
   - **Volume bounds:** at most 60 attempts per minute per endpoint (beyond that, deliveries wait for the next minute,
     they do not fail); endpoints are worked independently, so a slow or failing endpoint never delays another's
-    deliveries.
+    deliveries. How (R-08 wording, plan A-20 — agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-07; precise, AC-6
+    unchanged): an endpoint is worked by **one lane at a time across every process**; an organization holds **at most
+    2 lanes at any time**, counted across every process, with no exception (a lone organization uses at most 2);
+    endpoints take turns, the least recently served first; an endpoint whose last attempt timed out takes 1 delivery
+    per pass. So one slow endpoint holds one lane, and every other endpoint — of its own organization (the second lane,
+    in turns) or of another (lanes of its own) — is served meanwhile; only when both of an organization's lanes are
+    held by slow endpoints do its other endpoints wait for one of them, never for another organization's.
 - **Disable, enable, delete.** *Disable* (after a confirmation): no new event is queued for the endpoint, and its
   waiting deliveries are *Cancelled* (never sent). *Enable* (with a fresh code): events are queued again from then on;
   nothing missed meanwhile is sent. *Delete* (after a confirmation, cannot be undone): as disable, and its signing
@@ -278,7 +284,8 @@ None left open.
 - **Depends on:** specs 0004 (code, lock), 0005 (Administrators, table, dialog), 0006 (texts), 0010 (adding an
   application), 0011 and 0020 (moves, bulk move), 0012 (identities), 0013 (sealing with a derived subkey), 0022
   (import) shipped; spec 0023 merged (above).
-- **Limits:** 5 endpoints (not deleted) per organization; 60 attempts per minute per endpoint; 6 attempts per delivery
+- **Limits:** 5 endpoints (not deleted) per organization; 60 attempts per minute per endpoint; one lane per endpoint
+  and 2 lanes per organization at any time, across every process (A-20); 6 attempts per delivery
   over about 9 hours; 10 seconds per attempt; bodies of at most 16 KB; addresses of at most 2048 characters; 100
   deliveries shown per endpoint.
 - **Residuals (stated, accepted):** once delivered, an event is in another system (the dialog says so); an event of an

@@ -123,9 +123,10 @@ Each module is a folder under `Application/Features/` (and matching Domain/Persi
   the endpoints `FOR SHARE`), so an action that rolls back queues nothing. `WebhookWorker` (a hosted service, a
   `PeriodicTimer` of 5 s on `TimeProvider`; `Webhooks:Worker:Enabled`, default on) runs `WebhookDispatcher` passes:
   claims under a transaction-scoped advisory lock with a 2-minute lease and a token (at most 8 endpoints and 10
-  deliveries per endpoint per pass, 60 attempts per endpoint per minute counted from the shared attempt records and the
-  held leases; endpoints taken in turns per organization, least recently served first, at most 2 lanes per organization
-  while another has deliveries ready, 1 delivery per pass after a timeout), the sends outside any transaction in one
+  deliveries per endpoint per pass, 60 attempts per endpoint per minute counted from the shared attempt records; an
+  endpoint with a held delivery claimed by no other lane in any process; at most 2 lanes per organization at any time
+  across every process, with no exception; endpoints taken in turns per organization, least recently served first,
+  1 delivery per pass after a timeout), the sends outside any transaction in one
   lane per endpoint (each only while its lease outlasts one more attempt), and a finish that applies only while the
   token still holds.
   Any number of processes may run it. Engine evaluation keeps B-4 open.

@@ -931,11 +931,15 @@
   - **Delivery bounds (AC-5, AC-6):** 5 s to connect, 10 s per attempt; retries after 1 min, 5 min, 30 min, 2 h and
     6 h, then *Failed*; 60 attempts per endpoint per minute across processes; 8 endpoints in parallel per process.
     Claims carry a 2-minute lease and a token; a stale worker's finish never overwrites a newer claim, and an
-    attempt is sent only while its lease outlasts one more attempt. **Fairness across organizations:** a claim
-    serves each organization's ready endpoints in turns, the least recently served first and every organization's
-    first turn before any second; while more than one organization has deliveries ready, one holds at most 2 lanes
-    (held deliveries in any process count); an endpoint whose last attempt timed out gets 1 delivery per pass. A
-    slow receiver therefore cannot hold the lanes another organization needs. An attempt in flight when its
+    attempt is sent only while its lease outlasts one more attempt. **Lanes and fairness (plan A-20):** an
+    endpoint is worked by one lane at a time across every process (an endpoint with any unexpired held delivery is
+    claimed by no one else); an organization holds at most 2 lanes at any time, counted across every process (its
+    endpoints busy in the claiming process or held anywhere), with **no exception** — a lone organization also uses
+    at most 2 lanes, so its backlog drains through 2 lanes even when every other lane is idle. Ready endpoints take
+    turns, the least recently served first and every organization's first turn before any second; an endpoint whose
+    last attempt timed out gets 1 delivery per pass. One organization's slow receivers therefore hold at most 2
+    lanes, and an organization arriving later is served in the next pass while lanes are free. A claim left by a
+    stopped process still counts as a lane until its 2-minute lease runs out. An attempt in flight when its
     endpoint is disabled or deleted is counted on the cancelled delivery. The database refuses to delete an
     endpoint or a delivery for every identity (trigger); the product marks them instead.
   - **Secrecy (AC-9):** the sender logs nothing and uses no client factory or logging handler (architecture test);
