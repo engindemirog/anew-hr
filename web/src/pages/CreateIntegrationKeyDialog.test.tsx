@@ -107,8 +107,8 @@ describe('Create integration key (spec 0023, AC-1, AC-9, AC-10)', () => {
 
   it.each([
     ['', 'Enter the code from your authenticator app.'],
-    ['000000', 'The code is not valid. Try the current code.'],
-    ['999999', 'Too many attempts. Try again in 15 minutes.'],
+    ['000000', 'That code is not correct. Check the app and try again.'],
+    ['999999', 'Too many failed attempts. Please try again later.'],
   ])('announces a missing, wrong or locked code (%j) and clears the field', async (code, text) => {
     const { user, dialog } = await openCreate();
 
@@ -131,11 +131,11 @@ describe('Create integration key (spec 0023, AC-1, AC-9, AC-10)', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Pozisyonları okuma' }));
     await user.type(within(dialog).getByLabelText('Doğrulama kodu'), '000000');
     await user.click(within(dialog).getByRole('button', { name: 'Oluştur' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Kod geçerli değil. Güncel kodu deneyin.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bu kod doğru değil. Uygulamayı kontrol edip tekrar deneyin.');
 
     await user.type(within(dialog).getByLabelText('Doğrulama kodu'), '999999');
     await user.click(within(dialog).getByRole('button', { name: 'Oluştur' }));
-    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.'));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Çok fazla başarısız deneme. Lütfen daha sonra tekrar deneyin.'));
     expect(missingKeys).toEqual([]);
   });
 

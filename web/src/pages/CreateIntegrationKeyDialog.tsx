@@ -103,8 +103,8 @@ export function CreateIntegrationKeyDialog({ maxActive, onClose, onCreated, onRe
 
   const failureText = failure && {
     'code-required': t('integrationKeys.dialog.codeRequired'),
-    'invalid-code': t('integrationKeys.dialog.invalidCode'),
-    locked: t('integrationKeys.dialog.locked'),
+    'invalid-code': t('secondFactor.invalidCode'),
+    locked: t('signIn.locked'),
     limit: t('integrationKeys.limit', { max: maxActive }),
     server: t('integrationKeys.dialog.serverError'),
   }[failure.kind];

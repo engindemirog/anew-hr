@@ -51,6 +51,9 @@ describe('Revoke integration key (spec 0023, AC-2, AC-10)', () => {
     expect(within(row).getByText('by Ada Admin, Dec 7, 2026')).toBeInTheDocument();
     expect(within(row).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('Reporting warehouse was revoked.').closest('[role="status"]')).not.toBeNull();
+    // Fix round 1 (VERIFY F-4): the row's Revoke left with the row; focus goes to the page heading, not the body.
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Integration keys' })).toHaveFocus());
+    expect(document.body).not.toHaveFocus();
   });
 
   it('while revoking, shows Revoking…, disables both buttons, ignores Escape and a second press', async () => {
@@ -81,6 +84,7 @@ describe('Revoke integration key (spec 0023, AC-2, AC-10)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('This key had already been revoked. The list is up to date.').closest('[role="status"]')).not.toBeNull();
     expect(await screen.findByText('by Ali Admin, Dec 7, 2026')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Integration keys' })).toHaveFocus());
   });
 
   it('announces a server error and keeps the dialog', async () => {

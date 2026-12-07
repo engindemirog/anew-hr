@@ -23,6 +23,8 @@ export function IntegrationKeysPage({ organizationName }: { organizationName: st
   const [open, setOpen] = useState<Open>();
   const [message, setMessage] = useState<{ text: string; at: number }>();
   const shown = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [focusHeading, setFocusHeading] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -43,10 +45,16 @@ export function IntegrationKeysPage({ organizationName }: { organizationName: st
     };
   }, [api, attempt]);
 
+  // Fix round 1 (VERIFY F-4): after the revoke dialog has returned focus to its opener, that Revoke button leaves with
+  // its row (revoked, or already revoked meanwhile); focus goes to the page heading instead of the body.
+  useEffect(() => {
+    if (focusHeading > 0) headingRef.current?.focus();
+  }, [focusHeading]);
+
   const reload = () => setAttempt((value) => value + 1);
   const announce = (text: string) => setMessage((previous) => ({ text, at: (previous?.at ?? 0) + 1 }));
   const day = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(iso));
-  const moment = (iso: string) => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  const time = (iso: string) => new Intl.DateTimeFormat(i18n.language, { timeStyle: 'short' }).format(new Date(iso));
 
   const view = state.kind === 'loaded' ? state.view : undefined;
   const full = view !== undefined && activeCount(view) >= view.maxActive;
@@ -54,7 +62,9 @@ export function IntegrationKeysPage({ organizationName }: { organizationName: st
   return (
     <section aria-labelledby="integration-keys-heading" className="page integration-keys-page">
       <div className="page-heading-row">
-        <h2 id="integration-keys-heading">{t('integrationKeys.heading')}</h2>
+        <h2 id="integration-keys-heading" tabIndex={-1} ref={headingRef}>
+          {t('integrationKeys.heading')}
+        </h2>
       </div>
       <div role="status" aria-live="polite" className="page-status" data-state={state.kind}>
         {state.kind === 'loading' && <p className="state-card">{t('integrationKeys.loading')}</p>}
@@ -143,7 +153,16 @@ export function IntegrationKeysPage({ organizationName }: { organizationName: st
                       <span className="integration-key-who">{t('integrationKeys.createdBy', { name: key.createdByName })}</span>
                     </td>
                     <td>{day(key.expiresAt)}</td>
-                    <td>{key.lastUsedAt ? moment(key.lastUsedAt) : t('integrationKeys.never')}</td>
+                    <td>
+                      {key.lastUsedAt ? (
+                        <>
+                          <span className="integration-key-when">{day(key.lastUsedAt)}</span>
+                          <span className="integration-key-when">{time(key.lastUsedAt)}</span>
+                        </>
+                      ) : (
+                        t('integrationKeys.never')
+                      )}
+                    </td>
                     <td>
                       <IntegrationKeyStatusBadge status={key.status} />
                       {key.status === 'Revoked' && key.revokedAt && key.revokedByName && (
@@ -187,11 +206,13 @@ export function IntegrationKeysPage({ organizationName }: { organizationName: st
           onRevoked={() => {
             setOpen(undefined);
             announce(t('integrationKeys.revoked', { name: open.key.name }));
+            setFocusHeading((value) => value + 1);
             reload();
           }}
           onAlreadyRevoked={() => {
             setOpen(undefined);
             announce(t('integrationKeys.alreadyRevoked'));
+            setFocusHeading((value) => value + 1);
             reload();
           }}
         />

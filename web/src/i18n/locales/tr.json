@@ -876,8 +876,6 @@
       "nameTaken": "Bu ada sahip etkin bir anahtar zaten var.",
       "permissionRequired": "En az bir izin seçin.",
       "codeRequired": "Doğrulama uygulamanızdaki kodu girin.",
-      "invalidCode": "Kod geçerli değil. Güncel kodu deneyin.",
-      "locked": "Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.",
       "serverError": "Anahtar oluşturulamadı. Lütfen tekrar deneyin."
     },
     "secret": {

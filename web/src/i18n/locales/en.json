@@ -876,8 +876,6 @@
       "nameTaken": "An active key already has this name.",
       "permissionRequired": "Choose at least one permission.",
       "codeRequired": "Enter the code from your authenticator app.",
-      "invalidCode": "The code is not valid. Try the current code.",
-      "locked": "Too many attempts. Try again in 15 minutes.",
       "serverError": "The key could not be created. Please try again."
     },
     "secret": {

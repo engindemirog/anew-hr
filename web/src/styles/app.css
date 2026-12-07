@@ -4124,18 +4124,36 @@ a.button-secondary:hover {
   font-family: var(--font-mono);
 }
 
+/* A permission's name wraps between its words (fix round 1, VERIFY Info-5); each permission keeps its own line. */
 .integration-key-permissions {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* A date or a time stays on one line; who created or revoked a key, under its date or pill, wraps between words. */
+.integration-key-when {
+  display: block;
   white-space: nowrap;
 }
 
-/* Who created or revoked a key, under its date or pill. */
-.integration-key-when,
 .integration-key-who {
   display: block;
-  white-space: nowrap;
+}
+
+/* Eight columns: from 768 px (the sidebar shown) the gaps between columns are the narrow-screen 12 px, the card's outer
+   edges keep 24 px, so at 1440 px every column, Revoke included, fits the card without the table's own scroll
+   (fix round 1, VERIFY Info-5). Narrower, the table scrolls inside its card as the Users table does. */
+@media (min-width: 768px) {
+  .integration-keys-table th:not(:first-child),
+  .integration-keys-table td:not(:first-child) {
+    padding-left: var(--space-3);
+  }
+
+  .integration-keys-table th:not(:last-child),
+  .integration-keys-table td:not(:last-child) {
+    padding-right: var(--space-3);
+  }
 }
 
 .integration-key-who {

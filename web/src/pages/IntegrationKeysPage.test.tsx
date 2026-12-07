@@ -93,6 +93,9 @@ describe('Integration keys screen (spec 0023, AC-1, AC-2, AC-7, AC-10)', () => {
     expect(within(active).getByText('by Ada Admin')).toBeInTheDocument();
     expect(within(active).getByText('Active')).toHaveClass('status-badge', 'integration-key-status-Active');
     expect(within(active).getByText(/Dec 6, 2026/)).toBeInTheDocument();
+    // Fix round 1 (VERIFY Info-5): last used is a date line and a time line, each kept whole, never five broken lines.
+    const lastUsed = active.querySelectorAll('td')[5];
+    expect([...lastUsed.querySelectorAll('.integration-key-when')].map((line) => line.textContent)).toEqual(['Dec 6, 2026', new Intl.DateTimeFormat('en', { timeStyle: 'short' }).format(new Date('2026-12-06T14:30:00Z'))]);
     expect(within(active).getByRole('button', { name: 'Revoke Reporting warehouse' })).toHaveTextContent('Revoke');
 
     const expired = rowOf('Old payroll bridge');
