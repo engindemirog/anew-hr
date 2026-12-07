@@ -1,6 +1,6 @@
 # Spec 0024 — Outbound webhooks for application events
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: agent (delegated by Engin Demiroğ, ADR-0001), 2026-12-07
 - Mode: lite
 - Plan: `specs/plans/0024-plan.md`
