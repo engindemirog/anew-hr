@@ -54,7 +54,7 @@ public sealed class SecuredRequestAuthorizationBehaviorTests
         where TRequest : IRequest<string>
     {
         bool reached = false;
-        var behavior = new SecuredRequestAuthorizationBehavior<TRequest, string>(user, store, Clock);
+        var behavior = new SecuredRequestAuthorizationBehavior<TRequest, string>(user, store, new IntegrationCaller(), Clock);
         try
         {
             await behavior.Handle(request, _ => { reached = true; return Task.FromResult("handled"); }, TestContext.Current.CancellationToken);

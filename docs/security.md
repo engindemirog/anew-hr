@@ -646,7 +646,9 @@
   (backlog B-1, recommended: form + one-time magic link, no password).
 - **Default deny:** every command/query declares its roles/operation claims (`ISecuredRequest`);
   an architecture test fails on a handler that declares none. Explicitly marked anonymous
-  endpoints (application form, login) are the only exception.
+  endpoints (application form, login) are the only exception. Since spec 0023 an integration request
+  (`IIntegrationRequest`) is the third kind: it declares one permission and is answered to an integration
+  key only, never to a person's session (Integration keys and API, below).
 - Authorization is enforced in the **Application pipeline** by our own
   `SecuredRequestAuthorizationBehavior`: no session → 401, role not listed → 403, neither secured nor
   anonymous → refused. **No role is a superuser**: nArchitecture `AuthorizationBehavior` (which lets
@@ -824,6 +826,76 @@
     (`import_entry_id`, only on a creation, database-checked). **Residuals:** whether the people truly
     applied and consented rests on the person's confirmation; a near-duplicate with different contact data
     is not detected (B-56); the import is not rate-limited beyond the API's limits.
+- **Integration keys and API (spec 0023; integrator reference: `docs/integration-api.md`):** another system reads
+  the organization's Open and Closed positions and one position's applications, masked, read only.
+  - **Keys (S5, S7):** Administrators only (`IntegrationKeyRolesTests`). Creating one needs a fresh
+    authenticator code (`FreshCodeCheck`, shared with switching the second factor off: the person's sign-in
+    throttle, 5 failures lock 15 minutes, a code step is accepted once) and runs under the organization row lock
+    (at most 10 active keys; a name unique among active keys, case ignored). The key text is
+    `anhr_<12 Crockford base32>_<43 base64url>` — a marker and public identifier a secret scanner can recognise, then
+    256 random bits; it is answered **once** (`no-store`) and never again. Only the public identifier and the
+    SHA-256 of the secret are stored (unsalted on purpose: 256 bits leave nothing to enumerate). Expiry 30, 90,
+    180 or 365 days; revoking needs no code and takes effect on the next call. Every create and revoke appends a
+    key change record (actor, time, key, kind; no text), append-only by trigger.
+  - **The check (S4, S5):** `IntegrationRequestAuthorizationBehavior` reads the clock once, parses
+    `Authorization: Bearer <key>` (exactly one header, exact shape), looks the public identifier up through
+    `Persistence/Tenancy/IntegrationKeyDirectory` (A7) and **always** hashes the presented secret and compares it
+    in fixed time (`CryptographicOperations.FixedTimeEquals`, in the hasher only) — against a random dummy hash
+    for an unknown identifier, so both take the same hashing work. No header, a malformed key, an unknown
+    identifier, a wrong secret, a revoked or expired key, and a key sent only in the address are one answer:
+    **401 `integration.key-invalid`**, byte-identical (status, headers, body; no `traceId`; `WWW-Authenticate:
+    Bearer`). Then the per-key limit (60 calls per minute on the injected clock → 429 `integration.rate-limited`
+    with `Retry-After`; per process, B-177), then the permission (403). Only then is the scoped caller set; the
+    organization is the key's and nothing else — a route, query or header naming another changes nothing, and
+    another organization's position is 404 like an unknown one.
+  - **Kept apart from staff sign-in (S5):** JwtBearer reads no token on `/api/integration/`, so a person's
+    session (any role, the Administrator's included) is refused there as "no key"; a key sent to a staff
+    endpoint is not a valid access token, so it is "not signed in" (401). A request is exactly one kind
+    (`IntegrationRequestTests`).
+  - **Masking (S2, S3):** positions carry business id, title, status, opened and closed dates; applications the
+    candidate's business id, stage, Active / Archived, archive reason and dates — as spec 0021's export. The
+    read port projects straight into these views (`MaskedViewTests`); applications whose candidate's retention
+    ended are left out in the query. Keyset pages (1–100, default 50) with markers bound to their list.
+  - **Secrecy (AC-9):** `KeyAddressScrub` (an `IHttpContextFactory` decorator) rewrites the request before the
+    host logs "Request starting", before routing and MVC log route values and action arguments, and before
+    anything reads it (fix round 1, review L-2): on `/api/integration/` only the `pageSize` and `after` query
+    parameters are kept and every other one is dropped; on every path, a query parameter (name or value) or a
+    path segment holding the marker `anhr_` or a key's shape without it (12 + `_` + 43, standing alone) is
+    dropped (a parameter) or replaced by `redacted` (a segment). Each text is judged as sent and after each of
+    up to three percent-decodings; one that still decodes further is treated as a key (fail closed). The key
+    text, its secret part and the commands and answers that carry them override `ToString`; a Trace-level log
+    capture over create, call, every 401 case, revoke, a double-encoded marker, a key without its marker and a
+    key in a 404 integration route's path finds no key (`IntegrationKeySecrecyTests`, `KeyAddressScrubTests`).
+    Each answered call appends one call record (key, time, list, position, item count; no item or key text),
+    saved before the page is sent; a refused call appends none.
+  - **Kept apart, twice (fix round 1, review L-3):** should a staff principal ever be authenticated on an
+    integration request, the behaviour refuses it with the same 401 after the same hashing work, and the tenant
+    filter prefers the verified key's organization over the person's (`IntegrationTenantSourceTests`).
+  - **Keys stay revoked (fix round 1, review I-4):** the trigger `integration_keys_revocation_final` refuses, for
+    every identity, any change to a revoked key's row (clearing or moving `revoked_at` included) and the deletion
+    of any key row; revoking an active key is the one change allowed. (Its name is deliberately not
+    `<table>_append_only`, which would take the application identity's right to revoke.)
+  - **Residuals:** a leaked key reads masked data until it expires or is revoked, from any address (B-175); the
+    rate limit is per process (B-177); refused calls of a verified key count on its limit, but calls refused as
+    unauthenticated (401) are not limited — B-180, a gate before public exposure together with B-9; a screen for
+    the call records is B-174. **A request line the server refuses before a request exists** (Kestrel's "bad
+    request": an invalid request target, a line over the size limit) is never seen by `KeyAddressScrub`; Kestrel
+    logs such a refusal at Debug, with the line's text only when its error details are on. Keep
+    `Microsoft.AspNetCore.Server.Kestrel` above Debug in production (the shipped configuration filters
+    `Microsoft.AspNetCore` to Warning). **A key put in the address and damaged or split** (triage round 2: review
+    round 2 L-1 = VERIFY round 2 F-6) is not recognised by `KeyAddressScrub`: (1) a key whose marker is damaged or
+    mis-encoded so that neither the marker nor the key's whole shape is found after the scrub's decodings, and (2) a
+    key split so that the secret stands alone in a query parameter of its own (the kept `after` on the integration
+    API included) or a path segment of its own, with the public identifier or the marker beside it — a secret alone
+    has no shape distinct from ordinary values. Such text can reach hosting's "Request starting" / "Request
+    finished" lines (Information) and its "reached the end of the middleware pipeline" line, routing's "No
+    candidates found" (Debug) and MVC's "Executing action method … with arguments" (Trace). It needs a client that
+    both puts its key in the address and damages or splits it; a key in the address is never accepted as a key —
+    without a valid `Authorization` header the request is the uniform 401, and on the integration API the parts
+    land in `pageSize`, `after` or a path segment and are refused (400) or not found (404); on a staff request the
+    stray parameters are ignored and authenticate nothing. Production filters `Microsoft.AspNetCore` to Warning,
+    so none of these lines is written there. Deferred, not patched with another free-text pattern: a structured
+    scrub that drops values not matching their own format is B-181.
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).

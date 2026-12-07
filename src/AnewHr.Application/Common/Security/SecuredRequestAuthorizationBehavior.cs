@@ -19,6 +19,7 @@ namespace AnewHr.Application.Common.Security;
 public sealed class SecuredRequestAuthorizationBehavior<TRequest, TResponse>(
     ICurrentUser currentUser,
     ISessionRepository sessions,
+    IIntegrationCaller integrationCaller,
     TimeProvider timeProvider)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
@@ -27,6 +28,18 @@ public sealed class SecuredRequestAuthorizationBehavior<TRequest, TResponse>(
     {
         switch (request)
         {
+            case IIntegrationRequest when request is ISecuredRequest or IAnonymousRequest:
+                // A request is of one kind only (the architecture test also fails the build).
+                throw new AccessDeniedException();
+            case IIntegrationRequest:
+                // Spec 0023: decided by IntegrationRequestAuthorizationBehavior, which runs first. A key never produces a staff
+                // principal, and this request is never a staff one; reaching here unverified is refused all the same.
+                if (integrationCaller.KeyId is null)
+                {
+                    throw new AuthenticationFailedException(AuthenticationFailedException.IntegrationKeyInvalid);
+                }
+
+                break;
             case IAnonymousRequest:
                 break;
             case ISecuredRequest secured:

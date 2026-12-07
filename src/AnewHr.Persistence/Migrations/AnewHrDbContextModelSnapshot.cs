@@ -589,6 +589,107 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("criterion_change_records", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.IntegrationCallRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<int>("Items")
+                        .HasColumnType("integer")
+                        .HasColumnName("items");
+
+                    b.Property<Guid>("KeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("key_id");
+
+                    b.Property<string>("List")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("list");
+
+                    b.Property<Guid?>("PositionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("position_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_integration_call_records");
+
+                    b.HasIndex("PositionId")
+                        .HasDatabaseName("ix_integration_call_records_position_id");
+
+                    b.HasIndex("KeyId", "At")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_integration_call_records_key_id_at");
+
+                    b.HasIndex("TenantId", "At")
+                        .HasDatabaseName("ix_integration_call_records_tenant_id_at");
+
+                    b.ToTable("integration_call_records", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_integration_call_records_items", "items BETWEEN 0 AND 100");
+
+                            t.HasCheckConstraint("ck_integration_call_records_list", "list IN ('Positions','Applications')");
+
+                            t.HasCheckConstraint("ck_integration_call_records_position", "(list = 'Applications') = (position_id IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.IntegrationKeyChangeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("KeyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("key_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_integration_key_change_records");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_integration_key_change_records_actor_user_id");
+
+                    b.HasIndex("KeyId")
+                        .HasDatabaseName("ix_integration_key_change_records_key_id");
+
+                    b.HasIndex("TenantId", "At")
+                        .HasDatabaseName("ix_integration_key_change_records_tenant_id_at");
+
+                    b.ToTable("integration_key_change_records", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_integration_key_change_records_kind", "kind IN ('Created','Revoked')");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.PositionChangeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1504,6 +1605,93 @@ namespace AnewHr.Persistence.Migrations
                             t.HasCheckConstraint("ck_engine_provider_setups_protected_key", "protected_key ~ '^k1\\.[A-Za-z0-9+/]+=*$'");
 
                             t.HasCheckConstraint("ck_engine_provider_setups_provider", "provider IN ('Anthropic')");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Identity.IntegrationKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PublicId")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("public_id");
+
+                    b.Property<bool>("ReadApplications")
+                        .HasColumnType("boolean")
+                        .HasColumnName("read_applications");
+
+                    b.Property<bool>("ReadPositions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("read_positions");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at");
+
+                    b.Property<Guid?>("RevokedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("revoked_by_user_id");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_integration_keys");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_integration_keys_created_by_user_id");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_integration_keys_public_id");
+
+                    b.HasIndex("RevokedByUserId")
+                        .HasDatabaseName("ix_integration_keys_revoked_by_user_id");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .HasDatabaseName("ix_integration_keys_tenant_id_created_at");
+
+                    b.ToTable("integration_keys", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_integration_keys_expiry", "expires_at > created_at");
+
+                            t.HasCheckConstraint("ck_integration_keys_name", "char_length(name) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_integration_keys_permission", "read_positions OR read_applications");
+
+                            t.HasCheckConstraint("ck_integration_keys_public_id", "char_length(public_id) = 12");
+
+                            t.HasCheckConstraint("ck_integration_keys_revoked", "(revoked_at IS NULL) = (revoked_by_user_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_integration_keys_secret_hash", "octet_length(secret_hash) = 32");
                         });
                 });
 
@@ -2842,6 +3030,53 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_criterion_change_records_positions_position_id");
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.IntegrationCallRecord", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.IntegrationKey", null)
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_call_records_integration_keys_key_id");
+
+                    b.HasOne("AnewHr.Domain.Recruiting.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_integration_call_records_positions_position_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_call_records_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.IntegrationKeyChangeRecord", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_key_change_records_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.IntegrationKey", null)
+                        .WithMany()
+                        .HasForeignKey("KeyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_key_change_records_integration_keys_key_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_key_change_records_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Audit.PositionChangeRecord", b =>
                 {
                     b.HasOne("AnewHr.Domain.Identity.User", null)
@@ -3245,6 +3480,29 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_engine_provider_setups_users_updated_by_user_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Identity.IntegrationKey", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_keys_users_created_by_user_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_integration_keys_users_revoked_by_user_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_integration_keys_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Identity.RecoveryCode", b =>

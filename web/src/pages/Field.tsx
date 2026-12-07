@@ -20,6 +20,11 @@ const KNOWN_CODES = [
   'engineProvider.keyTooLong',
   'engineProvider.keyInvalidCharacters',
   'engineProvider.choiceUnknown',
+  // Spec 0023: the create integration key dialog (the server's codes mapped by integrationKeysApi).
+  'integrationKeys.dialog.nameRequired',
+  'integrationKeys.dialog.nameTooLong',
+  'integrationKeys.dialog.nameLineBreak',
+  'integrationKeys.dialog.nameTaken',
 ];
 
 export function errorText(t: (key: string) => string, code: string | undefined): string | undefined {

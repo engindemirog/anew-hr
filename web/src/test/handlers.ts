@@ -22,6 +22,7 @@ import {
   type PipelineCard,
 } from '../pages/pipelineApi';
 import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
+import { INTEGRATION_KEYS_URL, type IntegrationKey, type IntegrationKeysView } from '../pages/integrationKeysApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
 import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
@@ -1359,6 +1360,95 @@ export function summaryOrganization({ summaries = { 'app-1': aSummary() } as Rec
         if (!given) return problem(404, 'not-found');
         if (typeof given === 'function') return given();
         return given instanceof Response ? given : HttpResponse.json(given);
+      }),
+    ],
+  };
+}
+
+// Spec 0023: the organization's integration keys, changeable by the handlers below. Key texts are plainly fake.
+export const FAKE_KEY = 'anhr_TESTKEY0FAKE_not-a-real-key-only-a-test-fixture-0000000000'; // gitleaks:allow fake integration key fixture, not a credential
+
+export function anIntegrationKey(overrides: Partial<IntegrationKey> = {}): IntegrationKey {
+  return {
+    id: 'key-1',
+    name: 'Reporting warehouse',
+    publicId: 'TESTKEY0AAAA',
+    permissions: ['ReadPositions', 'ReadApplications'],
+    createdAt: '2026-12-01T09:00:00Z',
+    createdByName: 'Ada Admin',
+    expiresAt: '2027-03-01T09:00:00Z',
+    status: 'Active',
+    revokedAt: null,
+    revokedByName: null,
+    lastUsedAt: null,
+    ...overrides,
+  };
+}
+
+/**
+ * The keys and the create / revoke rules as the server applies them: the field codes, a wrong code (`000000`), a locked
+ * sign-in (`999999`), an active name taken, the cap of ten. `respond` overrides the next answer of a request kind.
+ */
+export function integrationKeysOrganization(initial: IntegrationKey[] = [], maxActive = 10) {
+  let keys = [...initial];
+  let created = 0;
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  const next: Partial<Record<'list' | 'create' | 'revoke', () => Response | Promise<Response>>> = {};
+  const ordered = () => [...keys].sort((a, b) => Number(b.status === 'Active') - Number(a.status === 'Active') || b.createdAt.localeCompare(a.createdAt));
+  const view = (): IntegrationKeysView => ({ keys: ordered(), maxActive });
+  const take = (kind: 'list' | 'create' | 'revoke') => {
+    const answer = next[kind];
+    delete next[kind];
+    return answer?.();
+  };
+  return {
+    get keys() {
+      return keys;
+    },
+    respond(kind: 'list' | 'create' | 'revoke', answer: () => Response | Promise<Response>) {
+      next[kind] = answer;
+    },
+    requests,
+    handlers: [
+      http.get(INTEGRATION_KEYS_URL, () => take('list') ?? HttpResponse.json(view())),
+      http.post(INTEGRATION_KEYS_URL, async ({ request }) => {
+        const body = (await request.json()) as { name: string; permissions: string[]; expiresInDays: number; code: string };
+        requests.push({ method: 'POST', url: INTEGRATION_KEYS_URL, body });
+        const override = take('create');
+        if (override) return override;
+        const name = body.name.trim();
+        const errors: Record<string, string[]> = {};
+        if (name.length === 0) errors.name = ['validation.required'];
+        else if ([...name].length > 100) errors.name = ['validation.too-long'];
+        else if (/[\n\r]|\p{Zl}|\p{Zp}/u.test(name)) errors.name = ['integration-keys.name-line-break'];
+        if (body.permissions.length === 0) errors.permissions = ['integration-keys.permission-required'];
+        if (body.code.length === 0) errors.code = ['validation.required'];
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        const active = keys.filter((key) => key.status === 'Active');
+        if (active.length >= maxActive) return problem(409, 'integration-keys.limit');
+        if (active.some((key) => key.name.toLowerCase() === name.toLowerCase())) return problem(409, 'integration-keys.name-taken');
+        if (body.code === '000000') return problem(401, 'auth.invalid-code');
+        if (body.code === '999999') return problem(423, 'auth.locked');
+        created += 1;
+        const key = anIntegrationKey({
+          id: `new-${created}`,
+          name,
+          publicId: `TESTKEYNEW${String(created).padStart(2, '0')}`,
+          permissions: body.permissions as IntegrationKey['permissions'],
+          createdAt: `2026-12-07T10:0${created}:00Z`,
+        });
+        keys = [...keys, key];
+        return HttpResponse.json({ id: key.id, key: FAKE_KEY });
+      }),
+      http.post(`${INTEGRATION_KEYS_URL}/:id/revoke`, ({ params }) => {
+        requests.push({ method: 'POST', url: `${INTEGRATION_KEYS_URL}/${String(params.id)}/revoke`, body: null });
+        const override = take('revoke');
+        if (override) return override;
+        const key = keys.find((k) => k.id === params.id);
+        if (!key) return problem(404, 'not-found');
+        if (key.status === 'Revoked') return problem(409, 'integration-keys.already-revoked');
+        keys = keys.map((k) => (k.id === key.id ? { ...k, status: 'Revoked', revokedAt: '2026-12-07T11:00:00Z', revokedByName: 'Ada Admin' } : k));
+        return HttpResponse.json({ id: key.id, revokedAt: '2026-12-07T11:00:00Z' });
       }),
     ],
   };

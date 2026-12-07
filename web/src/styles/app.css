@@ -4095,3 +4095,83 @@ a.button-secondary:hover {
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
 }
+
+/* ---------- integration keys (spec 0023): the Users table's look, status pills, the shown-once key ---------- */
+/* Active green, Expired grey, Revoked red — the pairs of the user status and engine outcome pills; the word is always shown. */
+.integration-key-status-Active {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.integration-key-status-Expired {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
+.integration-key-status-Revoked {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+/* A name of up to 100 characters wraps anywhere; the table scrolls inside its card on a narrow screen. */
+.integration-keys-table .integration-key-name {
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+}
+
+.integration-key-public,
+.integration-key-value {
+  font-family: var(--font-mono);
+}
+
+/* A permission's name wraps between its words (fix round 1, VERIFY Info-5); each permission keeps its own line. */
+.integration-key-permissions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A date or a time stays on one line; who created or revoked a key, under its date or pill, wraps between words. */
+.integration-key-when {
+  display: block;
+  white-space: nowrap;
+}
+
+.integration-key-who {
+  display: block;
+}
+
+/* Eight columns: from 768 px (the sidebar shown) the gaps between columns are the narrow-screen 12 px, the card's outer
+   edges keep 24 px, so at 1440 px every column, Revoke included, fits the card without the table's own scroll
+   (fix round 1, VERIFY Info-5). Narrower, the table scrolls inside its card as the Users table does. */
+@media (min-width: 768px) {
+  .integration-keys-table th:not(:first-child),
+  .integration-keys-table td:not(:first-child) {
+    padding-left: var(--space-3);
+  }
+
+  .integration-keys-table th:not(:last-child),
+  .integration-keys-table td:not(:last-child) {
+    padding-right: var(--space-3);
+  }
+}
+
+.integration-key-who {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.integration-keys-limit {
+  margin: var(--space-2) 0 0;
+}
+
+/* The shown-once key: one line of 61 characters, scrolling inside its field rather than widening the dialog. */
+.integration-key-value {
+  width: 100%;
+  min-width: 0;
+}
+
+.integration-key-warning {
+  font-weight: 600;
+}

@@ -14,5 +14,11 @@ public sealed class AuthenticationFailedException(string code) : Exception(code)
     /// <summary>A one-time code or recovery code was refused (spec 0004).</summary>
     public const string InvalidCode = "auth.invalid-code";
 
+    /// <summary>
+    /// Spec 0023, AC-5: an integration key that is missing, malformed, unknown, wrong, revoked or expired — one code for
+    /// all, answered as one identical 401.
+    /// </summary>
+    public const string IntegrationKeyInvalid = "integration.key-invalid";
+
     public string Code { get; } = code;
 }

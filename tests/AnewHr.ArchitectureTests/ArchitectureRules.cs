@@ -62,11 +62,36 @@ public static class ArchitectureRules
     public static bool CallsIgnoreQueryFilters(IType type) =>
         type.Dependencies.OfType<MethodCallDependency>().Any(d => d.TargetMember.Name.StartsWith("IgnoreQueryFilters", StringComparison.Ordinal));
 
+    /// <summary>
+    /// Spec 0023, AC-6: requests of more than one kind — an integration request that is also a staff (secured) or an
+    /// anonymous request. A key and a staff token are never interchangeable, so each request is exactly one kind.
+    /// </summary>
+    public static IReadOnlyList<Type> MixedKindRequests(IEnumerable<Type> candidates) =>
+        candidates
+            .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IIntegrationRequest).IsAssignableFrom(t))
+            .Where(t => typeof(ISecuredRequest).IsAssignableFrom(t) || typeof(IAnonymousRequest).IsAssignableFrom(t))
+            .ToList();
+
+    /// <summary>Product and planted types (by full name) that use <paramref name="target"/> at all — a field, a parameter, a call.</summary>
+    public static IReadOnlyList<string> UsersOf(Type target, string namespacePrefix) =>
+        [.. Architecture.Types
+            .Where(t => t.FullName.StartsWith(namespacePrefix, StringComparison.Ordinal) && t.FullName != target.FullName)
+            .Where(t => t.Dependencies.Any(d => d.Target.FullName == target.FullName))
+            .Select(t => t.FullName.Split('+')[0])
+            .Distinct()];
+
+    /// <summary>Whether a type (or its nested closures) calls a method whose name starts with <paramref name="method"/>.</summary>
+    public static bool Calls(string typeFullName, string method) =>
+        Architecture.Types
+            .Where(t => t.FullName == typeFullName || t.FullName.StartsWith(typeFullName + "+", StringComparison.Ordinal))
+            .SelectMany(t => t.Dependencies.OfType<MethodCallDependency>())
+            .Any(d => d.TargetMember.Name.StartsWith(method, StringComparison.Ordinal));
+
     /// <summary>Default deny: request types that neither declare access nor are marked anonymous.</summary>
     public static IReadOnlyList<Type> UndeclaredRequests(IEnumerable<Type> candidates) =>
         candidates
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IBaseRequest).IsAssignableFrom(t))
-            .Where(t => !typeof(ISecuredRequest).IsAssignableFrom(t) && !typeof(IAnonymousRequest).IsAssignableFrom(t))
+            .Where(t => !typeof(ISecuredRequest).IsAssignableFrom(t) && !typeof(IAnonymousRequest).IsAssignableFrom(t) && !typeof(IIntegrationRequest).IsAssignableFrom(t))
             .ToList();
 
     public static string Violations(IArchRule rule) =>
