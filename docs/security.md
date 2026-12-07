@@ -882,7 +882,20 @@
     request": an invalid request target, a line over the size limit) is never seen by `KeyAddressScrub`; Kestrel
     logs such a refusal at Debug, with the line's text only when its error details are on. Keep
     `Microsoft.AspNetCore.Server.Kestrel` above Debug in production (the shipped configuration filters
-    `Microsoft.AspNetCore` to Warning).
+    `Microsoft.AspNetCore` to Warning). **A key put in the address and damaged or split** (triage round 2: review
+    round 2 L-1 = VERIFY round 2 F-6) is not recognised by `KeyAddressScrub`: (1) a key whose marker is damaged or
+    mis-encoded so that neither the marker nor the key's whole shape is found after the scrub's decodings, and (2) a
+    key split so that the secret stands alone in a query parameter of its own (the kept `after` on the integration
+    API included) or a path segment of its own, with the public identifier or the marker beside it — a secret alone
+    has no shape distinct from ordinary values. Such text can reach hosting's "Request starting" / "Request
+    finished" lines (Information) and its "reached the end of the middleware pipeline" line, routing's "No
+    candidates found" (Debug) and MVC's "Executing action method … with arguments" (Trace). It needs a client that
+    both puts its key in the address and damages or splits it; a key in the address is never accepted as a key —
+    without a valid `Authorization` header the request is the uniform 401, and on the integration API the parts
+    land in `pageSize`, `after` or a path segment and are refused (400) or not found (404); on a staff request the
+    stray parameters are ignored and authenticate nothing. Production filters `Microsoft.AspNetCore` to Warning,
+    so none of these lines is written there. Deferred, not patched with another free-text pattern: a structured
+    scrub that drops values not matching their own format is B-181.
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).
