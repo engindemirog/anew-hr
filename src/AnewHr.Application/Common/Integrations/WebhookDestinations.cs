@@ -27,7 +27,8 @@ public sealed record WebhookDevelopmentReceiver(int? LoopbackPort)
 /// Judges a webhook destination (spec 0024, Clarify, The address; AC-2), at registration, at enabling and before every
 /// connection: an IP literal is checked as is; a name is resolved (<see cref="IHostResolver"/>, at most 5 s) and refused
 /// when it does not resolve or when <b>any</b> address it resolves to is refused. <c>localhost</c> and names under
-/// <c>.localhost</c> are refused without asking a resolver, except the development receiver's exact host and port.
+/// <c>.localhost</c> are refused without asking a resolver, except the development receiver: the name <c>localhost</c>
+/// exactly (or <c>localhost.</c>, case ignored) on its one port — never a name under it (VERIFY round 1, F-4).
 /// </summary>
 public sealed class WebhookDestinations(IHostResolver resolver, WebhookDevelopmentReceiver development)
 {
@@ -35,11 +36,12 @@ public sealed class WebhookDestinations(IHostResolver resolver, WebhookDevelopme
     {
         if (IPAddress.TryParse(host.Trim('[', ']'), out IPAddress? literal) && host.Any(c => c is '.' or ':'))
         {
-            return Judge([literal], port, isLocalhostName: false);
+            return Judge([literal], isDevelopmentReceiver: false);
         }
 
         bool isLocalhost = IsLocalhostName(host);
-        if (isLocalhost && !IsDevelopmentReceiver(port))
+        bool isReceiver = IsDevelopmentReceiverName(host) && IsDevelopmentReceiver(port);
+        if (isLocalhost && !isReceiver)
         {
             return new DestinationCheck(DestinationVerdict.NotAllowed, []);
         }
@@ -60,22 +62,26 @@ public sealed class WebhookDestinations(IHostResolver resolver, WebhookDevelopme
 
         return addresses.Count == 0
             ? new DestinationCheck(DestinationVerdict.HostNotFound, [])
-            : Judge(addresses, port, isLocalhost);
+            : Judge(addresses, isReceiver);
     }
 
     public Task<DestinationCheck> CheckAsync(WebhookAddress address, CancellationToken cancellationToken) =>
         CheckAsync(address.Host, address.Port, cancellationToken);
 
-    private DestinationCheck Judge(IReadOnlyList<IPAddress> addresses, int port, bool isLocalhostName)
+    private static DestinationCheck Judge(IReadOnlyList<IPAddress> addresses, bool isDevelopmentReceiver)
     {
         // The development receiver: the name localhost on its one port may reach loopback addresses, nothing else.
-        bool allowed = isLocalhostName && IsDevelopmentReceiver(port)
+        bool allowed = isDevelopmentReceiver
             ? addresses.All(IPAddress.IsLoopback)
             : addresses.All(DestinationPolicy.IsAllowed);
         return allowed ? new DestinationCheck(DestinationVerdict.Allowed, addresses) : new DestinationCheck(DestinationVerdict.NotAllowed, []);
     }
 
     private bool IsDevelopmentReceiver(int port) => development.LoopbackPort is { } allowed && allowed == port;
+
+    /// <summary>The development receiver's name: <c>localhost</c> or <c>localhost.</c> exactly, case ignored.</summary>
+    private static bool IsDevelopmentReceiverName(string host) =>
+        string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) || string.Equals(host, "localhost.", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsLocalhostName(string host)
     {

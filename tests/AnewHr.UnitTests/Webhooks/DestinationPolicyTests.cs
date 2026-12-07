@@ -7,7 +7,7 @@ namespace AnewHr.UnitTests.Webhooks;
 /// <summary>
 /// Spec 0024, AC-2: every refused range of Clarify — an address inside it, its first and last address — and the public
 /// addresses right outside each boundary; IPv6 forms that embed an IPv4 address are judged by it; 6to4 and Teredo are
-/// refused outright.
+/// refused outright, and so is the local-use NAT64 prefix (review round 1, L-4).
 /// </summary>
 public sealed class DestinationPolicyTests
 {
@@ -38,6 +38,9 @@ public sealed class DestinationPolicyTests
         { "ff00::/8", "ff00::", "ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", null, null },
         { "2002::/16 (6to4)", "2002::", "2002:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "2001:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "2003::" },
         { "2001::/32 (Teredo)", "2001::", "2001:0:ffff:ffff:ffff:ffff:ffff:ffff", "2000:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "2001:1::" },
+
+        // Review round 1, L-4: RFC 8215's local-use NAT64 prefix, refused outright (a local translator maps it inside).
+        { "64:ff9b:1::/48 (local-use NAT64)", "64:ff9b:1::", "64:ff9b:1:ffff:ffff:ffff:ffff:ffff", "64:ff9b:0:ffff:ffff:ffff:ffff:ffff", "64:ff9b:2::" },
     };
 
     [Theory]
@@ -86,6 +89,15 @@ public sealed class DestinationPolicyTests
     [InlineData("2001:0:4136:e378:8000:63bf:3fff:fdd2")]
     [InlineData("2001:0:7f00:1::")]
     public void AC2_ipv6_forms_of_private_and_loopback_ipv4_addresses_are_refused(string address) =>
+        DestinationPolicy.IsAllowed(IPAddress.Parse(address)).ShouldBeFalse(address);
+
+    /// <summary>Review round 1, L-4: the local-use NAT64 prefix is refused whatever it embeds, a public address too.</summary>
+    [Theory]
+    [InlineData("64:ff9b:1::a00:1")]
+    [InlineData("64:ff9b:1::7f00:1")]
+    [InlineData("64:ff9b:1::5db8:d70e")]
+    [InlineData("64:ff9b:1:ab::1")]
+    public void L4_the_local_use_nat64_prefix_is_refused_whatever_it_embeds(string address) =>
         DestinationPolicy.IsAllowed(IPAddress.Parse(address)).ShouldBeFalse(address);
 
     [Theory]

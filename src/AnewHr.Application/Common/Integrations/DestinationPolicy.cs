@@ -7,8 +7,8 @@ namespace AnewHr.Application.Common.Integrations;
 /// Which network addresses a webhook may be sent to (spec 0024, Clarify, The address; AC-2; SSRF): only public internet
 /// addresses. Refused are the IANA special-purpose and private blocks of Clarify; an IPv6 address that embeds an IPv4
 /// one (IPv4-mapped <c>::ffff:0:0/96</c>, IPv4-compatible <c>::/96</c>, NAT64 <c>64:ff9b::/96</c>) is judged by the
-/// IPv4 address it embeds, and the tunnel prefixes 6to4 (<c>2002::/16</c>) and Teredo (<c>2001::/32</c>) are refused
-/// outright. Pure: no resolution, no configuration — the development receiver is decided by
+/// IPv4 address it embeds, and the tunnel prefixes 6to4 (<c>2002::/16</c>) and Teredo (<c>2001::/32</c>) and the
+/// local-use NAT64 prefix (<c>64:ff9b:1::/48</c>) are refused outright. Pure: no resolution, no configuration — the development receiver is decided by
 /// <see cref="WebhookDestinations"/>, never here.
 /// </summary>
 public static class DestinationPolicy
@@ -45,6 +45,9 @@ public static class DestinationPolicy
         // Tunnel prefixes: refused outright, their embedded address is not worth parsing for a receiver.
         (V6("2002::"), 16),
         (V6("2001::"), 32),
+
+        // RFC 8215's local-use NAT64 prefix: refused outright, a local translator maps it into the network (review round 1, L-4).
+        (V6("64:ff9b:1::"), 48),
     ];
 
     private static readonly (byte[] Prefix, int Bits)[] EmbeddingV6 =

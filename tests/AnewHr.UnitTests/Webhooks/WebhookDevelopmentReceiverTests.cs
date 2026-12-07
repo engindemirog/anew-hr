@@ -44,6 +44,21 @@ public sealed class WebhookDevelopmentReceiverTests
     public async Task AC2_another_name_resolving_to_loopback_stays_refused_on_the_port() =>
         (await Destinations(9443, "127.0.0.1").CheckAsync("hooks.example.test", 9443, Ct)).Verdict.ShouldBe(DestinationVerdict.NotAllowed);
 
+    [Theory]
+    [InlineData("localhost.")]
+    [InlineData("LOCALHOST")]
+    public async Task AC2_the_name_localhost_with_a_trailing_dot_or_in_capitals_is_the_receiver_too(string host) =>
+        (await Destinations(9443, "127.0.0.1").CheckAsync(host, 9443, Ct)).Verdict.ShouldBe(DestinationVerdict.Allowed);
+
+    /// <summary>VERIFY round 1, F-4: the exception is the name <c>localhost</c> exactly, not every name under it.</summary>
+    [Theory]
+    [InlineData("alias.localhost")]
+    [InlineData("alias.localhost.")]
+    [InlineData("a.b.localhost")]
+    [InlineData("localhost..")]
+    public async Task F4_a_name_under_localhost_is_refused_even_on_the_receiver_port(string host) =>
+        (await Destinations(9443, "127.0.0.1").CheckAsync(host, 9443, Ct)).Verdict.ShouldBe(DestinationVerdict.NotAllowed);
+
     [Fact]
     public async Task AC2_without_the_setting_localhost_is_refused() =>
         (await Destinations(null, "127.0.0.1").CheckAsync("localhost", 9443, Ct)).Verdict.ShouldBe(DestinationVerdict.NotAllowed);
