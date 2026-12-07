@@ -9,7 +9,7 @@ namespace AnewHr.UnitTests.Webhooks;
 public sealed class WebhookSignatureTests
 {
     // A fixed vector, computed independently: HMAC-SHA256(key = the secret's text, message = "1765098000." + body).
-    private const string Secret = "anhr_whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
+    private const string Secret = "anhr_whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"; // gitleaks:allow fixed test vector (bytes 00…1f), not a credential
     private const string Body = """{"id":"0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b","type":"application.created","version":1,"occurred_at":"2026-12-07T09:00:00Z","data":{"position_business_id":"POZ-2026-001","candidate_business_id":"A-0001","stage":"Screening"}}""";
 
     [Fact]
