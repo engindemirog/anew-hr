@@ -38,7 +38,6 @@ public sealed class HttpWebhookSender : IWebhookSender, IDisposable
         var handler = new SocketsHttpHandler
         {
             UseProxy = false,
-            Proxy = null,
             AllowAutoRedirect = false,
             UseCookies = false,
             AutomaticDecompression = DecompressionMethods.None,

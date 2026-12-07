@@ -321,4 +321,42 @@ public sealed class AuditAppendOnlyTests
             .Distinct()
             .ShouldBe([log, "AnewHr.Persistence.Contexts.AnewHrDbContext", $"AnewHr.Persistence.Configurations.{record.Name}Configuration", .. readers], ignoreOrder: true);
     }
+
+    // Spec 0024, AC-7: the webhook endpoint change records and the attempt records follow the same rules: append only, no
+    // text at all (no address, secret, name or business id), no date but their own. The change records are appended by their
+    // log; the attempt records by the delivery directory alone, in the same short transaction as the delivery's update.
+    public static TheoryData<Type, string[]> WebhookRecords => new()
+    {
+        { typeof(WebhookEndpointChangeRecord), ["AnewHr.Persistence.Repositories.WebhookEndpointChangeLog"] },
+        { typeof(WebhookAttemptRecord), ["AnewHr.Persistence.Tenancy.WebhookDeliveryDirectory"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(WebhookRecords))]
+    public void S0024_a_webhook_record_cannot_be_altered_and_holds_no_text(Type record, string[] writers)
+    {
+        _ = writers;
+        PropertyInfo[] properties = record.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        properties.ShouldNotBeEmpty();
+        properties.Where(p => p.SetMethod is not null).Select(p => p.Name).ShouldBeEmpty();
+        record.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName).Select(m => m.Name).ShouldBeEmpty();
+        properties.Where(p => p.PropertyType == typeof(string) || p.PropertyType == typeof(byte[])).Select(p => p.Name).ShouldBeEmpty("no address, secret, name or business id can enter the record");
+        properties.Where(p => (Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) is var t && (t == typeof(DateOnly) || t == typeof(DateTime) || (t == typeof(DateTimeOffset) && p.Name != "At")))
+            .Select(p => p.Name).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(WebhookRecords))]
+    public void S0024_only_its_writer_the_context_and_its_configuration_touch_a_webhook_record_in_persistence(Type record, string[] writers) =>
+        Architecture.Types
+            .Where(t => t.Assembly.FullName.StartsWith("AnewHr.Persistence", StringComparison.Ordinal) && !t.Namespace.FullName.Contains(".Migrations", StringComparison.Ordinal))
+            .Where(t => t.Dependencies.Any(d => d.Target.FullName == record.FullName))
+            .Select(t => t.FullName.Split('+')[0])
+            .Distinct()
+            .ShouldBe(["AnewHr.Persistence.Contexts.AnewHrDbContext", $"AnewHr.Persistence.Configurations.{record.Name}Configuration", .. writers], ignoreOrder: true);
+
+    [Fact]
+    public void S0024_the_endpoint_change_log_port_only_appends() =>
+        typeof(IWebhookEndpointChangeLog).GetMethods().Select(m => m.Name).ShouldBe(["Append"]);
 }

@@ -363,3 +363,18 @@ namespace AnewHr.ArchitectureTests.Planted.IntegrationRequests
         public bool Matches(byte[] stored, byte[] computed) => stored.AsSpan().SequenceEqual(computed);
     }
 }
+
+namespace AnewHr.ArchitectureTests.Planted.Webhooks
+{
+    /// <summary>Spec 0024: a sender from a client factory (logging handlers) that accepts any certificate.</summary>
+    public sealed class PlantedLoggedSender(System.Net.Http.IHttpClientFactory factory)
+    {
+        public System.Net.Http.HttpClient Client() => factory.CreateClient("webhooks");
+
+        public System.Net.Http.HttpClientHandler Trusting() =>
+            new() { ServerCertificateCustomValidationCallback = System.Net.Http.HttpClientHandler.DangerousAcceptAnyServerCertificateValidator };
+    }
+
+    /// <summary>Spec 0024: a request record that prints its address and code.</summary>
+    public sealed record PlantedPrintingRequest(string Url, string Code);
+}
