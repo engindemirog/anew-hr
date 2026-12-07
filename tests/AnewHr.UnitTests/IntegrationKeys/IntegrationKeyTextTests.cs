@@ -98,4 +98,25 @@ public sealed class IntegrationKeyTextTests
         $"{key}".ShouldNotContain(key.PublicId);
         new { Key = key }.ToString()!.ShouldNotContain(text[18..]);
     }
+
+    /// <summary>
+    /// Fix round 1 (review I-2): every example key in the integrator reference is one the product would accept — a
+    /// canonical base64url secret (its last character carries two zero bits) — so an integrator copying its shape is
+    /// never refused for the example's sake.
+    /// </summary>
+    [Fact]
+    public void I2_every_example_key_in_the_integrator_reference_is_canonical()
+    {
+        string directory = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(directory, "AnewHr.slnx")))
+        {
+            directory = Path.GetDirectoryName(directory) ?? throw new InvalidOperationException("The repository root was not found.");
+        }
+
+        string reference = File.ReadAllText(Path.Combine(directory, "docs", "integration-api.md"));
+        string[] examples = [.. System.Text.RegularExpressions.Regex.Matches(reference, "anhr_[A-Za-z0-9_-]{20,}").Select(m => m.Value)];
+
+        examples.ShouldNotBeEmpty();
+        examples.Where(example => !IntegrationKeyText.TryParse(example, out IntegrationKeyText? _)).ShouldBeEmpty("every example key parses");
+    }
 }

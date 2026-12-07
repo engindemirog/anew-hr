@@ -131,11 +131,12 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     public const string TenantFilterName = "Tenant";
 
     /// <summary>
-    /// The tenant every <see cref="ITenantOwned"/> query is limited to; none when nobody is signed in (BR-09). The signed-in
-    /// person's, else (spec 0023) the verified integration key's — on the integration API no staff token is read, and the key's
+    /// The tenant every <see cref="ITenantOwned"/> query is limited to; none when nobody is signed in (BR-09). The verified
+    /// integration key's whenever there is one (spec 0023; fix round 1, review L-3: a staff principal on the same request
+    /// never wins over it — the integration behaviour refuses that request anyway), else the signed-in person's. The key's
     /// organization is set only after the key passed (AC-5). Never anything the request sends.
     /// </summary>
-    public Guid? CurrentTenantId => currentUser.TenantId ?? integrationCaller?.TenantId;
+    public Guid? CurrentTenantId => integrationCaller?.TenantId ?? currentUser.TenantId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

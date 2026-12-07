@@ -77,6 +77,8 @@ public sealed class IntegrationKeysEndpointTests(PostgresFixture postgres) : ICl
         await Refused(await install.CreateAsync(ada, "Write", ["WritePositions"], code: "000000"), "permissions", "integration-keys.permission-unknown");
         await Refused(await install.CreateAsync(ada, "Twice", ["ReadPositions", "ReadPositions"], code: "000000"), "permissions", "integration-keys.permission-unknown");
         await Refused(await install.CreateAsync(ada, "Odd expiry", days: 45, code: "000000"), "expiresInDays", "integration-keys.expiry-unknown");
+        await Refused(await install.CreateAsync(ada, "Not listed", days: 60, code: "000000"), "expiresInDays", "integration-keys.expiry-unknown");
+        await Refused(await install.CreateAsync(ada, "Almost a year", days: 364, code: "000000"), "expiresInDays", "integration-keys.expiry-unknown");
         await Refused(await install.CreateAsync(ada, "Never", days: null, code: "000000"), "expiresInDays", "integration-keys.expiry-unknown");
         await Refused(await install.CreateAsync(ada, "No code", code: string.Empty), "code", "validation.required");
 

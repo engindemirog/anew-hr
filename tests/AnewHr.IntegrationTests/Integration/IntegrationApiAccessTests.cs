@@ -75,6 +75,44 @@ public sealed class IntegrationApiAccessTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
+    public async Task L4_invalid_page_input_never_comes_before_the_key_or_the_permission()
+    {
+        await using IntegrationInstall install = await IntegrationInstall.CreateAsync(postgres.NewInstallation());
+        (_, string applicationsOnly) = await install.KeyAsync("Applications only", ["ReadApplications"]);
+        (_, string positionsOnly) = await install.KeyAsync("Positions only", ["ReadPositions"]);
+        Position open = install.NewPosition(PositionStatus.Open);
+        await install.SeedAsync(open);
+        const string Bad = "pageSize=ten&after=junk";
+        RawAnswer uniform = await install.CallAsync("positions", null);
+
+        RawAnswer[] unauthenticated =
+        [
+            await install.CallAsync($"positions?{Bad}", null),
+            await install.CallAsync($"positions/{open.BusinessId}/applications?{Bad}", null),
+            await install.KeyCallAsync($"positions?{Bad}", IntegrationKeyText.Generate().Reveal()),
+        ];
+        foreach (RawAnswer answer in unauthenticated)
+        {
+            Shape(answer).ShouldBe(Shape(uniform), "invalid page input without a valid key is the uniform 401");
+        }
+
+        RawAnswer[] forbidden =
+        [
+            await install.KeyCallAsync($"positions?{Bad}", applicationsOnly),
+            await install.KeyCallAsync($"positions/{open.BusinessId}/applications?{Bad}", positionsOnly),
+        ];
+        foreach (RawAnswer answer in forbidden)
+        {
+            answer.Status.ShouldBe(HttpStatusCode.Forbidden, answer.Body);
+            answer.Json.GetProperty("code").GetString().ShouldBe("auth.forbidden");
+            answer.Body.ShouldNotContain("items");
+        }
+
+        (await install.KeyCallAsync($"positions?{Bad}", positionsOnly)).Status.ShouldBe(HttpStatusCode.BadRequest, "with the key and the permission, the input is judged");
+        (await install.CallRecordsAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task AC5_the_organization_is_the_key_s_and_tenant_like_headers_or_parameters_change_nothing()
     {
         await using IntegrationInstall install = await IntegrationInstall.CreateAsync(postgres.NewInstallation());

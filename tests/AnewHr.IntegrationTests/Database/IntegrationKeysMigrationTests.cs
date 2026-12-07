@@ -84,7 +84,7 @@ public sealed class IntegrationKeysMigrationTests(PostgresFixture postgres) : IC
 
         await MigrateAsOwnerAsync(bed.ConnectionString, Previous);
         (await IntegrationTablesAsync(bed.ConnectionString)).ShouldBeEmpty();
-        (await TestIdentities.ReadAsync(TestIdentities.OwnerOf(bed.ConnectionString), "SELECT count(*) FROM pg_proc WHERE proname = 'refuse_integration_record_rewrite'")).ShouldBe(["0"]);
+        (await TestIdentities.ReadAsync(TestIdentities.OwnerOf(bed.ConnectionString), "SELECT count(*) FROM pg_proc WHERE proname IN ('refuse_integration_record_rewrite', 'keep_integration_key')")).ShouldBe(["0"]);
         (await AuditAsync(bed.ConnectionString)).ShouldBe(audit);
 
         await MigrateAsOwnerAsync(bed.ConnectionString, null);
@@ -92,7 +92,7 @@ public sealed class IntegrationKeysMigrationTests(PostgresFixture postgres) : IC
         (await TestIdentities.ReadAsync(
             TestIdentities.OwnerOf(bed.ConnectionString),
             "SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE 'integration%' ORDER BY tgname"))
-            .ShouldBe(["integration_call_records_append_only", "integration_call_records_no_truncate", "integration_key_change_records_append_only", "integration_key_change_records_no_truncate"]);
+            .ShouldBe(["integration_call_records_append_only", "integration_call_records_no_truncate", "integration_key_change_records_append_only", "integration_key_change_records_no_truncate", "integration_keys_revocation_final"]);
         (await AuditAsync(bed.ConnectionString)).ShouldBe(audit);
         (await TestIdentities.ReadAsync(TestIdentities.OwnerOf(bed.ConnectionString), "SELECT count(*) FROM integration_keys")).ShouldBe(["0"]);
     }

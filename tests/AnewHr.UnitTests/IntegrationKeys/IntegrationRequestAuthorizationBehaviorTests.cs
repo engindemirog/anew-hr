@@ -90,12 +90,12 @@ public sealed class IntegrationRequestAuthorizationBehaviorTests
         return key;
     }
 
-    private async Task<(bool Reached, Exception? Error, IntegrationCaller Caller)> SendAsync<TRequest>(TRequest request, IntegrationKeyText? presented)
+    private async Task<(bool Reached, Exception? Error, IntegrationCaller Caller)> SendAsync<TRequest>(TRequest request, IntegrationKeyText? presented, ICurrentUser? signedIn = null)
         where TRequest : IRequest<string>
     {
         bool reached = false;
         var caller = new IntegrationCaller();
-        var behavior = new IntegrationRequestAuthorizationBehavior<TRequest, string>(new Presenting(presented), _directory, _hasher, _limiter, caller, _clock);
+        var behavior = new IntegrationRequestAuthorizationBehavior<TRequest, string>(new Presenting(presented), _directory, _hasher, _limiter, caller, signedIn ?? new NobodyUser(), _clock);
         try
         {
             await behavior.Handle(request, _ => { reached = true; return Task.FromResult("handled"); }, TestContext.Current.CancellationToken);
@@ -208,12 +208,36 @@ public sealed class IntegrationRequestAuthorizationBehaviorTests
     }
 
     [Fact]
+    public async Task L3_a_valid_key_on_a_request_that_also_carries_a_signed_in_person_is_the_uniform_refusal()
+    {
+        IntegrationKeyText key = Stored();
+
+        foreach (Role role in Enum.GetValues<Role>())
+        {
+            int before = _hasher.Comparisons;
+            (bool Reached, Exception? Error, IntegrationCaller Caller) result =
+                await SendAsync(new PositionsRequest(), key, Support.FakeCurrentUser.As(role, _tenant));
+
+            ShouldBeKeyInvalid(result, $"a key with a {role} signed in");
+            (_hasher.Comparisons - before).ShouldBe(1, "the same hashing work as every other refusal");
+        }
+
+        (await SendAsync(new PositionsRequest(), key)).Reached.ShouldBeTrue("the same key alone is answered");
+    }
+
+    [Fact]
+    public async Task L3_a_signed_in_person_without_a_key_is_the_same_uniform_refusal()
+    {
+        ShouldBeKeyInvalid(await SendAsync(new PositionsRequest(), null, Support.FakeCurrentUser.As(Role.Admin, _tenant)), "a staff session alone");
+    }
+
+    [Fact]
     public async Task A_staff_request_passes_through_untouched_without_reading_any_key()
     {
         var credential = new Presenting(Stored());
         var caller = new IntegrationCaller();
         bool reached = false;
-        var behavior = new IntegrationRequestAuthorizationBehavior<StaffRequest, string>(credential, _directory, _hasher, _limiter, caller, _clock);
+        var behavior = new IntegrationRequestAuthorizationBehavior<StaffRequest, string>(credential, _directory, _hasher, _limiter, caller, new NobodyUser(), _clock);
 
         await behavior.Handle(new StaffRequest(), _ => { reached = true; return Task.FromResult("handled"); }, TestContext.Current.CancellationToken);
 

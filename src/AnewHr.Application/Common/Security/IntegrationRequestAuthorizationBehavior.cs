@@ -11,7 +11,9 @@ namespace AnewHr.Application.Common.Security;
 /// <item>the presented key: missing, malformed, unknown, wrong secret, revoked or expired all end in one
 /// <see cref="AuthenticationFailedException"/> with <see cref="AuthenticationFailedException.IntegrationKeyInvalid"/> — one code, one answer, no hint which. The
 /// presented secret is always hashed once and compared in constant time, against the stored hash or the hasher's dummy
-/// hash, so an unknown public identifier costs the same hashing work as a known one;</item>
+/// hash, so an unknown public identifier costs the same hashing work as a known one. A request that also carries a
+/// signed-in person (a staff principal) is the same refusal, after the same work (fix round 1, review L-3): the
+/// integration path reads no staff token, and should one ever be read there, a key and a person never act together;</item>
 /// <item>the key's rate limit → <see cref="RateLimitedException"/> (429);</item>
 /// <item>the request's permission → <see cref="AccessDeniedException"/> (403);</item>
 /// <item>then the verified caller is recorded (<see cref="IntegrationCaller.Verified"/>): the tenant filter and the handler
@@ -25,6 +27,7 @@ public sealed class IntegrationRequestAuthorizationBehavior<TRequest, TResponse>
     IIntegrationKeyHasher hasher,
     IIntegrationRateLimiter limiter,
     IntegrationCaller caller,
+    ICurrentUser currentUser,
     TimeProvider timeProvider)
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
@@ -43,7 +46,7 @@ public sealed class IntegrationRequestAuthorizationBehavior<TRequest, TResponse>
         IntegrationKeyText? presented = credential.Presented;
         StoredIntegrationKey? stored = presented is null ? null : await directory.FindAsync(presented.PublicId, cancellationToken);
         bool matches = SecretMatches(stored, presented);
-        if (stored is null || !matches || !stored.IsActiveAt(now))
+        if (stored is null || !matches || !stored.IsActiveAt(now) || currentUser.IsAuthenticated)
         {
             throw new AuthenticationFailedException(AuthenticationFailedException.IntegrationKeyInvalid);
         }

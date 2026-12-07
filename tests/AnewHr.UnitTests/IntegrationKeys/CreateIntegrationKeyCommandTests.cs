@@ -33,10 +33,25 @@ public sealed class CreateIntegrationKeyCommandTests
     [InlineData(0)]
     [InlineData(29)]
     [InlineData(31)]
+    [InlineData(60)]
+    [InlineData(89)]
+    [InlineData(91)]
+    [InlineData(179)]
+    [InlineData(181)]
+    [InlineData(364)]
     [InlineData(366)]
     [InlineData(-90)]
     public void AC1_an_expiry_outside_the_list_is_refused(int days) =>
         Errors(Valid(days: days), "ExpiresInDays").ShouldBe(["integration-keys.expiry-unknown"]);
+
+    /// <summary>Fix round 1 (VERIFY F-5): the list is exactly the spec's — a value added to it is caught here.</summary>
+    [Fact]
+    public void AC1_the_expiry_list_is_exactly_30_90_180_and_365_days_with_90_preselected()
+    {
+        Domain.Identity.IntegrationKeyExpiry.AllowedDays.ShouldBe([30, 90, 180, 365]);
+        Domain.Identity.IntegrationKeyExpiry.DefaultDays.ShouldBe(90);
+        Enumerable.Range(-1, 400).Where(Domain.Identity.IntegrationKeyExpiry.IsAllowed).ShouldBe([30, 90, 180, 365]);
+    }
 
     [Theory]
     [InlineData("", "validation.required")]

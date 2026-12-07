@@ -118,6 +118,61 @@ public sealed class IntegrationKeyPersistenceTests(PostgresFixture postgres) : I
         (await bed.ReadAsync(c => c.IntegrationKeyChangeRecords.SingleAsync(Ct))).Kind.ShouldBe(IntegrationKeyChangeKind.Created);
     }
 
+    /// <summary>
+    /// Fix round 1 (review I-4): a revoked key stays revoked — no identity, the owner included, can clear or change its
+    /// revocation or anything else of it — and no key row is ever deleted. Revoking an active key is the one change
+    /// allowed. (TRUNCATE is refused by the record tables' foreign keys and their own no-truncate triggers.)
+    /// </summary>
+    [Fact]
+    public async Task I4_a_revoked_key_stays_revoked_and_no_key_row_is_deleted()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        User admin = bed.Administrator;
+        (IntegrationKey active, _) = NewKey(admin, "Active");
+        (IntegrationKey revoked, _) = NewKey(admin, "Revoked");
+        await bed.StoreAsync(active, revoked);
+        string app = TestIdentities.AppOf(bed.ConnectionString);
+        string owner = TestIdentities.OwnerOf(bed.ConnectionString);
+
+        (await TestIdentities.ExecuteAsync(app, $"UPDATE integration_keys SET revoked_at = now(), revoked_by_user_id = '{admin.Id}' WHERE id = '{revoked.Id}' AND revoked_at IS NULL"))
+            .ShouldBe(1, "revoking an active key is allowed");
+        (await TestIdentities.ExecuteAsync(app, $"UPDATE integration_keys SET name = 'Active renamed' WHERE id = '{active.Id}'"))
+            .ShouldBe(1, "an active key is an ordinary row");
+
+        foreach (string identity in new[] { app, owner })
+        {
+            foreach (string sql in new[]
+            {
+                $"UPDATE integration_keys SET revoked_at = NULL, revoked_by_user_id = NULL WHERE id = '{revoked.Id}'",
+                $"UPDATE integration_keys SET revoked_at = revoked_at - interval '1 day' WHERE id = '{revoked.Id}'",
+                $"UPDATE integration_keys SET revoked_at = revoked_at + interval '1 day' WHERE id = '{revoked.Id}'",
+                $"UPDATE integration_keys SET expires_at = expires_at + interval '1 day' WHERE id = '{revoked.Id}'",
+                $"UPDATE integration_keys SET name = 'Renamed' WHERE id = '{revoked.Id}'",
+            })
+            {
+                PostgresException error = await Should.ThrowAsync<PostgresException>(() => TestIdentities.ExecuteAsync(identity, sql));
+                error.SqlState.ShouldBe("42501", sql);
+                error.MessageText.ShouldBe("a revoked integration key stays revoked", sql);
+            }
+
+            foreach (Guid id in new[] { active.Id, revoked.Id })
+            {
+                string sql = $"DELETE FROM integration_keys WHERE id = '{id}'";
+                PostgresException error = await Should.ThrowAsync<PostgresException>(() => TestIdentities.ExecuteAsync(identity, sql));
+                error.SqlState.ShouldBe("42501", sql);
+                error.MessageText.ShouldBe("integration_keys rows are never deleted", sql);
+            }
+        }
+
+        (await Should.ThrowAsync<PostgresException>(() => TestIdentities.ExecuteAsync(owner, "TRUNCATE integration_keys"))).SqlState.ShouldBe("0A000", "referenced by the record tables");
+        PostgresException cascade = await Should.ThrowAsync<PostgresException>(() => TestIdentities.ExecuteAsync(owner, "TRUNCATE integration_keys CASCADE"));
+        cascade.SqlState.ShouldBe("42501");
+        cascade.MessageText.ShouldEndWith("is append-only");
+
+        (await TestIdentities.ReadAsync(owner, "SELECT name || ' ' || (revoked_at IS NOT NULL)::text FROM integration_keys ORDER BY name"))
+            .ShouldBe(["Active renamed false", "Revoked true"]);
+    }
+
     [Fact]
     public async Task AC7_the_call_record_holds_a_position_for_applications_only_and_at_most_100_items()
     {

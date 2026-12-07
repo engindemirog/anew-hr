@@ -204,6 +204,28 @@ namespace AnewHr.Persistence.Migrations
                     BEFORE TRUNCATE ON integration_call_records
                     FOR EACH STATEMENT EXECUTE FUNCTION refuse_integration_record_rewrite();
                 """);
+
+            // Fix round 1 (review I-4): a revoked key stays revoked and no key row is deleted. Revoking an active key is the
+            // only change the product makes; once revoked, the row is final for every identity, the owner included. The name
+            // is deliberately not <table>_append_only: revoking must stay possible for the application identity (spec 0012).
+            // TRUNCATE needs no trigger: both record tables reference this one, and CASCADE reaches their no-truncate triggers.
+            migrationBuilder.Sql(
+                """
+                CREATE FUNCTION keep_integration_key() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    IF TG_OP = 'DELETE' THEN
+                        RAISE EXCEPTION 'integration_keys rows are never deleted' USING ERRCODE = 'insufficient_privilege';
+                    END IF;
+                    IF OLD.revoked_at IS NOT NULL THEN
+                        RAISE EXCEPTION 'a revoked integration key stays revoked' USING ERRCODE = 'insufficient_privilege';
+                    END IF;
+                    RETURN NEW;
+                END
+                $$;
+                CREATE TRIGGER integration_keys_revocation_final
+                    BEFORE UPDATE OR DELETE ON integration_keys
+                    FOR EACH ROW EXECUTE FUNCTION keep_integration_key();
+                """);
         }
 
         /// <inheritdoc />
@@ -212,6 +234,8 @@ namespace AnewHr.Persistence.Migrations
             // Going back deletes every integration key and its records (plan 0023, A-5); nothing earlier references them.
             migrationBuilder.Sql(
                 """
+                DROP TRIGGER integration_keys_revocation_final ON integration_keys;
+                DROP FUNCTION keep_integration_key();
                 DROP TRIGGER integration_call_records_no_truncate ON integration_call_records;
                 DROP TRIGGER integration_call_records_append_only ON integration_call_records;
                 DROP TRIGGER integration_key_change_records_no_truncate ON integration_key_change_records;
