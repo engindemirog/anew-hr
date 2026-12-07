@@ -6,7 +6,7 @@ import { useSystemStatus } from '../system/useSystemStatus';
 import { BrandMark } from './BrandMark';
 import { seesRecruiting } from '../pages/positionBadges';
 import { managesCandidates } from '../pages/candidateApi';
-import { BriefcaseIcon, DashboardIcon, EngineIcon, LanguagesIcon, PersonIcon, ShieldIcon, UsersIcon } from './icons';
+import { BriefcaseIcon, DashboardIcon, EngineIcon, KeyIcon, LanguagesIcon, PersonIcon, ShieldIcon, UsersIcon } from './icons';
 
 interface SidebarProps {
   id: string;
@@ -77,6 +77,15 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar
               <NavLink to="/engine-provider" onClick={onNavigate}>
                 <EngineIcon />
                 {t('engineProvider.nav')}
+              </NavLink>
+            </li>
+          )}
+          {/* Administrators only: the organization's integration keys (spec 0023, User experience). */}
+          {user.role === 'Admin' && (
+            <li>
+              <NavLink to="/integration-keys" onClick={onNavigate}>
+                <KeyIcon />
+                {t('integrationKeys.nav')}
               </NavLink>
             </li>
           )}

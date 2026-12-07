@@ -818,6 +818,84 @@
   "engineProviderName": {
     "Anthropic": "Anthropic"
   },
+  "integrationKeys": {
+    "nav": "Entegrasyon anahtarları",
+    "heading": "Entegrasyon anahtarları",
+    "introHeading": "Entegrasyon anahtarları",
+    "intro": "Entegrasyon anahtarları başka bir sistemin bu kuruluşun pozisyonlarını ve maskeli başvurularını okumasını sağlar. Her çağrı kaydedilir. Bir anahtar asla bir kişi olarak oturum açmaz.",
+    "create": "Anahtar oluştur",
+    "loading": "Entegrasyon anahtarları yükleniyor…",
+    "error": "Entegrasyon anahtarları yüklenemedi.",
+    "retry": "Tekrar dene",
+    "noPermission": "Entegrasyon anahtarlarını yalnızca Yöneticiler yönetebilir.",
+    "empty": "Henüz entegrasyon anahtarı yok.",
+    "limit": "En fazla {{max}} etkin anahtar olabilir. Yenisini oluşturmak için birini iptal edin.",
+    "caption": "{{organization}} entegrasyon anahtarları",
+    "column": {
+      "name": "Ad",
+      "key": "Anahtar",
+      "permissions": "İzinler",
+      "created": "Oluşturuldu",
+      "expires": "Bitiş",
+      "lastUsed": "Son kullanım",
+      "status": "Durum",
+      "actions": "İşlemler"
+    },
+    "keyPrefix": "{{publicId}}…",
+    "keyLabel": "{{publicId}} ile başlayan anahtar",
+    "createdBy": "{{name}} tarafından",
+    "revokedBy": "{{name}} tarafından, {{date}}",
+    "never": "Hiç",
+    "permission": {
+      "ReadPositions": "Pozisyonları okuma",
+      "ReadApplications": "Başvuruları okuma (maskeli)"
+    },
+    "status": {
+      "Active": "Etkin",
+      "Expired": "Süresi doldu",
+      "Revoked": "İptal edildi"
+    },
+    "revoke": "İptal et",
+    "revokeLabel": "{{name}} anahtarını iptal et",
+    "created": "{{name}} oluşturuldu.",
+    "revoked": "{{name}} iptal edildi.",
+    "alreadyRevoked": "Bu anahtar zaten iptal edilmişti. Liste güncel.",
+    "dialog": {
+      "heading": "Entegrasyon anahtarı oluştur",
+      "name": "Ad",
+      "permissions": "İzinler",
+      "expires": "Geçerlilik süresi",
+      "days": "{{days}} gün",
+      "code": "Doğrulama kodu",
+      "notice": "Anahtar yalnızca bir kez gösterilir. Anahtara sahip olan herkes, süresi dolana ya da iptal edilene kadar bu verileri okuyabilir.",
+      "create": "Oluştur",
+      "creating": "Oluşturuluyor…",
+      "nameRequired": "Bir ad girin.",
+      "nameTooLong": "Ad çok uzun: en fazla 100 karakter.",
+      "nameLineBreak": "Ad tek satıra sığmalıdır.",
+      "nameTaken": "Bu ada sahip etkin bir anahtar zaten var.",
+      "permissionRequired": "En az bir izin seçin.",
+      "codeRequired": "Doğrulama uygulamanızdaki kodu girin.",
+      "invalidCode": "Kod geçerli değil. Güncel kodu deneyin.",
+      "locked": "Çok fazla deneme yapıldı. 15 dakika sonra tekrar deneyin.",
+      "serverError": "Anahtar oluşturulamadı. Lütfen tekrar deneyin."
+    },
+    "secret": {
+      "label": "Entegrasyon anahtarı",
+      "warning": "Şimdi kopyalayın: bir daha gösterilmeyecek.",
+      "copy": "Kopyala",
+      "copied": "Kopyalandı",
+      "copyFailed": "Anahtar kopyalanamadı. Seçip kendiniz kopyalayın.",
+      "done": "Tamam"
+    },
+    "revokeDialog": {
+      "heading": "Entegrasyon anahtarını iptal et",
+      "body": "{{name}} iptal edilsin mi? Bu anahtarı kullanan sistemler erişimini hemen kaybeder. Bu işlem geri alınamaz.",
+      "confirm": "İptal et",
+      "revoking": "İptal ediliyor…",
+      "serverError": "Anahtar iptal edilemedi. Lütfen tekrar deneyin."
+    }
+  },
   "suggestions": {
     "suggest": "İlandan öner",
     "running": "İlan okunuyor… bu bir dakika sürebilir",

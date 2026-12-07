@@ -167,4 +167,39 @@ public sealed class TextCatalogueTests
         import.ShouldContain("import.refusal.too-many-applications_one");
         import.ShouldContain("import.refusal.too-many-applications_other");
     }
+
+    /// <summary>
+    /// Spec 0023 (plan A-6): the integration key texts sit together right after the engine provider names, before the
+    /// suggestion texts, use strict placeholders only and are all in the bundled Turkish; every permission and status has its text.
+    /// </summary>
+    [Fact]
+    public void S0023_the_integration_key_texts_follow_the_engine_provider_names_before_the_suggestions_with_strict_placeholders_only()
+    {
+        string[] keys = [.. new EmbeddedTextCatalogue().English.Keys];
+        string[] group = [.. keys.Where(k => k.StartsWith("integrationKeys.", StringComparison.Ordinal))];
+
+        group.Length.ShouldBeGreaterThan(50);
+        group[0].ShouldBe("integrationKeys.nav");
+        int first = Array.IndexOf(keys, group[0]);
+        keys[first..(first + group.Length)].ShouldBe(group, "the spec's keys are listed together");
+        keys[first - 1].ShouldStartWith("engineProviderName.");
+        keys[first + group.Length].ShouldStartWith("suggestions.");
+        IReadOnlyDictionary<string, string> english = new EmbeddedTextCatalogue().English;
+        IReadOnlyDictionary<string, string> turkish = new AnewHr.Infrastructure.Localization.EmbeddedBundledTexts().For("tr")!;
+        foreach (string key in group)
+        {
+            System.Text.RegularExpressions.Regex.Replace(english[key], @"{{[a-zA-Z]+}}", string.Empty).ShouldNotContain("{", customMessage: key);
+            turkish[key].ShouldNotBeNullOrWhiteSpace(key);
+        }
+
+        foreach (string permission in Enum.GetNames<AnewHr.Domain.Identity.IntegrationPermission>())
+        {
+            group.ShouldContain($"integrationKeys.permission.{permission}");
+        }
+
+        foreach (string status in Enum.GetNames<AnewHr.Application.Features.IntegrationKeys.IntegrationKeyStatus>())
+        {
+            group.ShouldContain($"integrationKeys.status.{status}");
+        }
+    }
 }

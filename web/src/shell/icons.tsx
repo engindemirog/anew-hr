@@ -135,3 +135,15 @@ export function EngineIcon() {
     </Icon>
   );
 }
+
+/** Spec 0023: integration keys — a key, its bow and two teeth. */
+export function KeyIcon() {
+  return (
+    <Icon>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="M10.7 12.3 21 2" />
+      <path d="M16 7l3 3" />
+      <path d="M18 5l2 2" />
+    </Icon>
+  );
+}
