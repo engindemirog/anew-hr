@@ -1,4 +1,5 @@
 using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Integrations;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Security;
 using AnewHr.Application.Features.Positions.Rules;
@@ -30,6 +31,7 @@ public sealed partial class PipelineDecisions(
     IAuditLog auditLog,
     ApplicationViews views,
     IUnitOfWork unitOfWork,
+    IWebhookOutbox webhooks,
     TimeProvider timeProvider,
     ILogger<PipelineDecisions> logger)
 {
@@ -85,6 +87,13 @@ public sealed partial class PipelineDecisions(
 
                 var entry = AuditLogEntry.ForApplication(Guid.CreateVersion7(now), ActorId, found.Application, found.CandidateBusinessId, decision);
                 auditLog.Append(entry, TextOf(entry, decision, rationale));
+
+                // Spec 0024 (AC-3): a move forward or back reports a stage change, in this transaction; archive and restore report nothing.
+                if (decision.Action == AuditAction.ApplicationMoved)
+                {
+                    await webhooks.QueueAsync(WebhookEventDraft.StageChanged(now, found.Application.PositionId, found.CandidateBusinessId, decision.From, decision.To), token);
+                }
+
                 try
                 {
                     await unitOfWork.SaveChangesAsync(token);
@@ -167,6 +176,7 @@ public sealed partial class PipelineDecisions(
                 // along the applications' order: the key order and the intended order are then the same.
                 PipelineApplication[] oldestFirst = [.. found.Values.OrderBy(f => f.Application.AppliedAt).ThenBy(f => f.Application.Id)];
                 Queue<Guid> entryIds = new(Enumerable.Range(0, oldestFirst.Length).Select(_ => Guid.CreateVersion7(now)).Order());
+                List<WebhookEventDraft> events = new(oldestFirst.Length);
                 foreach (PipelineApplication application in oldestFirst)
                 {
                     ApplicationDecision decision;
@@ -188,7 +198,11 @@ public sealed partial class PipelineDecisions(
 
                     var entry = AuditLogEntry.ForApplication(entryIds.Dequeue(), ActorId, application.Application, application.CandidateBusinessId, decision, bulkMoveId);
                     auditLog.Append(entry, text is null ? null : new AuditRationale(entry.Id, entry.TenantId, text));
+                    events.Add(WebhookEventDraft.StageChanged(now, application.Application.PositionId, application.CandidateBusinessId, decision.From, decision.To));
                 }
+
+                // Spec 0024 (AC-3): one stage change per application moved, oldest first, queued in this transaction.
+                await webhooks.QueueManyAsync(events, token);
 
                 try
                 {

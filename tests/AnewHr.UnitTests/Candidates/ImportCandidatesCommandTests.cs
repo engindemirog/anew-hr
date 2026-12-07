@@ -28,7 +28,7 @@ public sealed class ImportCandidatesCommandTests
         Encoding.UTF8.GetBytes(Heading + "\r\n" + string.Join("\r\n", Enumerable.Range(1, rows).Select(i => line?.Invoke(i) ?? Line(bed, i))));
 
     private static ImportCandidatesCommandHandler Handler(CandidateTestBed bed) =>
-        new(bed.Management, bed.Store, bed.Store, bed.Store, bed.Store, bed.Store, bed.Store, bed.Store, bed.Time, NullLogger<ImportCandidatesCommandHandler>.Instance);
+        new(bed.Management, bed.Store, bed.Store, bed.Store, bed.Store, bed.Store, bed.Store, bed.Store, bed.Webhooks, bed.Time, NullLogger<ImportCandidatesCommandHandler>.Instance);
 
     private static Task<ImportResult> ImportAsync(CandidateTestBed bed, Guid positionId, byte[] file, bool confirmed = true) =>
         Handler(bed).Handle(new ImportCandidatesCommand(positionId, confirmed, file), CandidateTestBed.Ct);

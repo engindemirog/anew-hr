@@ -25,14 +25,24 @@ internal sealed class WebhookOutbox(AnewHrDbContext context) : IWebhookOutbox
         }
 
         Guid tenantId = context.CurrentTenantId ?? throw new InvalidOperationException("Events are queued for the signed-in organization only.");
-        List<SubscribedEndpoint> endpoints = await context.Database.SqlQuery<SubscribedEndpoint>(
+        List<Guid> active = await context.Database.SqlQuery<Guid>(
             $"""
-            SELECT id AS "Id", sends_application_created AS "SendsApplicationCreated", sends_stage_changed AS "SendsStageChanged"
-            FROM webhook_endpoints
+            SELECT id AS "Value" FROM webhook_endpoints
             WHERE tenant_id = {tenantId} AND status = 'Active'
             ORDER BY id
             FOR SHARE
             """).ToListAsync(cancellationToken);
+        if (active.Count == 0)
+        {
+            return;
+        }
+
+        // Held by the share lock above: what they subscribe to cannot change before this transaction ends.
+        List<SubscribedEndpoint> endpoints = await context.WebhookEndpoints.AsNoTracking()
+            .Where(e => active.Contains(e.Id))
+            .OrderBy(e => e.Id)
+            .Select(e => new SubscribedEndpoint(e.Id, e.SendsApplicationCreated, e.SendsStageChanged))
+            .ToListAsync(cancellationToken);
         if (!drafts.Any(d => endpoints.Any(e => e.Sends(d.Type))))
         {
             return;

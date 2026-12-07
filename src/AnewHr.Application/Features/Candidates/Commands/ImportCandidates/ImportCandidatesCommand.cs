@@ -1,4 +1,5 @@
 using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Integrations;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.Candidates.Import;
 using AnewHr.Domain.Audit;
@@ -45,6 +46,7 @@ public sealed partial class ImportCandidatesCommandHandler(
     IApplicationChangeLog applicationLog,
     IAuditLog auditLog,
     IUnitOfWork unitOfWork,
+    IWebhookOutbox webhooks,
     TimeProvider timeProvider,
     ILogger<ImportCandidatesCommandHandler> logger)
     : IRequestHandler<ImportCandidatesCommand, ImportResult>
@@ -112,6 +114,7 @@ public sealed partial class ImportCandidatesCommandHandler(
         AuditLogEntry entry = AuditLogEntry.ForImport(Guid.CreateVersion7(now), tenantId, actorId, request.PositionId, now);
         auditLog.Append(entry, new AuditImportDetail(entry, rows.Candidates.Count));
         int number = first;
+        List<WebhookEventDraft> events = new(rows.Candidates.Count);
         foreach (ImportCandidateRow row in rows.Candidates)
         {
             var candidate = Candidate.Create(
@@ -119,10 +122,14 @@ public sealed partial class ImportCandidatesCommandHandler(
             var application = JobApplication.Create(Guid.CreateVersion7(now), tenantId, candidate.Id, request.PositionId, actorId, now);
             candidates.Add(candidate);
             applications.Add(application);
+            events.Add(WebhookEventDraft.Created(now, request.PositionId, candidate.BusinessId, application.Stage));
             candidateLog.Append(new CandidateChangeRecord(Guid.CreateVersion7(now), tenantId, actorId, candidate.Id, CandidateChangeKind.Created, now, null, candidate.ConsentStatus, entry.Id));
             applicationLog.Append(new ApplicationChangeRecord(
                 Guid.CreateVersion7(now), tenantId, actorId, application.Id, candidate.Id, request.PositionId, ApplicationChangeKind.Created, now, application.Stage, entry.Id));
         }
+
+        // Spec 0024 (AC-3): one event per application created, queued once for the whole file in this transaction.
+        await webhooks.QueueManyAsync(events, ct);
 
         try
         {

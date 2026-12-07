@@ -28,6 +28,9 @@ public sealed class CandidateTestBed
 
     public InMemoryCandidateStore Store { get; }
 
+    /// <summary>Spec 0024: the events the write paths queue.</summary>
+    public RecordingWebhookOutbox Webhooks { get; } = new();
+
     public Microsoft.Extensions.Time.Testing.FakeTimeProvider Time => Positions.Time;
 
     public Guid TenantId => Positions.TenantId;
@@ -75,7 +78,7 @@ public sealed class CandidateTestBed
             new RecordConsentCommand(candidateId, status, Iso(date), version ?? Store.VersionOf(Store.Candidates.Single(c => c.Id == candidateId))), Ct);
 
     public Task<CandidateDetails> AddAsync(Guid candidateId, Guid positionId) =>
-        new AddApplicationCommandHandler(Management, Store, Store, Store, Time).Handle(new AddApplicationCommand(candidateId, positionId), Ct);
+        new AddApplicationCommandHandler(Management, Store, Store, Store, Webhooks, Time).Handle(new AddApplicationCommand(candidateId, positionId), Ct);
 
     /// <summary>A saved candidate, numbered after the previous one.</summary>
     public Candidate Seed(ConsentStatus consent = ConsentStatus.Given, DateOnly? retentionEndsOn = null, string fullName = "Ayşe Yılmaz")

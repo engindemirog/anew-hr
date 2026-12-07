@@ -1,4 +1,5 @@
 using AnewHr.Application.Common.Errors;
+using AnewHr.Application.Common.Integrations;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Features.Candidates.Queries.GetCandidate;
 using AnewHr.Domain.Audit;
@@ -23,6 +24,7 @@ public sealed class AddApplicationCommandHandler(
     IApplicationRepository applications,
     IApplicationChangeLog changeLog,
     IUnitOfWork unitOfWork,
+    IWebhookOutbox webhooks,
     TimeProvider timeProvider)
     : IRequestHandler<AddApplicationCommand, CandidateDetails>
 {
@@ -57,6 +59,9 @@ public sealed class AddApplicationCommandHandler(
 
                 changeLog.Append(new ApplicationChangeRecord(
                     Guid.CreateVersion7(now), application.TenantId, application.CreatedByUserId, application.Id, candidate.Id, application.PositionId, ApplicationChangeKind.Created, now, application.Stage));
+
+                // Spec 0024 (AC-3): the event is queued in this transaction, saved with the application or not at all.
+                await webhooks.QueueAsync(WebhookEventDraft.Created(now, application.PositionId, candidate.BusinessId, application.Stage), ct);
                 await unitOfWork.SaveChangesAsync(ct);
                 return await management.DetailsAsync(candidate, ct);
             },
