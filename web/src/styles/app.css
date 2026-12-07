@@ -4202,11 +4202,13 @@ a.button-secondary:hover {
   color: var(--color-violet-text);
 }
 
-/* A name of up to 100 characters and an address of up to 2048 wrap anywhere; the table scrolls inside its card. */
+/* A name of up to 100 characters and an address of up to 2048 wrap anywhere; the table scrolls inside its card. The
+   name is user text: it keeps the case it was typed in, never upper-cased by the page language's rules (Info-6). */
 .webhooks-table .webhook-name,
 .webhook-log-endpoint .webhook-name {
   min-width: 10rem;
   overflow-wrap: anywhere;
+  text-transform: none;
 }
 
 .webhook-address,
