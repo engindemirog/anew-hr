@@ -957,7 +957,7 @@
     while a send is cancelled (review round 3 Low-1, B-199):** a delivery cancelled (its endpoint disabled or deleted)
     while its attempt is on the wire is no longer *Pending*, so it drops out of the held lanes other processes count;
     the process sending it still counts it as busy. With several processes only, and for at most one attempt (about
-    10 s) per disable or delete, an organization may therefore have 3 sends in flight instead of 2, or an endpoint
+    10 s) per disable or delete, an organization may therefore have one extra send in flight per endpoint disabled or deleted during its attempt (at most 4 instead of 2), or an endpoint
     re-enabled meanwhile a second lane. One process alone keeps both rules exactly.
   - **Deployment assumption (review round 3 Info-1, B-205):** lease expiry and the minute budget are judged on each
     process's own clock (`TimeProvider`), not the database's; several processes need their clocks synchronized (NTP)
