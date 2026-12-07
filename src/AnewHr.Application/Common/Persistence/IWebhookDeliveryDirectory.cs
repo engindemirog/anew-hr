@@ -28,6 +28,12 @@ public interface IWebhookDeliveryDirectory
     public const int PerEndpointPerMinute = 60;
 
     /// <summary>
+    /// While another organization has deliveries ready, one organization's endpoints hold at most this many lanes — its
+    /// endpoints with a delivery held right now, in any process, count (review round 1, M-1).
+    /// </summary>
+    public const int LanesPerOrganization = 2;
+
+    /// <summary>
     /// Claims due deliveries in one short transaction (serialized among claimers, so the minute budget holds across
     /// processes): <i>Pending</i>, due at <paramref name="now"/>, not held by an unexpired lease, of an <i>Active</i>
     /// endpoint not in <paramref name="busyEndpoints"/>; at most <paramref name="endpoints"/> endpoints and
@@ -37,13 +43,19 @@ public interface IWebhookDeliveryDirectory
     /// </summary>
     Task<IReadOnlyList<ClaimedDelivery>> ClaimAsync(DateTimeOffset now, int endpoints, int perEndpoint, IReadOnlyCollection<Guid> busyEndpoints, CancellationToken cancellationToken);
 
-    /// <summary>Whether the claim still holds (not cancelled, not taken over): checked right before sending.</summary>
-    Task<bool> StillHeldAsync(Guid deliveryId, Guid leaseToken, CancellationToken cancellationToken);
+    /// <summary>
+    /// Whether the claim still holds (not cancelled, not taken over) and its lease outlasts one more attempt — later than
+    /// <paramref name="now"/> + <see cref="Integrations.IWebhookSender.AttemptTimeout"/>: checked right before sending
+    /// (review round 1, L-1; a lane that ran past its lease skips the delivery, and the next claim takes it).
+    /// </summary>
+    Task<bool> StillHeldAsync(Guid deliveryId, Guid leaseToken, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// In one short transaction: appends <paramref name="record"/>, and updates the delivery as <paramref name="finish"/>
-    /// says only while <paramref name="leaseToken"/> still holds (a claim taken over or cancelled meanwhile is not
-    /// overwritten). Answers whether the delivery was updated.
+    /// says only while <paramref name="leaseToken"/> still holds (a claim taken over meanwhile is not overwritten). A
+    /// delivery cancelled while this attempt was in flight keeps <i>Cancelled</i>, and the attempt is counted on it
+    /// (attempts, last outcome, status code and time), so it agrees with its attempt records (VERIFY round 1, F-5).
+    /// Answers the delivery's status after the finish, or <see langword="null"/> when the claim was taken over.
     /// </summary>
-    Task<bool> FinishAsync(Guid deliveryId, Guid leaseToken, DeliveryFinish finish, WebhookAttemptRecord record, CancellationToken cancellationToken);
+    Task<WebhookDeliveryStatus?> FinishAsync(Guid deliveryId, Guid leaseToken, DeliveryFinish finish, WebhookAttemptRecord record, CancellationToken cancellationToken);
 }

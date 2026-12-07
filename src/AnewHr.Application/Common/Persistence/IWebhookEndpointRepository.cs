@@ -51,6 +51,9 @@ public interface IWebhookEndpointRepository
     /// </summary>
     Task<bool?> ChangeStatusAsync(Guid endpointId, WebhookEndpointStatus[] from, WebhookEndpointStatus to, Guid actorUserId, DateTimeOffset at, CancellationToken cancellationToken);
 
-    /// <summary>Cancels every pending delivery of the endpoint (and releases their leases); answers how many.</summary>
+    /// <summary>
+    /// Cancels every pending delivery of the endpoint; answers how many. A claimed one keeps its lease and token, so an
+    /// attempt already on the wire is counted on it when it finishes (VERIFY round 1, F-5).
+    /// </summary>
     Task<int> CancelPendingAsync(Guid endpointId, CancellationToken cancellationToken);
 }

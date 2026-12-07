@@ -65,14 +65,14 @@ public sealed class WebhookWorkerConcurrencyTests(PostgresFixture postgres) : IC
         using (IServiceScope scope = bed.Install.Factory.Services.CreateScope())
         {
             DateTimeOffset at = bed.Install.Clock.GetUtcNow();
-            bool applied = await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>().FinishAsync(
+            WebhookDeliveryStatus? applied = await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>().FinishAsync(
                 stale.Id,
                 stale.LeaseToken,
                 new DeliveryFinish(WebhookDeliveryStatus.Pending, at.AddMinutes(1), WebhookOutcome.HttpStatus, 500, at),
                 new AnewHr.Domain.Audit.WebhookAttemptRecord(Guid.CreateVersion7(), stale.TenantId, stale.Id, stale.EndpointId, at, WebhookOutcome.HttpStatus, 500, 5),
                 Ct);
-            applied.ShouldBeFalse();
-            (await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>().StillHeldAsync(stale.Id, stale.LeaseToken, Ct)).ShouldBeFalse();
+            applied.ShouldBeNull("the claim was taken over");
+            (await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>().StillHeldAsync(stale.Id, stale.LeaseToken, at, Ct)).ShouldBeFalse();
         }
 
         WebhookDelivery row = (await bed.Api.DeliveryRowsAsync()).Single();

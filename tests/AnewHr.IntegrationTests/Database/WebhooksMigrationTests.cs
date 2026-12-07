@@ -61,8 +61,8 @@ public sealed class WebhooksMigrationTests(PostgresFixture postgres) : IClassFix
             """
             SELECT 'table ' || relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname LIKE 'webhook%'
             UNION ALL SELECT 'trigger ' || tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname LIKE 'webhook%'
-            UNION ALL SELECT 'function ' || proname FROM pg_proc WHERE proname = 'refuse_webhook_record_rewrite'
-            UNION ALL SELECT 'index ' || indexname FROM pg_indexes WHERE indexname = 'ux_webhook_endpoints_active_name'
+            UNION ALL SELECT 'function ' || proname FROM pg_proc WHERE proname IN ('refuse_webhook_record_rewrite', 'refuse_webhook_row_delete')
+            UNION ALL SELECT 'index ' || indexname FROM pg_indexes WHERE indexname IN ('ux_webhook_endpoints_active_name', 'ix_webhook_deliveries_held')
             ORDER BY 1
             """);
 
@@ -102,12 +102,12 @@ public sealed class WebhooksMigrationTests(PostgresFixture postgres) : IClassFix
         List<string> objects = await WebhookObjectsAsync(bed.ConnectionString);
         objects.ShouldBe(
         [
-            "function refuse_webhook_record_rewrite",
-            "index ux_webhook_endpoints_active_name",
+            "function refuse_webhook_record_rewrite", "function refuse_webhook_row_delete",
+            "index ix_webhook_deliveries_held", "index ux_webhook_endpoints_active_name",
             "table webhook_attempt_records", "table webhook_deliveries", "table webhook_endpoint_change_records", "table webhook_endpoints", "table webhook_events",
-            "trigger webhook_attempt_records_append_only", "trigger webhook_attempt_records_no_truncate",
+            "trigger webhook_attempt_records_append_only", "trigger webhook_attempt_records_no_truncate", "trigger webhook_deliveries_no_delete",
             "trigger webhook_endpoint_change_records_append_only", "trigger webhook_endpoint_change_records_no_truncate",
-            "trigger webhook_events_append_only", "trigger webhook_events_no_truncate",
+            "trigger webhook_endpoints_no_delete", "trigger webhook_events_append_only", "trigger webhook_events_no_truncate",
         ]);
 
         await MigrateAsOwnerAsync(bed.ConnectionString, Previous);

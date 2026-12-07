@@ -8,7 +8,7 @@ using AnewHr.Infrastructure.Security;
 using AnewHr.Infrastructure.Webhooks;
 using AnewHr.UnitTests.CandidateCvs;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Shouldly;
@@ -32,10 +32,26 @@ public sealed class WebhookDispatcherTests
     private readonly AesGcmWebhookSecretSealer _sealer = new(AesGcmCvSealerTests.Settings(RandomNumberGenerator.GetBytes(32)));
     private readonly WebhookSigningSecret _secret = WebhookSigningSecret.Generate();
 
+    private readonly LineLogger _log = new();
+
     private WebhookDispatcher Dispatcher()
     {
         ServiceProvider services = new ServiceCollection().AddSingleton(_directory).BuildServiceProvider();
-        return new WebhookDispatcher(services.GetRequiredService<IServiceScopeFactory>(), _sender, _sealer, _clock, NullLogger<WebhookDispatcher>.Instance);
+        return new WebhookDispatcher(services.GetRequiredService<IServiceScopeFactory>(), _sender, _sealer, _clock, _log);
+    }
+
+    /// <summary>The dispatcher's lines as written.</summary>
+    private sealed class LineLogger : ILogger<WebhookDispatcher>
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(formatter(state, exception));
     }
 
     private ClaimedDelivery Claimed(int attempts = 0, string? sealedSecret = null)
@@ -47,8 +63,8 @@ public sealed class WebhookDispatcherTests
     private void Claim(params ClaimedDelivery[] claimed)
     {
         _directory.ClaimAsync(default, default, default, default!, default).ReturnsForAnyArgs(claimed, []);
-        _directory.StillHeldAsync(default, default, default).ReturnsForAnyArgs(true);
-        _directory.FinishAsync(default, default, default!, default!, default).ReturnsForAnyArgs(true);
+        _directory.StillHeldAsync(default, default, default, default).ReturnsForAnyArgs(true);
+        _directory.FinishAsync(default, default, default!, default!, default).ReturnsForAnyArgs(c => (c[2] as DeliveryFinish)?.Status);
     }
 
     private DeliveryFinish Finished() =>
@@ -124,7 +140,7 @@ public sealed class WebhookDispatcherTests
     public async Task AC8_a_claim_no_longer_held_sends_and_finishes_nothing()
     {
         Claim(Claimed());
-        _directory.StillHeldAsync(default, default, Ct).ReturnsForAnyArgs(false);
+        _directory.StillHeldAsync(default, default, default, Ct).ReturnsForAnyArgs(false);
 
         await Dispatcher().RunOnceAsync(Ct);
 
@@ -144,5 +160,35 @@ public sealed class WebhookDispatcherTests
         var record = (WebhookAttemptRecord)_directory.ReceivedCalls().Single(c => c.GetMethodInfo().Name == nameof(IWebhookDeliveryDirectory.FinishAsync)).GetArguments()[3]!;
         (record.TenantId, record.DeliveryId, record.EndpointId, record.Outcome, record.StatusCode, record.DurationMs, record.At)
             .ShouldBe((Tenant, delivery.Id, Endpoint, WebhookOutcome.HttpStatus, 418, 7, _clock.GetUtcNow()));
+    }
+
+    /// <summary>Review round 1, L-1: the claim is checked against the dispatcher's own clock right before sending.</summary>
+    [Fact]
+    public async Task L1_the_claim_is_checked_at_the_clock_s_time_right_before_sending()
+    {
+        Claim(Claimed());
+        _clock.Advance(TimeSpan.FromSeconds(95));
+        _sender.SendAsync(default!, Ct).ReturnsForAnyArgs(new WebhookSendResult(WebhookOutcome.Delivered, 204, 3));
+
+        await Dispatcher().RunOnceAsync(Ct);
+
+        await _directory.Received(1).StillHeldAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), _clock.GetUtcNow(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>VERIFY round 1, F-5: the line names what the delivery is now, or that its claim was taken over — never "now .".</summary>
+    [Theory]
+    [InlineData(WebhookDeliveryStatus.Cancelled, "now Cancelled.")]
+    [InlineData(null, "its claim was taken over")]
+    public async Task F5_the_attempt_line_names_the_delivery_s_status_or_the_takeover(WebhookDeliveryStatus? after, string expected)
+    {
+        Claim(Claimed());
+        _directory.FinishAsync(default, default, default!, default!, Ct).ReturnsForAnyArgs(after);
+        _sender.SendAsync(default!, Ct).ReturnsForAnyArgs(new WebhookSendResult(WebhookOutcome.Delivered, 204, 3));
+
+        await Dispatcher().RunOnceAsync(Ct);
+
+        string line = _log.Lines.ShouldHaveSingleItem();
+        line.ShouldContain(expected);
+        line.ShouldNotContain("now .");
     }
 }

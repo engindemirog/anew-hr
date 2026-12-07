@@ -124,7 +124,7 @@ public sealed class WebhookPersistenceTests(PostgresFixture postgres) : IClassFi
         return await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>().ClaimAsync(now, endpoints, perEndpoint, busy ?? [], Ct);
     }
 
-    private static async Task<bool> FinishAsync(PersistenceBed bed, ClaimedDelivery claimed, DeliveryFinish finish)
+    private static async Task<WebhookDeliveryStatus?> FinishAsync(PersistenceBed bed, ClaimedDelivery claimed, DeliveryFinish finish)
     {
         using IServiceScope scope = bed.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>().FinishAsync(
@@ -176,8 +176,8 @@ public sealed class WebhookPersistenceTests(PostgresFixture postgres) : IClassFi
         ClaimedDelivery stale = claimed.Single(c => c.Id == due.Id);
         ClaimedDelivery fresh = again.Single(c => c.Id == due.Id);
         fresh.LeaseToken.ShouldNotBe(stale.LeaseToken);
-        (await FinishAsync(bed, stale, new DeliveryFinish(WebhookDeliveryStatus.Delivered, null, WebhookOutcome.Delivered, 200, Now.AddMinutes(2)))).ShouldBeFalse();
-        (await FinishAsync(bed, fresh, new DeliveryFinish(WebhookDeliveryStatus.Pending, Now.AddMinutes(3), WebhookOutcome.HttpStatus, 500, Now.AddMinutes(2)))).ShouldBeTrue();
+        (await FinishAsync(bed, stale, new DeliveryFinish(WebhookDeliveryStatus.Delivered, null, WebhookOutcome.Delivered, 200, Now.AddMinutes(2)))).ShouldBeNull("the claim was taken over");
+        (await FinishAsync(bed, fresh, new DeliveryFinish(WebhookDeliveryStatus.Pending, Now.AddMinutes(3), WebhookOutcome.HttpStatus, 500, Now.AddMinutes(2)))).ShouldBe(WebhookDeliveryStatus.Pending);
         WebhookDelivery stored = await bed.ReadAsync(c => c.WebhookDeliveries.AsNoTracking().SingleAsync(d => d.Id == due.Id, Ct));
         (stored.Status, stored.Attempts, stored.NextAttemptAt, stored.LastOutcome, stored.LastStatusCode, stored.LeaseToken).ShouldBe(
             (WebhookDeliveryStatus.Pending, 1, Now.AddMinutes(3), (WebhookOutcome?)WebhookOutcome.HttpStatus, (int?)500, (Guid?)null));
@@ -206,5 +206,160 @@ public sealed class WebhookPersistenceTests(PostgresFixture postgres) : IClassFi
 
         // A minute after the oldest attempts, they no longer count; at most 10 per endpoint per claim.
         (await ClaimAsync(bed, Now.AddMinutes(2), perEndpoint: 10)).Count(c => c.EndpointId == busy.Id).ShouldBe(10);
+    }
+
+    /// <summary>
+    /// An endpoint with <paramref name="due"/> pending deliveries, stored for any organization: due one second apart, the
+    /// last at <paramref name="dueAt"/>, so their order is the array's.
+    /// </summary>
+    private static async Task<(WebhookEndpoint Endpoint, WebhookDelivery[] Deliveries)> EndpointWithDueAsync(PersistenceBed bed, User creator, string name, int due, DateTimeOffset dueAt, WebhookOutcome? lastOutcome = null, DateTimeOffset? lastAttemptAt = null)
+    {
+        WebhookEndpoint endpoint = NewEndpoint(creator, name);
+        WebhookEvent[] events = [.. Enumerable.Range(1, due).Select(n => NewEvent(creator.TenantId, $"A-{n:0000}", dueAt))];
+        WebhookDelivery[] deliveries = [.. events.Select((e, n) => new WebhookDelivery(Guid.CreateVersion7(), creator.TenantId, e.Id, endpoint.Id, dueAt.AddSeconds(n - due + 1)))];
+        await TestTenants.QueryAsync(bed.Factory, async c =>
+        {
+            c.Add(endpoint);
+            c.AddRange(events);
+            await c.SaveChangesAsync(Ct);
+            c.AddRange(deliveries);
+            await c.SaveChangesAsync(Ct);
+            if (lastOutcome is { } outcome)
+            {
+                // The endpoint's last attempt (of its first delivery, earlier): what the claim reads as how it was served.
+                c.Add(new WebhookAttemptRecord(Guid.CreateVersion7(), creator.TenantId, deliveries[0].Id, endpoint.Id, lastAttemptAt ?? Now.AddSeconds(-30), outcome, outcome == WebhookOutcome.HttpStatus ? 500 : null, 10_000));
+            }
+
+            return await c.SaveChangesAsync(Ct);
+        });
+        return (endpoint, deliveries);
+    }
+
+    /// <summary>
+    /// Review round 1, M-1: nine endpoints of two organizations whose receivers time out, each with a backlog older than a
+    /// third organization's one delivery, cannot hold every lane. The healthy endpoint is in the first claim; neither
+    /// organization gets more than 2 lanes while another has deliveries ready; a timing-out endpoint gets 1 delivery a pass.
+    /// </summary>
+    [Fact]
+    public async Task M1_slow_endpoints_of_two_organizations_never_hold_every_lane_and_a_third_organization_is_served_in_the_first_pass()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        User acme = bed.Administrator;
+        Tenant globexTenant = await TestTenants.AddTenantAsync(bed.Factory, "Globex");
+        User globex = await TestTenants.AddUserAsync(bed.Factory, globexTenant.Id, "Gul Globex", "gul@globex.test", Role.Admin);
+        Tenant initechTenant = await TestTenants.AddTenantAsync(bed.Factory, "Initech");
+        User initech = await TestTenants.AddUserAsync(bed.Factory, initechTenant.Id, "Ilke Initech", "ilke@initech.test", Role.Admin);
+
+        List<WebhookEndpoint> slow = [];
+        for (int n = 0; n < 9; n++)
+        {
+            (WebhookEndpoint endpoint, _) = await EndpointWithDueAsync(bed, n < 5 ? acme : globex, $"Slow {n}", 30, Now.AddHours(-1).AddMinutes(n), WebhookOutcome.TimedOut);
+            slow.Add(endpoint);
+        }
+
+        (WebhookEndpoint healthy, WebhookDelivery[] healthyDue) = await EndpointWithDueAsync(bed, initech, "Healthy", 1, Now);
+
+        IReadOnlyList<ClaimedDelivery> first = await ClaimAsync(bed, Now);
+
+        first.Select(c => c.Id).ShouldContain(healthyDue[0].Id, "the healthy endpoint is served in the first pass");
+        first.GroupBy(c => c.TenantId).ShouldAllBe(g => g.Select(c => c.EndpointId).Distinct().Count() <= IWebhookDeliveryDirectory.LanesPerOrganization, "at most 2 lanes per organization while others have deliveries ready");
+        first.Where(c => c.EndpointId != healthy.Id).GroupBy(c => c.EndpointId).ShouldAllBe(g => g.Count() == 1, "an endpoint whose last attempt timed out gets 1 delivery a pass");
+        first.Select(c => c.TenantId).Distinct().Count().ShouldBe(3, "every organization with deliveries ready is served");
+
+        // The next pass, while those lanes run (busy here, held in the database): the two organizations have their 2 lanes each.
+        IReadOnlyList<ClaimedDelivery> second = await ClaimAsync(bed, Now.AddSeconds(5), busy: [.. first.Select(c => c.EndpointId).Distinct()]);
+        second.ShouldBeEmpty("each organization still has its 2 lanes running while the other has deliveries ready");
+
+        // Another process, which runs none of those lanes, sees them held in the database and keeps to the same cap.
+        (await ClaimAsync(bed, Now.AddSeconds(5))).ShouldBeEmpty("lanes held in another process count too");
+    }
+
+    /// <summary>Review round 1, M-1: the cap holds only while another organization has deliveries ready; alone, an organization uses every lane.</summary>
+    [Fact]
+    public async Task M1_an_organization_alone_with_deliveries_ready_uses_every_lane_in_turns_of_its_least_recently_served_endpoints()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        User acme = bed.Administrator;
+        List<WebhookEndpoint> endpoints = [];
+        for (int n = 0; n < 5; n++)
+        {
+            // Endpoint 0 was served last but has the oldest due deliveries; endpoint 4 was served longest ago.
+            (WebhookEndpoint endpoint, _) = await EndpointWithDueAsync(bed, acme, $"Endpoint {n}", 3, Now.AddMinutes(n - 5), WebhookOutcome.HttpStatus, Now.AddMinutes(-10 - (10 * n)));
+            endpoints.Add(endpoint);
+        }
+
+        (await ClaimAsync(bed, Now, endpoints: 8)).Select(c => c.EndpointId).Distinct().Count().ShouldBe(5);
+
+        // Two lanes free: the two endpoints served longest ago, whatever their deliveries' due times.
+        await bed.AsOwnerAsync("UPDATE webhook_deliveries SET lease_until = NULL, lease_token = NULL");
+        (await ClaimAsync(bed, Now, endpoints: 2)).Select(c => c.EndpointId).Distinct().ShouldBe([endpoints[4].Id, endpoints[3].Id], ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// VERIFY round 1, F-2: another process's live lease is respected. A second claim within the lease (from a process that
+    /// runs no lane, so no busy list) takes only what is not held, and an endpoint whose due deliveries are all held is not
+    /// chosen over one with a delivery ready.
+    /// </summary>
+    [Fact]
+    public async Task F2_a_second_claim_within_the_lease_never_takes_a_held_delivery()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        User admin = bed.Administrator;
+        (WebhookEndpoint held, WebhookDelivery[] heldDue) = await EndpointWithDueAsync(bed, admin, "Never served", 15, Now.AddMinutes(-5));
+        (WebhookEndpoint ready, WebhookDelivery[] readyDue) = await EndpointWithDueAsync(bed, admin, "Served before", 1, Now.AddMinutes(-1), WebhookOutcome.Delivered, Now.AddMinutes(-30));
+
+        IReadOnlyList<ClaimedDelivery> first = await ClaimAsync(bed, Now, endpoints: 1);
+        first.Select(c => c.Id).ShouldBe(heldDue.Take(10).Select(d => d.Id), ignoreOrder: true);
+
+        IReadOnlyList<ClaimedDelivery> second = await ClaimAsync(bed, Now.AddSeconds(1), endpoints: 1);
+        second.Select(c => c.Id).ShouldBe(heldDue.Skip(10).Select(d => d.Id), ignoreOrder: true, "only the five not held");
+
+        IReadOnlyList<ClaimedDelivery> third = await ClaimAsync(bed, Now.AddSeconds(2), endpoints: 1);
+        third.Select(c => c.Id).ShouldBe([readyDue[0].Id], "an endpoint with every due delivery held is not chosen");
+        (await ClaimAsync(bed, Now.AddSeconds(119), endpoints: 8)).ShouldBeEmpty("everything is held for 2 minutes");
+        held.Id.ShouldNotBe(ready.Id);
+    }
+
+    /// <summary>Review round 1, L-1: the claim holds for sending only while its lease outlasts one more attempt (10 s).</summary>
+    [Fact]
+    public async Task L1_a_claim_is_still_held_for_sending_only_while_its_lease_outlasts_one_more_attempt()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        await EndpointWithDueAsync(bed, bed.Administrator, "Warehouse", 1, Now);
+        ClaimedDelivery claimed = (await ClaimAsync(bed, Now)).ShouldHaveSingleItem();
+
+        async Task<bool> HeldAt(DateTimeOffset now, Guid? token = null)
+        {
+            using IServiceScope scope = bed.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>().StillHeldAsync(claimed.Id, token ?? claimed.LeaseToken, now, Ct);
+        }
+
+        (await HeldAt(Now)).ShouldBeTrue();
+        (await HeldAt(Now.AddSeconds(109))).ShouldBeTrue("11 s of lease are left");
+        (await HeldAt(Now.AddSeconds(110))).ShouldBeFalse("10 s left: an attempt could outlast the lease");
+        (await HeldAt(Now.AddMinutes(3))).ShouldBeFalse("expired");
+        (await HeldAt(Now, Guid.NewGuid())).ShouldBeFalse("another token");
+    }
+
+    /// <summary>
+    /// VERIFY round 1, Info-5: the product never deletes an endpoint or a delivery (it marks them), so the database refuses
+    /// it for every identity — a revoked right would be granted again by the rights applied after each migration run.
+    /// </summary>
+    [Fact]
+    public async Task Info5_the_database_refuses_to_delete_an_endpoint_or_a_delivery()
+    {
+        await using PersistenceBed bed = await PersistenceBed.InstallAsync(postgres.NewInstallation());
+        (WebhookEndpoint endpoint, WebhookDelivery[] due) = await EndpointWithDueAsync(bed, bed.Administrator, "Warehouse", 1, Now);
+        foreach (string sql in new[] { $"DELETE FROM webhook_deliveries WHERE id = '{due[0].Id}'", $"DELETE FROM webhook_endpoints WHERE id = '{endpoint.Id}'" })
+        {
+            PostgresException asApp = Refused(await Should.ThrowAsync<Exception>(() => TestIdentities.ExecuteAsync(bed.ConnectionString, sql)));
+            asApp.SqlState.ShouldBe("42501", sql);
+            asApp.MessageText.ShouldEndWith("are never deleted", Case.Sensitive, sql);
+            Refused(await Should.ThrowAsync<Exception>(() => bed.AsOwnerAsync(sql))).SqlState.ShouldBe("42501", sql);
+        }
+
+        // Still worked: a delivery is cancelled and an endpoint marked deleted by updates.
+        (await TestIdentities.ExecuteAsync(bed.ConnectionString, $"UPDATE webhook_deliveries SET status = 'Cancelled' WHERE id = '{due[0].Id}'")).ShouldBe(1);
+        (await bed.ReadAsync(c => c.WebhookEndpoints.CountAsync(Ct))).ShouldBe(1);
     }
 }

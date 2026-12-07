@@ -31,7 +31,14 @@ public sealed class HttpWebhookSender : IWebhookSender, IDisposable
 
     private readonly HttpMessageInvoker _invoker;
 
-    public HttpWebhookSender(WebhookDestinations destinations, IWebhookConnector connector, WebhookTlsTrust? trust = null)
+    public HttpWebhookSender(WebhookDestinations destinations, IWebhookConnector connector, WebhookTlsTrust? trust = null) =>
+        _invoker = new HttpMessageInvoker(CreateHandler(destinations, connector, trust), disposeHandler: true);
+
+    /// <summary>
+    /// The sender's one handler (its values are pinned by a unit test: review round 1, L-3 / VERIFY round 1, F-1 — with
+    /// a proxy, the connect callback would judge the proxy's address and the proxy would resolve the receiver itself).
+    /// </summary>
+    internal static SocketsHttpHandler CreateHandler(WebhookDestinations destinations, IWebhookConnector connector, WebhookTlsTrust? trust)
     {
         ArgumentNullException.ThrowIfNull(destinations);
         ArgumentNullException.ThrowIfNull(connector);
@@ -83,7 +90,7 @@ public sealed class HttpWebhookSender : IWebhookSender, IDisposable
             handler.SslOptions.CertificateChainPolicy.CustomTrustStore.AddRange(trust.Roots);
         }
 
-        _invoker = new HttpMessageInvoker(handler, disposeHandler: true);
+        return handler;
     }
 
     public async Task<WebhookSendResult> SendAsync(WebhookRequest request, CancellationToken cancellationToken)

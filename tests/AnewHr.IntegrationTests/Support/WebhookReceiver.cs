@@ -64,8 +64,11 @@ public sealed record ReceivedWebhook(string Host, string PathAndQuery, IReadOnly
     public string Text => System.Text.Encoding.UTF8.GetString(Body);
 }
 
-/// <summary>How the receiver answers one request.</summary>
-public sealed record ReceiverAnswer(int Status = 204, TimeSpan Delay = default, string? Location = null, int BodyBytes = 0);
+/// <summary>
+/// How the receiver answers one request. With <paramref name="BodyPace"/>, the body is streamed in 16 KB pieces, one per
+/// pace, after the headers have gone (VERIFY round 1, F-3: a body that outlasts the attempt).
+/// </summary>
+public sealed record ReceiverAnswer(int Status = 204, TimeSpan Delay = default, string? Location = null, int BodyBytes = 0, TimeSpan BodyPace = default);
 
 /// <summary>
 /// Spec 0024: an HTTPS receiver on a loopback port with the test certificate for <c>*.example.test</c>. It records every
@@ -88,6 +91,14 @@ public sealed class WebhookReceiver : IAsyncDisposable
     public int BodiesWritten => _bodiesWritten;
 
     private int _bodiesWritten;
+
+    /// <summary>How many answer body bytes the receiver could write before the sender closed the connection.</summary>
+    public long BodyBytesSent => Interlocked.Read(ref _bodyBytesSent);
+
+    private long _bodyBytesSent;
+
+    /// <summary>Set when a paced body stopped, written to the end or cut off by the sender.</summary>
+    public TaskCompletionSource PacedBodyEnded { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public static async Task<WebhookReceiver> StartAsync()
     {
@@ -132,7 +143,31 @@ public sealed class WebhookReceiver : IAsyncDisposable
             context.Response.Headers.Location = answer.Location;
         }
 
-        if (answer.BodyBytes > 0)
+        if (answer.BodyBytes > 0 && answer.BodyPace > TimeSpan.Zero)
+        {
+            try
+            {
+                await context.Response.StartAsync(context.RequestAborted);
+                byte[] piece = new byte[16 * 1024];
+                for (int written = 0; written < answer.BodyBytes; written += piece.Length)
+                {
+                    await context.Response.Body.WriteAsync(piece, context.RequestAborted);
+                    await context.Response.Body.FlushAsync(context.RequestAborted);
+                    Interlocked.Add(ref _bodyBytesSent, piece.Length);
+                    await Task.Delay(answer.BodyPace, context.RequestAborted);
+                }
+
+                Interlocked.Increment(ref _bodiesWritten);
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or IOException or InvalidOperationException)
+            {
+            }
+            finally
+            {
+                PacedBodyEnded.TrySetResult();
+            }
+        }
+        else if (answer.BodyBytes > 0)
         {
             try
             {

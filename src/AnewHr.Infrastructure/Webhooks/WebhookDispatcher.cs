@@ -119,7 +119,7 @@ public sealed partial class WebhookDispatcher(
     {
         using IServiceScope scope = scopes.CreateScope();
         IWebhookDeliveryDirectory directory = scope.ServiceProvider.GetRequiredService<IWebhookDeliveryDirectory>();
-        if (!await directory.StillHeldAsync(delivery.Id, delivery.LeaseToken, cancellationToken))
+        if (!await directory.StillHeldAsync(delivery.Id, delivery.LeaseToken, timeProvider.GetUtcNow(), cancellationToken))
         {
             return;
         }
@@ -156,12 +156,21 @@ public sealed partial class WebhookDispatcher(
                 ? new DeliveryFinish(WebhookDeliveryStatus.Pending, at + delay, result.Outcome, result.StatusCode, at)
                 : new DeliveryFinish(WebhookDeliveryStatus.Failed, null, result.Outcome, result.StatusCode, at);
         var record = new WebhookAttemptRecord(Guid.CreateVersion7(at), delivery.TenantId, delivery.Id, delivery.EndpointId, at, result.Outcome, result.StatusCode, result.DurationMs);
-        bool applied = await directory.FinishAsync(delivery.Id, delivery.LeaseToken, finish, record, CancellationToken.None);
-        LogAttempt(logger, delivery.Id, attempt, delivery.EndpointId, result.Outcome, result.StatusCode, result.DurationMs, applied ? finish.Status : null);
+        if (await directory.FinishAsync(delivery.Id, delivery.LeaseToken, finish, record, CancellationToken.None) is { } now)
+        {
+            LogAttempt(logger, delivery.Id, attempt, delivery.EndpointId, result.Outcome, result.StatusCode, result.DurationMs, now);
+        }
+        else
+        {
+            LogAttemptTakenOver(logger, delivery.Id, delivery.EndpointId, result.Outcome, result.StatusCode, result.DurationMs);
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Webhook delivery {DeliveryId} attempt {Attempt} to endpoint {EndpointId}: {Outcome} {StatusCode} in {DurationMs} ms, now {Status}.")]
-    private static partial void LogAttempt(ILogger logger, Guid deliveryId, int attempt, Guid endpointId, WebhookOutcome outcome, int? statusCode, int durationMs, WebhookDeliveryStatus? status);
+    private static partial void LogAttempt(ILogger logger, Guid deliveryId, int attempt, Guid endpointId, WebhookOutcome outcome, int? statusCode, int durationMs, WebhookDeliveryStatus status);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Webhook delivery {DeliveryId} attempt to endpoint {EndpointId}: {Outcome} {StatusCode} in {DurationMs} ms; its claim was taken over, so the delivery was left as the newer claim made it.")]
+    private static partial void LogAttemptTakenOver(ILogger logger, Guid deliveryId, Guid endpointId, WebhookOutcome outcome, int? statusCode, int durationMs);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Webhook delivery {DeliveryId} to endpoint {EndpointId} was not attempted to the end: {ExceptionType}.")]
     private static partial void LogAttemptError(ILogger logger, Guid deliveryId, Guid endpointId, string exceptionType);

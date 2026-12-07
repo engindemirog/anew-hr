@@ -73,6 +73,27 @@ public sealed class HttpWebhookSenderConnectTests
         }
     }
 
+    /// <summary>
+    /// Review round 1, L-3 / VERIFY round 1, F-1: the handler's values. With a proxy the connect callback would judge
+    /// the proxy's address and the proxy would resolve and reach the receiver itself, after every check.
+    /// </summary>
+    [Fact]
+    public void AC2_the_handler_uses_no_proxy_follows_no_redirect_and_never_drains_an_answer()
+    {
+        IHostResolver resolver = Substitute.For<IHostResolver>();
+        using System.Net.Http.SocketsHttpHandler handler = HttpWebhookSender.CreateHandler(
+            new WebhookDestinations(resolver, WebhookDevelopmentReceiver.None), Substitute.For<IWebhookConnector>(), trust: null);
+
+        handler.UseProxy.ShouldBeFalse("no proxy: the connection goes to the checked address");
+        handler.Proxy.ShouldBeNull();
+        handler.AllowAutoRedirect.ShouldBeFalse();
+        handler.MaxResponseDrainSize.ShouldBe(0);
+        handler.ConnectTimeout.ShouldBe(IWebhookSender.ConnectTimeout);
+        handler.UseCookies.ShouldBeFalse();
+        handler.ConnectCallback.ShouldNotBeNull();
+        handler.SslOptions.RemoteCertificateValidationCallback.ShouldBeNull("the system's roots judge the certificate");
+    }
+
     [Fact]
     public async Task AC2_an_ip_literal_in_a_refused_range_is_never_connected()
     {

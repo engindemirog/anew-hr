@@ -1,3 +1,4 @@
+using AnewHr.Application.Common.Integrations;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Domain.Audit;
 using AnewHr.Domain.Integrations;
@@ -26,6 +27,8 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
         Guid token = Guid.NewGuid();
         Guid[] busy = [.. busyEndpoints];
         int budget = IWebhookDeliveryDirectory.PerEndpointPerMinute;
+        int lanesPerOrganization = IWebhookDeliveryDirectory.LanesPerOrganization;
+        string timedOut = nameof(WebhookOutcome.TimedOut);
 
         List<Guid> claimed;
         await using (IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken))
@@ -33,35 +36,72 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({ClaimLock})", cancellationToken);
 
             // Rationale (A7): no organization is known here. Each delivery is joined to its endpoint on its own tenant.
-            // The budget counts the endpoint's attempts of the last minute and the deliveries held right now; a delivery
-            // is picked only while its rank among the endpoint's due ones fits what the budget leaves and the per-pass cap.
+            // Per endpoint, once (review round 1, L-2): whether it has a delivery ready (due, not held, endpoint Active,
+            // no lane here), how many it may take — the per-pass cap, 1 when its last attempt timed out, and what its
+            // minute budget leaves after the attempts of the last 60 s and the deliveries held right now (any process) —
+            // and when it was last served. Fairness (review round 1, M-1): each organization's ready endpoints take turns,
+            // the least recently served first; every organization's first turn comes before any second turn; and while
+            // more than one organization has an endpoint ready, an organization holds at most LanesPerOrganization (2)
+            // lanes, its endpoints held right now (here or in another process) counting. Then each chosen endpoint's
+            // oldest due deliveries are taken, skipping rows another claimer has locked.
             claimed = await context.Database.SqlQuery<Guid>(
                 $"""
-                WITH due AS (
-                    SELECT d.id, d.endpoint_id, d.next_attempt_at,
-                           row_number() OVER (PARTITION BY d.endpoint_id ORDER BY d.next_attempt_at, d.id) AS rank
+                WITH ready AS (
+                    SELECT d.endpoint_id, d.tenant_id
                     FROM webhook_deliveries d
                     JOIN webhook_endpoints e ON e.id = d.endpoint_id AND e.tenant_id = d.tenant_id
                     WHERE d.status = 'Pending' AND d.next_attempt_at <= {utcNow}
                       AND (d.lease_until IS NULL OR d.lease_until <= {utcNow})
                       AND e.status = 'Active'
                       AND NOT (d.endpoint_id = ANY ({busy}))
-                ), budgeted AS (
-                    SELECT due.id, due.endpoint_id, due.next_attempt_at
-                    FROM due
-                    CROSS JOIN LATERAL (
-                        SELECT {budget}
-                            - (SELECT count(*) FROM webhook_attempt_records a WHERE a.endpoint_id = due.endpoint_id AND a.at > {since})
-                            - (SELECT count(*) FROM webhook_deliveries h WHERE h.endpoint_id = due.endpoint_id AND h.status = 'Pending' AND h.lease_until > {utcNow}) AS left_over
-                    ) b
-                    WHERE due.rank <= least(b.left_over, {perEndpoint})
-                ), chosen_endpoints AS (
-                    SELECT endpoint_id FROM budgeted GROUP BY endpoint_id ORDER BY min(next_attempt_at), endpoint_id LIMIT {endpoints}
+                    GROUP BY d.endpoint_id, d.tenant_id
+                ), held AS (
+                    SELECT h.endpoint_id, h.tenant_id, count(*) AS deliveries
+                    FROM webhook_deliveries h
+                    WHERE h.status = 'Pending' AND h.lease_until IS NOT NULL AND h.lease_until > {utcNow}
+                    GROUP BY h.endpoint_id, h.tenant_id
+                ), budgets AS (
+                    SELECT r.endpoint_id, r.tenant_id, last.at AS last_attempt_at,
+                           least(
+                               CASE WHEN last.outcome = {timedOut} THEN 1 ELSE {perEndpoint} END,
+                               {budget}
+                                   - (SELECT count(*) FROM webhook_attempt_records a WHERE a.endpoint_id = r.endpoint_id AND a.at > {since})
+                                   - coalesce(held.deliveries, 0)) AS take
+                    FROM ready r
+                    LEFT JOIN held ON held.endpoint_id = r.endpoint_id
+                    LEFT JOIN LATERAL (
+                        SELECT a.at, a.outcome FROM webhook_attempt_records a WHERE a.endpoint_id = r.endpoint_id ORDER BY a.at DESC, a.id DESC LIMIT 1
+                    ) last ON true
+                ), eligible AS (
+                    SELECT b.endpoint_id, b.tenant_id, b.take, b.last_attempt_at,
+                           row_number() OVER (PARTITION BY b.tenant_id ORDER BY b.last_attempt_at NULLS FIRST, b.endpoint_id) AS turn
+                    FROM budgets b
+                    WHERE b.take > 0
+                ), running AS (
+                    SELECT e.tenant_id, count(*) AS lanes
+                    FROM webhook_endpoints e
+                    WHERE e.id = ANY ({busy}) OR e.id IN (SELECT held.endpoint_id FROM held WHERE held.tenant_id = e.tenant_id)
+                    GROUP BY e.tenant_id
+                ), chosen AS (
+                    SELECT el.endpoint_id, el.take
+                    FROM eligible el
+                    LEFT JOIN running ON running.tenant_id = el.tenant_id
+                    WHERE (SELECT count(DISTINCT tenant_id) FROM eligible) = 1
+                       OR coalesce(running.lanes, 0) + el.turn <= {lanesPerOrganization}
+                    ORDER BY el.turn, el.last_attempt_at NULLS FIRST, el.endpoint_id
+                    LIMIT {endpoints}
                 ), picked AS (
-                    SELECT d.id FROM webhook_deliveries d
-                    JOIN budgeted ON budgeted.id = d.id
-                    JOIN chosen_endpoints c ON c.endpoint_id = budgeted.endpoint_id
-                    FOR UPDATE OF d SKIP LOCKED
+                    SELECT p.id
+                    FROM chosen c
+                    CROSS JOIN LATERAL (
+                        SELECT d.id
+                        FROM webhook_deliveries d
+                        WHERE d.endpoint_id = c.endpoint_id AND d.status = 'Pending' AND d.next_attempt_at <= {utcNow}
+                          AND (d.lease_until IS NULL OR d.lease_until <= {utcNow})
+                        ORDER BY d.next_attempt_at, d.id
+                        LIMIT c.take
+                        FOR UPDATE OF d SKIP LOCKED
+                    ) p
                 )
                 UPDATE webhook_deliveries d
                 SET lease_until = {leaseUntil}, lease_token = {token}
@@ -89,11 +129,18 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
             .ToListAsync(cancellationToken);
     }
 
-    public Task<bool> StillHeldAsync(Guid deliveryId, Guid leaseToken, CancellationToken cancellationToken) =>
-        // Rationale (A7): the worker has no organization; the token was issued to this claim alone.
-        context.WebhookDeliveries.IgnoreQueryFilters().AnyAsync(d => d.Id == deliveryId && d.LeaseToken == leaseToken && d.Status == WebhookDeliveryStatus.Pending, cancellationToken);
+    public Task<bool> StillHeldAsync(Guid deliveryId, Guid leaseToken, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // The lease must outlast one more attempt (review round 1, L-1): otherwise another process may take it meanwhile.
+        DateTimeOffset outlasts = now.ToUniversalTime() + IWebhookSender.AttemptTimeout;
 
-    public async Task<bool> FinishAsync(Guid deliveryId, Guid leaseToken, DeliveryFinish finish, WebhookAttemptRecord record, CancellationToken cancellationToken)
+        // Rationale (A7): the worker has no organization; the token was issued to this claim alone.
+        return context.WebhookDeliveries.IgnoreQueryFilters().AnyAsync(
+            d => d.Id == deliveryId && d.LeaseToken == leaseToken && d.Status == WebhookDeliveryStatus.Pending && d.LeaseUntil > outlasts,
+            cancellationToken);
+    }
+
+    public async Task<WebhookDeliveryStatus?> FinishAsync(Guid deliveryId, Guid leaseToken, DeliveryFinish finish, WebhookAttemptRecord record, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(finish);
         ArgumentNullException.ThrowIfNull(record);
@@ -101,7 +148,7 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
         context.WebhookAttemptRecords.Add(record);
         await context.SaveChangesAsync(cancellationToken);
 
-        // Rationale (A7): as above. Only while this claim's token holds: a claim cancelled or taken over is not overwritten.
+        // Rationale (A7): as above. Only while this claim's token holds: a claim taken over is not overwritten.
         int updated = await context.WebhookDeliveries.IgnoreQueryFilters()
             .Where(d => d.Id == deliveryId && d.LeaseToken == leaseToken && d.Status == WebhookDeliveryStatus.Pending)
             .ExecuteUpdateAsync(
@@ -121,8 +168,27 @@ internal sealed class WebhookDeliveryDirectory(AnewHrDbContext context) : IWebho
                     .SetProperty(d => d.LeaseToken, (Guid?)null);
                 },
                 cancellationToken);
+        WebhookDeliveryStatus? now = updated == 1 ? finish.Status : null;
+        if (now is null)
+        {
+            // Cancelled while this attempt was on the wire (a disable or delete keeps the claim's token): the attempt is
+            // counted on the delivery, which stays Cancelled and is never due again (VERIFY round 1, F-5).
+            int counted = await context.WebhookDeliveries.IgnoreQueryFilters()
+                .Where(d => d.Id == deliveryId && d.LeaseToken == leaseToken && d.Status == WebhookDeliveryStatus.Cancelled)
+                .ExecuteUpdateAsync(
+                    set => set
+                        .SetProperty(d => d.Attempts, d => d.Attempts + 1)
+                        .SetProperty(d => d.LastOutcome, finish.Outcome)
+                        .SetProperty(d => d.LastStatusCode, finish.StatusCode)
+                        .SetProperty(d => d.LastAttemptAt, finish.At)
+                        .SetProperty(d => d.LeaseUntil, (DateTimeOffset?)null)
+                        .SetProperty(d => d.LeaseToken, (Guid?)null),
+                    cancellationToken);
+            now = counted == 1 ? WebhookDeliveryStatus.Cancelled : null;
+        }
+
         await transaction.CommitAsync(cancellationToken);
         context.ChangeTracker.Clear();
-        return updated == 1;
+        return now;
     }
 }

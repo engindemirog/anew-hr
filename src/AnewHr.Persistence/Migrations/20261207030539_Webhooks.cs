@@ -316,6 +316,32 @@ namespace AnewHr.Persistence.Migrations
                     BEFORE TRUNCATE ON webhook_attempt_records
                     FOR EACH STATEMENT EXECUTE FUNCTION refuse_webhook_record_rewrite();
                 """);
+
+            // Plan 0024, fix round 1 (VERIFY round 1, Info-5): the product never deletes an endpoint (it marks it
+            // Deleted) or a delivery (it cancels it), so the database refuses a delete for every identity. A REVOKE would
+            // not last: spec 0012's rights grant the ordinary tables' rights again after every migration run. The names
+            // are not <table>_append_only: both tables are still updated as they are worked.
+            migrationBuilder.Sql(
+                """
+                CREATE FUNCTION refuse_webhook_row_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN
+                    RAISE EXCEPTION '% rows are never deleted', TG_TABLE_NAME USING ERRCODE = 'insufficient_privilege';
+                END
+                $$;
+                CREATE TRIGGER webhook_endpoints_no_delete
+                    BEFORE DELETE ON webhook_endpoints
+                    FOR EACH ROW EXECUTE FUNCTION refuse_webhook_row_delete();
+                CREATE TRIGGER webhook_deliveries_no_delete
+                    BEFORE DELETE ON webhook_deliveries
+                    FOR EACH ROW EXECUTE FUNCTION refuse_webhook_row_delete();
+                """);
+
+            // Plan 0024, fix round 1 (review round 1, L-2): the claim counts each endpoint's held deliveries; only the
+            // few held rows are indexed, however long the queue grows.
+            migrationBuilder.Sql(
+                """
+                CREATE INDEX ix_webhook_deliveries_held ON webhook_deliveries (endpoint_id) WHERE status = 'Pending' AND lease_until IS NOT NULL;
+                """);
         }
 
         /// <inheritdoc />
@@ -324,6 +350,10 @@ namespace AnewHr.Persistence.Migrations
             // Going back deletes every endpoint, event, delivery and record of this spec; nothing earlier references them.
             migrationBuilder.Sql(
                 """
+                DROP INDEX ix_webhook_deliveries_held;
+                DROP TRIGGER webhook_deliveries_no_delete ON webhook_deliveries;
+                DROP TRIGGER webhook_endpoints_no_delete ON webhook_endpoints;
+                DROP FUNCTION refuse_webhook_row_delete();
                 DROP TRIGGER webhook_attempt_records_no_truncate ON webhook_attempt_records;
                 DROP TRIGGER webhook_attempt_records_append_only ON webhook_attempt_records;
                 DROP TRIGGER webhook_events_no_truncate ON webhook_events;

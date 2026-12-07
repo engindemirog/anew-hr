@@ -70,6 +70,8 @@ internal sealed class WebhookEndpointRepository(AnewHrDbContext context) : IWebh
         context.WebhookDeliveries
             .Where(d => d.EndpointId == endpointId && d.Status == WebhookDeliveryStatus.Pending)
             .ExecuteUpdateAsync(
-                set => set.SetProperty(d => d.Status, WebhookDeliveryStatus.Cancelled).SetProperty(d => d.LeaseUntil, (DateTimeOffset?)null).SetProperty(d => d.LeaseToken, (Guid?)null),
+                // The lease is kept: an attempt already on the wire then counts itself on the cancelled delivery (VERIFY
+                // round 1, F-5). A cancelled delivery is never claimed again, so the lease holds nothing back.
+                set => set.SetProperty(d => d.Status, WebhookDeliveryStatus.Cancelled),
                 cancellationToken);
 }

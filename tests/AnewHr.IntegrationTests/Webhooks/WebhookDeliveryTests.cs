@@ -125,7 +125,10 @@ public sealed class WebhookDeliveryTests(PostgresFixture postgres) : IClassFixtu
     [Theory]
     [InlineData(200, WebhookOutcome.Delivered, WebhookDeliveryStatus.Delivered)]
     [InlineData(299, WebhookOutcome.Delivered, WebhookDeliveryStatus.Delivered)]
+    [InlineData(301, WebhookOutcome.RedirectNotFollowed, WebhookDeliveryStatus.Pending)]
     [InlineData(302, WebhookOutcome.RedirectNotFollowed, WebhookDeliveryStatus.Pending)]
+    [InlineData(307, WebhookOutcome.RedirectNotFollowed, WebhookDeliveryStatus.Pending)]
+    [InlineData(308, WebhookOutcome.RedirectNotFollowed, WebhookDeliveryStatus.Pending)]
     [InlineData(400, WebhookOutcome.HttpStatus, WebhookDeliveryStatus.Pending)]
     [InlineData(410, WebhookOutcome.HttpStatus, WebhookDeliveryStatus.Pending)]
     [InlineData(500, WebhookOutcome.HttpStatus, WebhookDeliveryStatus.Pending)]
@@ -168,6 +171,34 @@ public sealed class WebhookDeliveryTests(PostgresFixture postgres) : IClassFixtu
         slow.Outcome.ShouldBe(WebhookOutcome.TimedOut);
         slow.StatusCode.ShouldBeNull();
         slow.DurationMs.ShouldBeInRange(9_500, 15_000);
+    }
+
+    /// <summary>
+    /// VERIFY round 1, F-3: an answer whose body takes about 25 s to stream (past the 10 s attempt) ends the attempt as
+    /// soon as its headers are in, and the connection closes long before the body could have been read.
+    /// </summary>
+    [Fact]
+    public async Task F3_an_answer_body_that_outlasts_the_attempt_is_never_read()
+    {
+        await using WebhookDeliveryBed bed = await WebhookDeliveryBed.CreateAsync(postgres.NewInstallation());
+        (Guid endpoint, _) = await bed.Api.RegisteredAsync();
+        await bed.QueuedAsync(endpoint);
+        const int body = 4 * 1024 * 1024;
+        bed.Receiver.Answer = _ => new ReceiverAnswer(200, BodyBytes: body, BodyPace: TimeSpan.FromMilliseconds(100));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await bed.RunOnceAsync();
+
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5), "the attempt does not wait for the body");
+        WebhookAttemptRecord attempt = (await bed.Api.AttemptRecordsAsync()).Single();
+        (attempt.Outcome, attempt.StatusCode).ShouldBe((WebhookOutcome.Delivered, (int?)200));
+        attempt.DurationMs.ShouldBeLessThan(3_000);
+
+        // The receiver's writes fail once the sender has closed the connection: far less than the body went out.
+        await bed.Receiver.PacedBodyEnded.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(15), "the stream was cut off, not written to the end (about 25 s)");
+        bed.Receiver.BodiesWritten.ShouldBe(0);
+        bed.Receiver.BodyBytesSent.ShouldBeLessThan(body / 4);
     }
 
     [Fact]
@@ -279,5 +310,43 @@ public sealed class WebhookDeliveryTests(PostgresFixture postgres) : IClassFixtu
         List<WebhookDelivery> rows = await bed.Api.DeliveryRowsAsync();
         rows.ShouldAllBe(d => d.Status == WebhookDeliveryStatus.Cancelled, "the attempt finishing after the disable does not overwrite it");
         (await bed.Api.AttemptRecordsAsync()).ShouldHaveSingleItem().Outcome.ShouldBe(WebhookOutcome.Delivered);
+    }
+
+    /// <summary>
+    /// VERIFY round 1, F-5: the endpoint is deleted while an attempt is on the wire. The delivery stays <i>Cancelled</i>,
+    /// and that attempt is counted on it — attempts, outcome, status code and time agree with its attempt record — and the
+    /// attempt's log line names the status.
+    /// </summary>
+    [Fact]
+    public async Task F5_an_attempt_in_flight_when_its_endpoint_is_deleted_is_counted_on_the_cancelled_delivery()
+    {
+        var logs = new CapturingLoggerProvider();
+        await using WebhookDeliveryBed bed = await WebhookDeliveryBed.CreateAsync(postgres.NewInstallation(), logs);
+        (Guid endpoint, _) = await bed.Api.RegisteredAsync();
+        await bed.QueuedAsync(endpoint, 2);
+        var first = new TaskCompletionSource();
+        bed.Receiver.Answer = _ =>
+        {
+            first.TrySetResult();
+            return new ReceiverAnswer(204, Delay: TimeSpan.FromSeconds(2));
+        };
+
+        Task lanes = await bed.Dispatcher.StartPassAsync(TestContext.Current.CancellationToken);
+        await first.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        (await bed.Api.DeleteAsync(await bed.Install.TokenAsync(), endpoint)).Status.ShouldBe(HttpStatusCode.OK);
+        await lanes;
+
+        bed.Receiver.Received.Count.ShouldBe(1, "the one already on the wire, none after");
+        WebhookAttemptRecord record = (await bed.Api.AttemptRecordsAsync()).ShouldHaveSingleItem();
+        List<WebhookDelivery> rows = await bed.Api.DeliveryRowsAsync();
+        rows.ShouldAllBe(d => d.Status == WebhookDeliveryStatus.Cancelled);
+        WebhookDelivery attempted = rows.Single(d => d.Id == record.DeliveryId);
+        (attempted.Attempts, attempted.LastOutcome, attempted.LastStatusCode, attempted.LastAttemptAt).ShouldBe((1, (WebhookOutcome?)record.Outcome, record.StatusCode, (DateTimeOffset?)record.At));
+        WebhookDelivery untouched = rows.Single(d => d.Id != record.DeliveryId);
+        (untouched.Attempts, untouched.LastOutcome).ShouldBe((0, (WebhookOutcome?)null));
+
+        string[] lines = [.. logs.Lines.Where(l => l.Contains("Webhook delivery", StringComparison.Ordinal))];
+        lines.ShouldContain(l => l.Contains($"Webhook delivery {record.DeliveryId} attempt 1", StringComparison.Ordinal) && l.Contains("now Cancelled.", StringComparison.Ordinal));
+        lines.ShouldNotContain(l => l.Contains("now .", StringComparison.Ordinal));
     }
 }
