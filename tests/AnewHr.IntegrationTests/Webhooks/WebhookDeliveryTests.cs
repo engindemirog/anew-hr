@@ -163,7 +163,8 @@ public sealed class WebhookDeliveryTests(PostgresFixture postgres) : IClassFixtu
         var watch = System.Diagnostics.Stopwatch.StartNew();
         await bed.RunOnceAsync();
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20));
-        WebhookAttemptRecord slow = (await bed.Api.AttemptRecordsAsync()).OrderBy(a => a.Id).Last();
+        // Both attempts carry the same fake-clock instant, so their v7 ids do not order them: pick the other one.
+        WebhookAttemptRecord slow = (await bed.Api.AttemptRecordsAsync()).Single(a => a.Id != big.Id);
         slow.Outcome.ShouldBe(WebhookOutcome.TimedOut);
         slow.StatusCode.ShouldBeNull();
         slow.DurationMs.ShouldBeInRange(9_500, 15_000);
@@ -238,6 +239,14 @@ public sealed class WebhookDeliveryTests(PostgresFixture postgres) : IClassFixtu
 
         watch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(3), "the fast endpoint's five went while the slow one's first waited");
         bed.Dispatcher.BusyEndpoints.ShouldContain(slow);
+
+        // The receiver records a request before its lane finishes: wait until the fast lane is done, the slow one still busy.
+        while (bed.Dispatcher.BusyEndpoints.Contains(fast) && watch.Elapsed < TimeSpan.FromSeconds(8))
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        bed.Dispatcher.BusyEndpoints.ShouldBe([slow], "the fast lane finished; the slow one still waits");
 
         // A pass meanwhile claims nothing more for the busy endpoint.
         await bed.QueuedAsync(fast, 1);
