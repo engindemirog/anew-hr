@@ -4175,3 +4175,130 @@ a.button-secondary:hover {
 .integration-key-warning {
   font-weight: 600;
 }
+
+/* ---------- webhooks (spec 0024): spec 0023's keys screen — the Users table's look, status pills, the shown-once secret ---------- */
+/* Endpoint: Active green, Disabled grey, Deleted red. Delivery: Delivered green, Pending violet, Failed red, Cancelled grey.
+   The word is always shown. */
+.webhook-status-Active,
+.webhook-delivery-Delivered {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.webhook-status-Disabled,
+.webhook-delivery-Cancelled {
+  background: var(--color-page);
+  color: var(--color-text-muted-page);
+}
+
+.webhook-status-Deleted,
+.webhook-delivery-Failed {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+}
+
+.webhook-delivery-Pending {
+  background: var(--color-violet-bg);
+  color: var(--color-violet-text);
+}
+
+/* A name of up to 100 characters and an address of up to 2048 wrap anywhere; the table scrolls inside its card. The
+   name is user text: it keeps the case it was typed in, never upper-cased by the page language's rules (Info-6). */
+.webhooks-table .webhook-name,
+.webhook-log-endpoint .webhook-name {
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+
+.webhook-address,
+.webhook-address-input,
+.webhook-secret-value,
+.webhook-event-id {
+  font-family: var(--font-mono);
+}
+
+.webhook-address {
+  display: block;
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.webhook-events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.webhook-when,
+.webhook-event-type,
+.webhook-event-id {
+  display: block;
+}
+
+.webhook-when {
+  white-space: nowrap;
+}
+
+.webhook-event-id {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.webhook-who {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+@media (min-width: 768px) {
+  .webhooks-table th:not(:first-child),
+  .webhooks-table td:not(:first-child),
+  .webhook-log-table th:not(:first-child),
+  .webhook-log-table td:not(:first-child) {
+    padding-left: var(--space-3);
+  }
+
+  .webhooks-table th:not(:last-child),
+  .webhooks-table td:not(:last-child),
+  .webhook-log-table th:not(:last-child),
+  .webhook-log-table td:not(:last-child) {
+    padding-right: var(--space-3);
+  }
+}
+
+.webhooks-limit {
+  margin: var(--space-2) 0 0;
+}
+
+.webhook-address-input,
+.webhook-secret-value {
+  width: 100%;
+  min-width: 0;
+}
+
+.webhook-secret-warning {
+  font-weight: 600;
+}
+
+.webhook-log-endpoint .webhook-address {
+  margin: var(--space-2) 0;
+}
+
+/* The pill keeps its own width in the column card (VERIFY round 1, Info-3). */
+.webhook-log-endpoint .status-badge {
+  align-self: flex-start;
+}
+
+.webhook-log-note {
+  margin-top: var(--space-3);
+}

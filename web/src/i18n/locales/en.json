@@ -751,6 +751,147 @@
     "PositionClosedOrFilled": "Position closed or filled",
     "Other": "Other"
   },
+  "webhooks": {
+    "nav": "Webhooks",
+    "heading": "Webhooks",
+    "introHeading": "Webhooks",
+    "intro": "Webhooks tell another system when an application is added or changes stage. Each message carries masked ids only and is signed. Addresses inside your network are not allowed.",
+    "add": "Add endpoint",
+    "loading": "Loading webhook endpoints…",
+    "error": "The webhook endpoints could not be loaded.",
+    "retry": "Try again",
+    "noPermission": "Only Administrators can manage webhooks.",
+    "empty": "No webhook endpoints yet.",
+    "limit": "At most {{max}} endpoints. Delete one to add another.",
+    "caption": "Webhook endpoints of {{organization}}",
+    "column": {
+      "name": "Name",
+      "address": "Address",
+      "events": "Events",
+      "created": "Created",
+      "lastDelivery": "Last delivery",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "createdBy": "by {{name}}",
+    "changedBy": "by {{name}}, {{date}}",
+    "none": "None",
+    "event": {
+      "ApplicationCreated": "Application added",
+      "ApplicationStageChanged": "Stage changed"
+    },
+    "status": {
+      "Active": "Active",
+      "Disabled": "Disabled",
+      "Deleted": "Deleted"
+    },
+    "delivery": {
+      "Delivered": "Delivered",
+      "Pending": "Pending",
+      "Failed": "Failed",
+      "Cancelled": "Cancelled"
+    },
+    "outcome": {
+      "Delivered": "Delivered",
+      "HttpStatus": "Answered with an error",
+      "TimedOut": "Timed out",
+      "ConnectionFailed": "Connection failed",
+      "TlsFailed": "TLS failed",
+      "AddressNotAllowed": "Address not allowed",
+      "RedirectNotFollowed": "Redirect not followed",
+      "BodyTooLarge": "Not sent",
+      "SecretUnreadable": "Not sent"
+    },
+    "deliveries": "Deliveries",
+    "deliveriesLabel": "Deliveries of {{name}}",
+    "disable": "Disable",
+    "disableLabel": "Disable {{name}}",
+    "enable": "Enable",
+    "enableLabel": "Enable {{name}}",
+    "delete": "Delete",
+    "deleteLabel": "Delete {{name}}",
+    "registered": "{{name}} was added.",
+    "disabled": "{{name}} was disabled.",
+    "enabled": "{{name}} was enabled.",
+    "deleted": "{{name}} was deleted.",
+    "changedMeanwhile": "This endpoint had already been changed. The list is up to date.",
+    "dialog": {
+      "heading": "Add webhook endpoint",
+      "name": "Name",
+      "address": "Address (https)",
+      "addressHint": "It must start with https://.",
+      "events": "Events",
+      "code": "Authenticator code",
+      "codeHint": "The current code from your authenticator app.",
+      "notice": "Events leave this product for the address above. They hold masked ids only; the receiver keeps them under its own rules.",
+      "add": "Add",
+      "checking": "Checking the address…",
+      "nameRequired": "Enter a name.",
+      "nameTooLong": "The name is too long: at most 100 characters.",
+      "nameLineBreak": "The name must fit on one line.",
+      "nameTaken": "Another endpoint already has this name.",
+      "addressRequired": "Enter an address.",
+      "addressTooLong": "The address is too long: at most 2048 characters.",
+      "addressNotHttps": "The address must start with https://.",
+      "addressInvalid": "This is not a valid address.",
+      "addressUserInfo": "The address must not hold a user name or password.",
+      "addressFragment": "The address must not hold a # part.",
+      "addressNotAllowed": "This address is not allowed: it is not a public internet address.",
+      "hostNotFound": "The address's host could not be found.",
+      "eventRequired": "Choose at least one event.",
+      "codeRequired": "Enter the code from your authenticator app.",
+      "serverError": "The endpoint could not be added. Please try again."
+    },
+    "secret": {
+      "label": "Signing secret",
+      "warning": "Copy it now: it will not be shown again. The receiver uses it to check each message's signature.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "The secret could not be copied. Select it and copy it yourself.",
+      "done": "Done"
+    },
+    "disableDialog": {
+      "heading": "Disable webhook endpoint",
+      "body": "Disable {{name}}? No new events are sent to it, and waiting deliveries are cancelled.",
+      "confirm": "Disable",
+      "working": "Disabling…",
+      "serverError": "The endpoint could not be disabled. Please try again."
+    },
+    "enableDialog": {
+      "heading": "Enable webhook endpoint",
+      "body": "Enable {{name}}? Events from now on are sent to it; missed events are not.",
+      "confirm": "Enable",
+      "working": "Enabling…",
+      "serverError": "The endpoint could not be enabled. Please try again."
+    },
+    "deleteDialog": {
+      "heading": "Delete webhook endpoint",
+      "body": "Delete {{name}}? Its signing secret is destroyed and waiting deliveries are cancelled. This cannot be undone.",
+      "confirm": "Delete",
+      "working": "Deleting…",
+      "serverError": "The endpoint could not be deleted. Please try again."
+    },
+    "log": {
+      "heading": "Delivery log",
+      "back": "Back to Webhooks",
+      "loading": "Loading the delivery log…",
+      "error": "The delivery log could not be loaded.",
+      "notFound": "This webhook endpoint was not found.",
+      "empty": "No deliveries yet.",
+      "caption_one": "Newest {{count}} delivery of {{name}}",
+      "caption_other": "Newest {{count}} deliveries of {{name}}",
+      "column": {
+        "event": "Event",
+        "happened": "Happened",
+        "status": "Status",
+        "attempts": "Attempts",
+        "lastOutcome": "Last outcome"
+      },
+      "nextAttempt": "Next attempt {{time}}",
+      "statusCode": "HTTP {{code}}",
+      "note": "Message contents are not kept here."
+    }
+  },
   "engineProvider": {
     "nav": "Engine provider",
     "heading": "Engine provider",

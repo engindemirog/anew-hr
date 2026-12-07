@@ -54,7 +54,7 @@ public sealed partial class CvAttachment(
             throw new ConflictException(ConflictException.CvAlreadyExists);
         }
 
-        LogChanged(logger, candidate.BusinessId, CandidateCvRecordKind.Uploaded);
+        LogChanged(logger, candidate.Id, CandidateCvRecordKind.Uploaded);
         return cv.Id;
     }
 
@@ -80,7 +80,7 @@ public sealed partial class CvAttachment(
                 return cv.Id;
             },
             cancellationToken);
-        LogChanged(logger, candidate.BusinessId, CandidateCvRecordKind.Replaced);
+        LogChanged(logger, candidate.Id, CandidateCvRecordKind.Replaced);
         return replacement;
     }
 
@@ -100,7 +100,7 @@ public sealed partial class CvAttachment(
                 return true;
             },
             cancellationToken);
-        LogChanged(logger, candidate.BusinessId, CandidateCvRecordKind.Removed);
+        LogChanged(logger, candidate.Id, CandidateCvRecordKind.Removed);
     }
 
     /// <summary>The candidate inside the organization (another organization's is not found), its retention end not passed.</summary>
@@ -156,9 +156,9 @@ public sealed partial class CvAttachment(
     private void Record(CandidateCv cv, CandidateCvRecordKind kind, DateTimeOffset now) =>
         log.Append(new CandidateCvRecord(Guid.CreateVersion7(now), cv.TenantId, ActorId, cv.CandidateId, cv.Id, kind, cv.Arrival, cv.Format, cv.TextState, now));
 
-    /// <summary>A log line names the candidate by business id only (AC-9).</summary>
-    [LoggerMessage(Level = LogLevel.Information, Message = "CV {Kind} for candidate {CandidateBusinessId}")]
-    private static partial void LogChanged(ILogger logger, string candidateBusinessId, CandidateCvRecordKind kind);
+    /// <summary>A log line names the candidate by internal id only, never by business id (AC-9; spec 0024, F-7).</summary>
+    [LoggerMessage(Level = LogLevel.Information, Message = "CV {Kind} for candidate {CandidateId}")]
+    private static partial void LogChanged(ILogger logger, Guid candidateId, CandidateCvRecordKind kind);
 
     private sealed record Prepared(CvFormat Format, int? PageCount, CvTextState TextState, IReadOnlyList<CvSection>? Masked)
     {

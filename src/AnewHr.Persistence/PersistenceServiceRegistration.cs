@@ -1,3 +1,4 @@
+using AnewHr.Application.Common.Integrations;
 using AnewHr.Application.Common.Persistence;
 using AnewHr.Application.Common.Services;
 using AnewHr.Persistence.Contexts;
@@ -62,6 +63,11 @@ public static class PersistenceServiceRegistration
         services.AddScoped<IIntegrationReadRepository, IntegrationReadRepository>();
         services.AddScoped<IIntegrationKeyChangeLog, IntegrationKeyChangeLog>();
         services.AddScoped<IIntegrationCallLog, IntegrationCallLog>();
+        services.AddScoped<IWebhookEndpointRepository, WebhookEndpointRepository>();
+        services.AddScoped<IWebhookEndpointChangeLog, WebhookEndpointChangeLog>();
+        services.AddScoped<IWebhookOutbox, WebhookOutbox>();
+        services.AddScoped<IWebhookDeliveryLogReader, WebhookDeliveryLogReader>();
+        services.AddScoped<IWebhookDeliveryDirectory, WebhookDeliveryDirectory>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         return services;
     }

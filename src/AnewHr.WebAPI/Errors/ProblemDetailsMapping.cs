@@ -31,6 +31,8 @@ public sealed class ProblemDetailsMapping(IProblemDetailsService problemDetails)
             // Spec 0022: an import refused whole — rows (with the list) or capacity as a conflict, a file or request as a bad request.
             ImportRefusedException { Code: ImportRefusedException.RowsRefused or ImportRefusedException.TooManyApplications } e => (StatusCodes.Status409Conflict, e.Code, null),
             ImportRefusedException e => (StatusCodes.Status400BadRequest, e.Code, null),
+            // Spec 0024, AC-2: a webhook address whose destination is refused; the reason's code only, never the address.
+            WebhookAddressRefusedException e => (StatusCodes.Status400BadRequest, e.Code, null),
             // Spec 0015: a CV file not kept, with its reason; nothing was stored or recorded.
             FileRefusedException e => (StatusCodes.Status400BadRequest, e.Code, null),
             // Spec 0015, AC-8: a stored CV that does not open is an error, never another person's file.

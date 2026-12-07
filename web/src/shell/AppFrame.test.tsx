@@ -49,12 +49,12 @@ describe('signed-in frame (spec 0003, AC-1, AC-2)', () => {
   });
 
   // Spec 0006 adds Languages for Administrators (plan 0006, A-9), spec 0013 Engine provider after it (plan 0013,
-  // Amendments), spec 0023 Integration keys after that; the rest is checked as before.
+  // Amendments), spec 0023 Integration keys after that, spec 0024 Webhooks after that; the rest is checked as before.
   it('gives an Administrator Dashboard and Users, and marks the current item', async () => {
     await signedIn();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Dashboard', 'Users', 'Languages', 'Engine provider', 'Integration keys', 'My security']);
+    expect(links.map((link) => link.textContent)).toEqual(['Dashboard', 'Users', 'Languages', 'Engine provider', 'Integration keys', 'Webhooks', 'My security']);
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('link', { name: 'Users' })).not.toHaveAttribute('aria-current');
 
@@ -73,7 +73,7 @@ describe('signed-in frame (spec 0003, AC-1, AC-2)', () => {
     const { i18n } = await signedIn();
     await i18n.changeLanguage('tr');
     const nav = await screen.findByRole('navigation', { name: 'Ana menü' });
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Pano', 'Kullanıcılar', 'Diller', 'Motor sağlayıcısı', 'Entegrasyon anahtarları', 'Güvenliğim']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Pano', 'Kullanıcılar', 'Diller', 'Motor sağlayıcısı', 'Entegrasyon anahtarları', "Webhook'lar", 'Güvenliğim']);
   });
 });
 
@@ -128,6 +128,8 @@ describe('narrow navigation (spec 0003, AC-9)', () => {
     expect(screen.getByRole('link', { name: 'Engine provider' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('link', { name: 'Integration keys' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Webhooks' })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('link', { name: 'My security' })).toHaveFocus();
     await user.tab(); // past the last destination: back to the first, never onto the covered page

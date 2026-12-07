@@ -69,7 +69,8 @@ public sealed class PipelineMaskingEndpointTests(PostgresFixture postgres) : ICl
         (await pipeline.StoredAsync(id)).Masked.ShouldBeTrue();
 
         string[] lines = [.. logs.Lines];
-        lines.ShouldContain(l => l.Contains("of candidate A-0001: ApplicationMoved Screening -> Interview", StringComparison.Ordinal));
+        lines.ShouldContain(l => l.Contains($"Application {id}: ApplicationMoved Screening -> Interview", StringComparison.Ordinal));
+        lines.ShouldNotContain(l => l.Contains("A-0001", StringComparison.Ordinal), "the internal id, never the business id (plan 0024, fix round 1)");
         foreach (string secret in Secrets.Append("Rationale-Kq7Wz"))
         {
             lines.Where(l => l.Contains(secret, StringComparison.OrdinalIgnoreCase)).ShouldBeEmpty($"no log line holds {secret}");

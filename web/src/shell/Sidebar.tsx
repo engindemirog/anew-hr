@@ -6,7 +6,7 @@ import { useSystemStatus } from '../system/useSystemStatus';
 import { BrandMark } from './BrandMark';
 import { seesRecruiting } from '../pages/positionBadges';
 import { managesCandidates } from '../pages/candidateApi';
-import { BriefcaseIcon, DashboardIcon, EngineIcon, KeyIcon, LanguagesIcon, PersonIcon, ShieldIcon, UsersIcon } from './icons';
+import { BriefcaseIcon, DashboardIcon, EngineIcon, KeyIcon, LanguagesIcon, PersonIcon, ShieldIcon, UsersIcon, WebhookIcon } from './icons';
 
 interface SidebarProps {
   id: string;
@@ -86,6 +86,15 @@ export const Sidebar = forwardRef<HTMLDivElement, SidebarProps>(function Sidebar
               <NavLink to="/integration-keys" onClick={onNavigate}>
                 <KeyIcon />
                 {t('integrationKeys.nav')}
+              </NavLink>
+            </li>
+          )}
+          {/* Administrators only: the organization's webhook endpoints (spec 0024, User experience). */}
+          {user.role === 'Admin' && (
+            <li>
+              <NavLink to="/webhooks" onClick={onNavigate}>
+                <WebhookIcon />
+                {t('webhooks.nav')}
               </NavLink>
             </li>
           )}

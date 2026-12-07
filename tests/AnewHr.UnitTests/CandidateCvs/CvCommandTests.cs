@@ -288,7 +288,8 @@ public sealed class CvCommandTests
 
         await Should.ThrowAsync<CvUnreadableException>(() => _bed.OriginalAsync(candidate.Id, view.CvId!.Value));
 
-        _bed.Log.Lines.ShouldContain(l => l.StartsWith("Error:", StringComparison.Ordinal) && l.Contains(candidate.BusinessId, StringComparison.Ordinal));
+        _bed.Log.Lines.ShouldContain(l => l.StartsWith("Error:", StringComparison.Ordinal) && l.Contains(candidate.Id.ToString(), StringComparison.Ordinal));
+        _bed.Log.Lines.ShouldNotContain(l => l.Contains(candidate.BusinessId, StringComparison.Ordinal), "the internal id, never the business id (plan 0024, fix round 1)");
     }
 
     // ---- AC-9 ----
@@ -319,7 +320,8 @@ public sealed class CvCommandTests
 
         _bed.Log.Lines.ShouldNotBeEmpty();
         _bed.Log.Lines.ShouldAllBe(l => !l.Contains("Oliver") && !l.Contains("Brennan") && !l.Contains(SyntheticCvs.DistinctivePhrase) && !l.Contains("example.test"));
-        _bed.Log.Lines.ShouldContain(l => l.Contains(candidate.BusinessId, StringComparison.Ordinal));
+        _bed.Log.Lines.ShouldContain(l => l.Contains(candidate.Id.ToString(), StringComparison.Ordinal));
+        _bed.Log.Lines.ShouldNotContain(l => l.Contains(candidate.BusinessId, StringComparison.Ordinal), "the internal id, never the business id (plan 0024, fix round 1)");
     }
 
     [Fact]

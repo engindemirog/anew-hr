@@ -5,6 +5,7 @@ using AnewHr.Domain.CandidateEngine;
 using AnewHr.Domain.Common;
 using AnewHr.Domain.Engine;
 using AnewHr.Domain.Identity;
+using AnewHr.Domain.Integrations;
 using AnewHr.Domain.Localization;
 using AnewHr.Domain.Recruiting;
 using AnewHr.Domain.Tenancy;
@@ -120,6 +121,17 @@ public sealed class AnewHrDbContext(DbContextOptions<AnewHrDbContext> options, I
     public DbSet<IntegrationKeyChangeRecord> IntegrationKeyChangeRecords => Set<IntegrationKeyChangeRecord>();
 
     public DbSet<IntegrationCallRecord> IntegrationCallRecords => Set<IntegrationCallRecord>();
+
+    /// <summary>Spec 0024: webhook endpoints, their append-only change records, events and attempt records, and the delivery queue.</summary>
+    public DbSet<WebhookEndpoint> WebhookEndpoints => Set<WebhookEndpoint>();
+
+    public DbSet<WebhookEndpointChangeRecord> WebhookEndpointChangeRecords => Set<WebhookEndpointChangeRecord>();
+
+    public DbSet<WebhookEvent> WebhookEvents => Set<WebhookEvent>();
+
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+
+    public DbSet<WebhookAttemptRecord> WebhookAttemptRecords => Set<WebhookAttemptRecord>();
 
     internal DbSet<Configurations.CandidateNumberCounter> CandidateNumberCounters => Set<Configurations.CandidateNumberCounter>();
 

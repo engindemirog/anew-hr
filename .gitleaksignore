@@ -12,3 +12,5 @@ d787b6c0e3aacc04cec69f315534154badd045cf:web/src/test/handlers.ts:generic-api-ke
 6f48e0dde8ecb006c3b64038b4bc30c21f6528f1:tests/AnewHr.IntegrationTests/Support/EngineApi.cs:generic-api-key:27
 9c141dbf789619b077b81d8f36c34ec04421a5a9:tests/AnewHr.UnitTests/Engine/EngineTestBed.cs:generic-api-key:22
 9c141dbf789619b077b81d8f36c34ec04421a5a9:tests/AnewHr.UnitTests/Engine/EngineTestBed.cs:generic-api-key:23
+# spec 0024: the signature's fixed test vector is the secret of bytes 00…1f; later commits carry gitleaks:allow.
+ef2be4907372cd9d750e5f88d7e42af633497964:tests/AnewHr.UnitTests/Webhooks/WebhookSignatureTests.cs:generic-api-key:12

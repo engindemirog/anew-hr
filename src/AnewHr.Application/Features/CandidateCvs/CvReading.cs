@@ -12,7 +12,7 @@ namespace AnewHr.Application.Features.CandidateCvs;
 /// What HR reads of a CV (spec 0015, Requirements 1, 5 and 6): the card, the original and the masked evidence text. Every
 /// lookup goes through the candidate inside the organization (another organization's is not found, S4). After the
 /// retention end nothing of the CV is shown or downloaded; only its id stays, for removal. A stored part that does not
-/// open is answered as an error, never as another person's file (AC-8), and the log names the business id only.
+/// open is answered as an error, never as another person's file (AC-8), and the log names internal ids only.
 /// </summary>
 public sealed partial class CvReading(
     ICandidateRepository candidates,
@@ -101,11 +101,11 @@ public sealed partial class CvReading(
         }
         catch (CryptographicException)
         {
-            LogUnreadable(logger, candidate.BusinessId, part);
+            LogUnreadable(logger, candidate.Id, part);
             throw new CvUnreadableException();
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The stored CV of candidate {CandidateBusinessId} does not open ({Part})")]
-    private static partial void LogUnreadable(ILogger logger, string candidateBusinessId, CvPart part);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The stored CV of candidate {CandidateId} does not open ({Part})")]
+    private static partial void LogUnreadable(ILogger logger, Guid candidateId, CvPart part);
 }

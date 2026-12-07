@@ -797,6 +797,111 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("user_change_records", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.WebhookAttemptRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("DeliveryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("delivery_id");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<Guid>("EndpointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("endpoint_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("outcome");
+
+                    b.Property<int?>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_attempt_records");
+
+                    b.HasIndex("DeliveryId")
+                        .HasDatabaseName("ix_webhook_attempt_records_delivery_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_webhook_attempt_records_tenant_id");
+
+                    b.HasIndex("EndpointId", "At")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_webhook_attempt_records_endpoint_id_at");
+
+                    b.ToTable("webhook_attempt_records", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_webhook_attempt_records_duration", "duration_ms >= 0");
+
+                            t.HasCheckConstraint("ck_webhook_attempt_records_outcome", "outcome IN ('Delivered','HttpStatus','TimedOut','ConnectionFailed','TlsFailed','AddressNotAllowed','RedirectNotFollowed','BodyTooLarge','SecretUnreadable')");
+
+                            t.HasCheckConstraint("ck_webhook_attempt_records_status_code", "status_code IS NULL OR status_code BETWEEN 100 AND 999");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.WebhookEndpointChangeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_user_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("EndpointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("endpoint_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_endpoint_change_records");
+
+                    b.HasIndex("ActorUserId")
+                        .HasDatabaseName("ix_webhook_endpoint_change_records_actor_user_id");
+
+                    b.HasIndex("EndpointId")
+                        .HasDatabaseName("ix_webhook_endpoint_change_records_endpoint_id");
+
+                    b.HasIndex("TenantId", "At")
+                        .HasDatabaseName("ix_webhook_endpoint_change_records_tenant_id_at");
+
+                    b.ToTable("webhook_endpoint_change_records", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_webhook_endpoint_change_records_kind", "kind IN ('Registered','Disabled','Enabled','Deleted')");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.CandidateEngine.HumanVerdict", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1976,6 +2081,245 @@ namespace AnewHr.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Integrations.WebhookDelivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EndpointId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("endpoint_id");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset?>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_attempt_at");
+
+                    b.Property<string>("LastOutcome")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("last_outcome");
+
+                    b.Property<int?>("LastStatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("last_status_code");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lease_token");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_until");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_deliveries");
+
+                    b.HasIndex("NextAttemptAt")
+                        .HasDatabaseName("ix_webhook_deliveries_due")
+                        .HasFilter("status = 'Pending'");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_webhook_deliveries_tenant_id");
+
+                    b.HasIndex("EndpointId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_webhook_deliveries_endpoint_id_created_at");
+
+                    b.HasIndex("EventId", "EndpointId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_webhook_deliveries_event_id_endpoint_id");
+
+                    b.ToTable("webhook_deliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_webhook_deliveries_attempts", "attempts BETWEEN 0 AND 6");
+
+                            t.HasCheckConstraint("ck_webhook_deliveries_last_attempt", "(last_outcome IS NULL) = (last_attempt_at IS NULL)");
+
+                            t.HasCheckConstraint("ck_webhook_deliveries_lease", "(lease_until IS NULL) = (lease_token IS NULL)");
+
+                            t.HasCheckConstraint("ck_webhook_deliveries_outcome", "last_outcome IS NULL OR last_outcome IN ('Delivered','HttpStatus','TimedOut','ConnectionFailed','TlsFailed','AddressNotAllowed','RedirectNotFollowed','BodyTooLarge','SecretUnreadable')");
+
+                            t.HasCheckConstraint("ck_webhook_deliveries_status", "status IN ('Pending','Delivered','Failed','Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Integrations.WebhookEndpoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("SealedSecret")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("sealed_secret");
+
+                    b.Property<bool>("SendsApplicationCreated")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sends_application_created");
+
+                    b.Property<bool>("SendsStageChanged")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sends_stage_changed");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("StatusChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("status_changed_at");
+
+                    b.Property<Guid?>("StatusChangedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("status_changed_by_user_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("url");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_endpoints");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_webhook_endpoints_created_by_user_id");
+
+                    b.HasIndex("StatusChangedByUserId")
+                        .HasDatabaseName("ix_webhook_endpoints_status_changed_by_user_id");
+
+                    b.HasIndex("TenantId", "CreatedAt")
+                        .HasDatabaseName("ix_webhook_endpoints_tenant_id_created_at");
+
+                    b.ToTable("webhook_endpoints", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_webhook_endpoints_events", "sends_application_created OR sends_stage_changed");
+
+                            t.HasCheckConstraint("ck_webhook_endpoints_name", "char_length(name) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("ck_webhook_endpoints_secret", "(sealed_secret IS NULL) = (status = 'Deleted')");
+
+                            t.HasCheckConstraint("ck_webhook_endpoints_status", "status IN ('Active','Disabled','Deleted')");
+
+                            t.HasCheckConstraint("ck_webhook_endpoints_status_changed", "(status_changed_at IS NULL) = (status_changed_by_user_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_webhook_endpoints_url", "char_length(url) BETWEEN 1 AND 2048");
+                        });
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Integrations.WebhookEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CandidateBusinessId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("candidate_business_id");
+
+                    b.Property<string>("FromStage")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("from_stage");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("PositionBusinessId")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("position_business_id");
+
+                    b.Property<string>("Stage")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("stage");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ToStage")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("to_stage");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_webhook_events");
+
+                    b.HasIndex("TenantId", "OccurredAt")
+                        .HasDatabaseName("ix_webhook_events_tenant_id_occurred_at");
+
+                    b.ToTable("webhook_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_webhook_events_business_ids", "char_length(position_business_id) BETWEEN 1 AND 32 AND char_length(candidate_business_id) BETWEEN 1 AND 32");
+
+                            t.HasCheckConstraint("ck_webhook_events_stage_codes", "(stage IS NULL OR stage IN ('Screening','Interview','Offer','Outcome')) AND (from_stage IS NULL OR from_stage IN ('Screening','Interview','Offer','Outcome')) AND (to_stage IS NULL OR to_stage IN ('Screening','Interview','Offer','Outcome'))");
+
+                            t.HasCheckConstraint("ck_webhook_events_stages", "(type = 'ApplicationCreated' AND stage IS NOT NULL AND from_stage IS NULL AND to_stage IS NULL) OR (type = 'ApplicationStageChanged' AND stage IS NULL AND from_stage IS NOT NULL AND to_stage IS NOT NULL AND from_stage <> to_stage)");
+
+                            t.HasCheckConstraint("ck_webhook_events_type", "type IN ('ApplicationCreated','ApplicationStageChanged')");
+                        });
+                });
+
             modelBuilder.Entity("AnewHr.Domain.Localization.Language", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3111,6 +3455,54 @@ namespace AnewHr.Persistence.Migrations
                         .HasConstraintName("fk_user_change_records_users_user_id");
                 });
 
+            modelBuilder.Entity("AnewHr.Domain.Audit.WebhookAttemptRecord", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Integrations.WebhookDelivery", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_attempt_records_webhook_deliveries_delivery_id");
+
+                    b.HasOne("AnewHr.Domain.Integrations.WebhookEndpoint", null)
+                        .WithMany()
+                        .HasForeignKey("EndpointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_attempt_records_webhook_endpoints_endpoint_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_attempt_records_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Audit.WebhookEndpointChangeRecord", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_endpoint_change_records_users_actor_user_id");
+
+                    b.HasOne("AnewHr.Domain.Integrations.WebhookEndpoint", null)
+                        .WithMany()
+                        .HasForeignKey("EndpointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_endpoint_change_records_webhook_endpoints_endpoint_");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_endpoint_change_records_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("AnewHr.Domain.CandidateEngine.HumanVerdict", b =>
                 {
                     b.HasOne("AnewHr.Domain.Identity.User", null)
@@ -3553,6 +3945,63 @@ namespace AnewHr.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_users_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Integrations.WebhookDelivery", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Integrations.WebhookEndpoint", null)
+                        .WithMany()
+                        .HasForeignKey("EndpointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_deliveries_webhook_endpoints_endpoint_id");
+
+                    b.HasOne("AnewHr.Domain.Integrations.WebhookEvent", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_deliveries_webhook_events_event_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_deliveries_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Integrations.WebhookEndpoint", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_endpoints_users_created_by_user_id");
+
+                    b.HasOne("AnewHr.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("StatusChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_webhook_endpoints_users_status_changed_by_user_id");
+
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_endpoints_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("AnewHr.Domain.Integrations.WebhookEvent", b =>
+                {
+                    b.HasOne("AnewHr.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_webhook_events_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("AnewHr.Domain.Localization.Language", b =>

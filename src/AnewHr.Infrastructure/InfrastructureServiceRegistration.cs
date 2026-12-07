@@ -1,11 +1,13 @@
 using AnewHr.Application.Common.Documents;
 using AnewHr.Application.Common.Engine;
+using AnewHr.Application.Common.Integrations;
 using AnewHr.Application.Common.Localization;
 using AnewHr.Application.Common.Security;
 using AnewHr.Infrastructure.Documents;
 using AnewHr.Infrastructure.Engine;
 using AnewHr.Infrastructure.Localization;
 using AnewHr.Infrastructure.Security;
+using AnewHr.Infrastructure.Webhooks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -33,6 +35,22 @@ public static class InfrastructureServiceRegistration
         services.AddSingleton<IBundledTexts, EmbeddedBundledTexts>();
         services.AddSingleton<IProviderKeyProtector, AesGcmProviderKeyProtector>();
         services.AddSingleton<IIntegrationKeyHasher, Sha256IntegrationKeyHasher>();
+
+        // Spec 0024: webhook destinations are judged on every resolution; the sender owns its handler (no factory client,
+        // so no logging handler, plan A-10) and connects only to a checked address.
+        WebhookSettings webhooks = WebhookSettings.From(configuration);
+        services.AddSingleton(webhooks);
+        services.AddSingleton(new WebhookDevelopmentReceiver(webhooks.LoopbackReceiverPort));
+        services.AddSingleton<IHostResolver, DnsHostResolver>();
+        services.AddSingleton<WebhookDestinations>();
+        services.AddSingleton<IWebhookConnector, SocketWebhookConnector>();
+        services.AddSingleton<IWebhookSender>(sp => new HttpWebhookSender(sp.GetRequiredService<WebhookDestinations>(), sp.GetRequiredService<IWebhookConnector>(), sp.GetService<WebhookTlsTrust>()));
+        services.AddSingleton<IWebhookSecretSealer, AesGcmWebhookSecretSealer>();
+        services.AddSingleton<WebhookDispatcher>();
+        if (webhooks.WorkerEnabled)
+        {
+            services.AddHostedService<WebhookWorker>();
+        }
 
         // Spec 0015: CV files are read with managed code only and sealed under a subkey of Auth:SecretKey.
         services.AddSingleton<ICvTextExtractor, CvTextExtractor>();

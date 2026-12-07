@@ -23,6 +23,7 @@ import {
 } from '../pages/pipelineApi';
 import { ENGINE_KEY_URL, ENGINE_MODEL_URL, ENGINE_PROVIDER_URL, ENGINE_TEST_URL, type ConnectionTestOutcome, type EngineProviderChoice, type EngineProviderSetup, type EngineProviderView } from '../pages/engineProviderApi';
 import { INTEGRATION_KEYS_URL, type IntegrationKey, type IntegrationKeysView } from '../pages/integrationKeysApi';
+import { WEBHOOKS_URL, type WebhookDeliveriesView, type WebhookDelivery, type WebhookEndpoint, type WebhookEndpointsView } from '../pages/webhooksApi';
 import { LANGUAGES_URL } from '../i18n/LanguagesProvider';
 import type { CandidateCv, CvEvidenceText, CvView } from '../pages/cvApi';
 import type { CriterionSuggestion, SuggestionRun } from '../pages/criteriaSuggestionApi';
@@ -1449,6 +1450,144 @@ export function integrationKeysOrganization(initial: IntegrationKey[] = [], maxA
         if (key.status === 'Revoked') return problem(409, 'integration-keys.already-revoked');
         keys = keys.map((k) => (k.id === key.id ? { ...k, status: 'Revoked', revokedAt: '2026-12-07T11:00:00Z', revokedByName: 'Ada Admin' } : k));
         return HttpResponse.json({ id: key.id, revokedAt: '2026-12-07T11:00:00Z' });
+      }),
+    ],
+  };
+}
+
+// Spec 0024: the organization's webhook endpoints and delivery logs, changeable by the handlers below. Secrets are plainly fake.
+export const FAKE_WEBHOOK_SECRET = 'anhr_whsec_not-a-real-secret-only-a-test-fixture-000000000'; // gitleaks:allow fake webhook secret fixture, not a credential
+
+export function aWebhookEndpoint(overrides: Partial<WebhookEndpoint> = {}): WebhookEndpoint {
+  return {
+    id: 'hook-1',
+    name: 'Reporting warehouse',
+    address: 'https://hooks.example.test/in?…',
+    events: ['ApplicationCreated', 'ApplicationStageChanged'],
+    createdAt: '2026-12-01T09:00:00Z',
+    createdByName: 'Ada Admin',
+    status: 'Active',
+    statusChangedAt: null,
+    statusChangedByName: null,
+    lastDeliveryAt: null,
+    lastDeliveryStatus: null,
+    ...overrides,
+  };
+}
+
+export function aWebhookDelivery(overrides: Partial<WebhookDelivery> = {}): WebhookDelivery {
+  return {
+    id: 'delivery-1',
+    eventId: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+    eventType: 'ApplicationCreated',
+    occurredAt: '2026-12-07T09:00:00Z',
+    status: 'Delivered',
+    attempts: 1,
+    lastOutcome: 'Delivered',
+    lastStatusCode: 204,
+    lastAttemptAt: '2026-12-07T09:00:05Z',
+    nextAttemptAt: null,
+    ...overrides,
+  };
+}
+
+type WebhookRequestKind = 'list' | 'register' | 'disable' | 'enable' | 'delete' | 'deliveries';
+
+/**
+ * The endpoints and the register / disable / enable / delete rules as the server applies them: the field codes, an
+ * address on `10.` refused, a host `nowhere.example.test` not found, a wrong code (`000000`), a locked sign-in
+ * (`999999`), a name taken, the cap of five. `respond` overrides the next answer of a request kind.
+ */
+export function webhooksOrganization(initial: WebhookEndpoint[] = [], deliveries: Record<string, WebhookDelivery[]> = {}, maxEndpoints = 5) {
+  let endpoints = [...initial];
+  let registered = 0;
+  const requests: Array<{ method: string; url: string; body: unknown }> = [];
+  const next: Partial<Record<WebhookRequestKind, () => Response | Promise<Response>>> = {};
+  const ordered = () =>
+    [...endpoints].sort((a, b) => Number(a.status === 'Deleted') - Number(b.status === 'Deleted') || b.createdAt.localeCompare(a.createdAt));
+  const view = (): WebhookEndpointsView => ({ endpoints: ordered(), maxEndpoints });
+  const take = (kind: WebhookRequestKind) => {
+    const answer = next[kind];
+    delete next[kind];
+    return answer?.();
+  };
+  const change = (id: string, kind: 'disable' | 'enable' | 'delete', code?: string) => {
+    const endpoint = endpoints.find((e) => e.id === id);
+    if (!endpoint) return problem(404, 'not-found');
+    if (endpoint.status === 'Deleted') return problem(409, 'webhooks.deleted');
+    const from = { disable: ['Active'], enable: ['Disabled'], delete: ['Active', 'Disabled'] }[kind];
+    if (!from.includes(endpoint.status)) return problem(409, 'webhooks.already-changed');
+    if (kind === 'enable') {
+      if (!code) return problem(400, 'validation', { code: ['validation.required'] });
+      if (code === '000000') return problem(401, 'auth.invalid-code');
+      if (code === '999999') return problem(423, 'auth.locked');
+    }
+    const status = ({ disable: 'Disabled', enable: 'Active', delete: 'Deleted' } as const)[kind];
+    endpoints = endpoints.map((e) => (e.id === id ? { ...e, status, statusChangedAt: '2026-12-07T11:00:00Z', statusChangedByName: 'Ada Admin' } : e));
+    return HttpResponse.json({ id, status, at: '2026-12-07T11:00:00Z' });
+  };
+  return {
+    get endpoints() {
+      return endpoints;
+    },
+    respond(kind: WebhookRequestKind, answer: () => Response | Promise<Response>) {
+      next[kind] = answer;
+    },
+    requests,
+    handlers: [
+      http.get(WEBHOOKS_URL, () => take('list') ?? HttpResponse.json(view())),
+      http.post(WEBHOOKS_URL, async ({ request }) => {
+        const body = (await request.json()) as { name: string; url: string; events: string[]; code: string };
+        requests.push({ method: 'POST', url: WEBHOOKS_URL, body });
+        const override = take('register');
+        if (override) return override;
+        const name = body.name.trim();
+        const errors: Record<string, string[]> = {};
+        if (name.length === 0) errors.name = ['validation.required'];
+        else if ([...name].length > 100) errors.name = ['validation.too-long'];
+        else if (/[\n\r]|\p{Zl}|\p{Zp}/u.test(name)) errors.name = ['webhooks.name-line-break'];
+        if (body.url.length === 0) errors.url = ['validation.required'];
+        else if (!body.url.startsWith('https://')) errors.url = ['webhooks.address-not-https'];
+        else if (body.url.includes('#')) errors.url = ['webhooks.address-fragment'];
+        else if (/^https:\/\/[^/]*@/.test(body.url)) errors.url = ['webhooks.address-user-info'];
+        if (body.events.length === 0) errors.events = ['webhooks.event-required'];
+        if (body.code.length === 0) errors.code = ['validation.required'];
+        if (Object.keys(errors).length > 0) return problem(400, 'validation', errors);
+        const live = endpoints.filter((e) => e.status !== 'Deleted');
+        if (live.length >= maxEndpoints) return problem(409, 'webhooks.limit');
+        if (live.some((e) => e.name.toLowerCase() === name.toLowerCase())) return problem(409, 'webhooks.name-taken');
+        if (body.url.startsWith('https://10.')) return problem(400, 'webhooks.address-not-allowed');
+        if (body.url.startsWith('https://nowhere.example.test')) return problem(400, 'webhooks.host-not-found');
+        if (body.code === '000000') return problem(401, 'auth.invalid-code');
+        if (body.code === '999999') return problem(423, 'auth.locked');
+        registered += 1;
+        const endpoint = aWebhookEndpoint({
+          id: `new-${registered}`,
+          name,
+          address: body.url.includes('?') ? `${body.url.split('?')[0]}?…` : body.url,
+          events: body.events as WebhookEndpoint['events'],
+          createdAt: `2026-12-07T10:0${registered}:00Z`,
+        });
+        endpoints = [...endpoints, endpoint];
+        return HttpResponse.json({ id: endpoint.id, secret: FAKE_WEBHOOK_SECRET });
+      }),
+      ...(['disable', 'enable', 'delete'] as const).map((kind) =>
+        http.post(`${WEBHOOKS_URL}/:id/${kind}`, async ({ params, request }) => {
+          const body = kind === 'enable' ? ((await request.json()) as { code: string }) : null;
+          requests.push({ method: 'POST', url: `${WEBHOOKS_URL}/${String(params.id)}/${kind}`, body });
+          return take(kind) ?? change(String(params.id), kind, body?.code);
+        }),
+      ),
+      http.get(`${WEBHOOKS_URL}/:id/deliveries`, ({ params }) => {
+        const override = take('deliveries');
+        if (override) return override;
+        const endpoint = endpoints.find((e) => e.id === params.id);
+        if (!endpoint) return problem(404, 'not-found');
+        return HttpResponse.json({
+          endpoint: { id: endpoint.id, name: endpoint.name, address: endpoint.address, status: endpoint.status },
+          deliveries: deliveries[endpoint.id] ?? [],
+          shown: (deliveries[endpoint.id] ?? []).length,
+        } satisfies WebhookDeliveriesView);
       }),
     ],
   };

@@ -17,7 +17,7 @@ namespace AnewHr.Application.Features.InterviewKits;
 /// removed; for HR only, the undecided suggestions of the newest answer whose words still exist, its stamp and set-aside
 /// counts, and whether questions can be asked now; the shown scorecards. After the retention end nothing of it is returned
 /// (checked here, on the server). Masked: the business id only. Suggestion words that do not open are an error, never other
-/// words; the log names the business id only.
+/// words; the log names internal ids only.
 /// </summary>
 public sealed partial class InterviewKitReading(
     ICurrentUser currentUser,
@@ -146,11 +146,11 @@ public sealed partial class InterviewKitReading(
         }
         catch (Exception exception) when (exception is CryptographicException or KitSuggestionUnreadableException)
         {
-            LogUnreadable(logger, run.Id, subject.CandidateBusinessId);
+            LogUnreadable(logger, run.Id, subject.ApplicationId);
             throw new KitSuggestionUnreadableException();
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "A stored suggestion of interview question run {RunId} (candidate {CandidateBusinessId}) does not open")]
-    private static partial void LogUnreadable(ILogger logger, Guid runId, string candidateBusinessId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "A stored suggestion of interview question run {RunId} (application {ApplicationId}) does not open")]
+    private static partial void LogUnreadable(ILogger logger, Guid runId, Guid applicationId);
 }

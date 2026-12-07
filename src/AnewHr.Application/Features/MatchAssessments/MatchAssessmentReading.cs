@@ -17,7 +17,7 @@ namespace AnewHr.Application.Features.MatchAssessments;
 /// B-96): through the row rule (a position not naming the Hiring Manager is not found), the newest assessment with its
 /// rows, passages and explanations opened, and the newest human verdict of each row. After the retention end, or once the
 /// CV it read was replaced or removed, no verdict, passage or explanation is shown (BR-02). Evidence that does not open is
-/// an error, never other words; the log names the business id only.
+/// an error, never other words; the log names internal ids only.
 /// </summary>
 public sealed partial class MatchAssessmentReading(
     PositionVisibility visibility,
@@ -141,11 +141,11 @@ public sealed partial class MatchAssessmentReading(
         }
         catch (Exception exception) when (exception is CryptographicException or MatchEvidenceUnreadableException)
         {
-            LogUnreadable(logger, assessment.Id, subject.CandidateBusinessId);
+            LogUnreadable(logger, assessment.Id, subject.ApplicationId);
             throw new MatchEvidenceUnreadableException();
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The stored evidence of match assessment {AssessmentId} (candidate {CandidateBusinessId}) does not open")]
-    private static partial void LogUnreadable(ILogger logger, Guid assessmentId, string candidateBusinessId);
+    [LoggerMessage(Level = LogLevel.Error, Message = "The stored evidence of match assessment {AssessmentId} (application {ApplicationId}) does not open")]
+    private static partial void LogUnreadable(ILogger logger, Guid assessmentId, Guid applicationId);
 }

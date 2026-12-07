@@ -300,3 +300,20 @@ obvious gets an ADR.
   health, beliefs, origin or other protected characteristics; few or none set aside; an audit entry with purpose
   *Interview questions*, outcome *Succeeded*. Repeat in Turkish. Record the duration, the attempt count and the
   set-aside counts; a high protected count is a reason to revisit the instructions, never to loosen the check.
+
+## Webhooks in tests (spec 0024)
+- **The worker is off in every test host** (`Webhooks:Worker:Enabled=false`, set by `AnewHrApiFactory`); tests drive
+  `WebhookDispatcher.RunOnceAsync` pass by pass on the installation's `FakeTimeProvider` (retries, leases and the
+  minute budget follow it; the 5 s connect and 10 s attempt bounds run on the wall clock). One test starts the hosted
+  `WebhookWorker` itself to prove it ticks.
+- **No real DNS:** the factory registers `TestHostResolver` (`hooks.example.test` → `93.184.215.14`, a public address
+  outside every refused range; tests map more names or rebind one). The real `DestinationPolicy` judges what it
+  answers.
+- **The stub receiver** (`Support/WebhookReceiver.cs`) is an HTTPS server on loopback with an in-memory test CA. The
+  production policy refuses loopback, so `MappingWebhookConnector` maps the checked public address to the stub's port
+  (it records what it was asked to connect), and the test CA is trusted through `WebhookTlsTrust`
+  (`X509ChainPolicy.CustomTrustStore`) — never a certificate validation callback, which the architecture tests forbid
+  in `src/`. The stub records each request's headers and raw body and answers what the test scripts (status, delay,
+  `Location`, body bytes). `WebhookDeliveryBed` bundles installation, stub, connector and dispatcher.
+- **Synthetic data only:** receivers are on `.example.test` or the local stub; secrets in web fixtures are plainly fake
+  and marked `gitleaks:allow`.

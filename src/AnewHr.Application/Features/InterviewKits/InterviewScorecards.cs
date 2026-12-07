@@ -41,7 +41,7 @@ public sealed partial class InterviewScorecards(
         Guid tenantId = currentUser.TenantId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
         Guid authorId = currentUser.UserId ?? throw new AuthenticationFailedException(AuthenticationFailedException.SessionRequired);
         RequireRules(interviewDate, findings, CandidateDates.Today(clock));
-        (Guid scorecardId, string businessId) = await unitOfWork.InTransactionAsync(
+        Guid scorecardId = await unitOfWork.InTransactionAsync(
             async token =>
             {
                 // The lock first, then the read: the archive state and retention end are the committed ones (review round 1 L-3).
@@ -70,10 +70,10 @@ public sealed partial class InterviewScorecards(
                 List<ScorecardNote> notes = [.. findings.Where(f => !string.IsNullOrWhiteSpace(f.Note)).Select(f => new ScorecardNote(scorecard.Id, tenantId, f.CriterionId, f.Note!))];
                 kits.AddScorecard(scorecard, rows, notes);
                 await unitOfWork.SaveChangesAsync(token);
-                return (scorecard.Id, subject.CandidateBusinessId);
+                return scorecard.Id;
             },
             cancellationToken);
-        LogSubmitted(logger, scorecardId, applicationId, businessId, replacesId is not null);
+        LogSubmitted(logger, scorecardId, applicationId, replacesId is not null);
         return applicationId;
     }
 
@@ -109,7 +109,7 @@ public sealed partial class InterviewScorecards(
         }
     }
 
-    /// <summary>Ids and the business id only: never a note (AC-9).</summary>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Interview scorecard {ScorecardId} of application {ApplicationId} (candidate {CandidateBusinessId}), replacing: {Replacing}")]
-    private static partial void LogSubmitted(ILogger logger, Guid scorecardId, Guid applicationId, string candidateBusinessId, bool replacing);
+    /// <summary>Internal ids only: never a business id or a note (AC-9).</summary>
+    [LoggerMessage(Level = LogLevel.Information, Message = "Interview scorecard {ScorecardId} of application {ApplicationId}, replacing: {Replacing}")]
+    private static partial void LogSubmitted(ILogger logger, Guid scorecardId, Guid applicationId, bool replacing);
 }

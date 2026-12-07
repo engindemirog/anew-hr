@@ -109,11 +109,11 @@ public sealed partial class RecordCandidateCommandHandler(
             return new RecordedCandidate(candidate.Id, candidate.BusinessId);
         }, cancellationToken);
 
-        // Logs name a candidate by business id only, never by name or contact data (AC-9).
-        LogRecorded(logger, recorded.BusinessId);
+        // Logs name a candidate by internal id only, never by business id, name or contact data (AC-9; spec 0024, F-7).
+        LogRecorded(logger, recorded.Id);
         return recorded;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Candidate {BusinessId} recorded")]
-    private static partial void LogRecorded(ILogger logger, string businessId);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Candidate {CandidateId} recorded")]
+    private static partial void LogRecorded(ILogger logger, Guid candidateId);
 }

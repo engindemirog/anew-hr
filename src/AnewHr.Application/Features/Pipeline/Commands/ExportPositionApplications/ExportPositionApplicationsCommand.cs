@@ -95,7 +95,7 @@ public sealed partial class ExportPositionApplicationsCommandHandler(
         auditLog.Append(entry, new AuditExportDetail(entry, kept.Length, leftOut));
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        LogExported(logger, position.BusinessId, kept.Length, leftOut);
+        LogExported(logger, position.Id, kept.Length, leftOut);
         return new ExportedFile(content, FileNameOf(position.BusinessId, today), kept.Length, leftOut);
     }
 
@@ -103,7 +103,7 @@ public sealed partial class ExportPositionApplicationsCommandHandler(
     public static string FileNameOf(string positionBusinessId, DateOnly day) =>
         $"{positionBusinessId}_{day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.csv";
 
-    // The position by business id only: no title, no candidate (docs/security.md, Logs; AC-2).
-    [LoggerMessage(Level = LogLevel.Information, Message = "Applications of position {PositionBusinessId} exported: {RowsWritten} rows, {RowsLeftOut} left out for retention")]
-    private static partial void LogExported(ILogger logger, string positionBusinessId, int rowsWritten, int rowsLeftOut);
+    // The position by internal id only: no business id, no title, no candidate (docs/security.md, Logs; AC-2).
+    [LoggerMessage(Level = LogLevel.Information, Message = "Applications of position {PositionId} exported: {RowsWritten} rows, {RowsLeftOut} left out for retention")]
+    private static partial void LogExported(ILogger logger, Guid positionId, int rowsWritten, int rowsLeftOut);
 }

@@ -114,7 +114,7 @@ public sealed class IntegrationKeyTextTests
         }
 
         string reference = File.ReadAllText(Path.Combine(directory, "docs", "integration-api.md"));
-        string[] examples = [.. System.Text.RegularExpressions.Regex.Matches(reference, "anhr_[A-Za-z0-9_-]{20,}").Select(m => m.Value)];
+        string[] examples = [.. System.Text.RegularExpressions.Regex.Matches(reference, "anhr_(?!whsec_)[A-Za-z0-9_-]{20,}").Select(m => m.Value)];
 
         examples.ShouldNotBeEmpty();
         examples.Where(example => !IntegrationKeyText.TryParse(example, out IntegrationKeyText? _)).ShouldBeEmpty("every example key parses");

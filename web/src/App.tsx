@@ -27,6 +27,8 @@ import { UserDetailsPage } from './pages/UserDetailsPage';
 import { UsersPage } from './pages/UsersPage';
 import { EngineProviderPage } from './pages/EngineProviderPage';
 import { IntegrationKeysPage } from './pages/IntegrationKeysPage';
+import { WebhookDeliveriesPage } from './pages/WebhookDeliveriesPage';
+import { WebhooksPage } from './pages/WebhooksPage';
 import { AuthLayout } from './shell/AuthLayout';
 import { AppFrame } from './shell/AppFrame';
 import { LanguagesProvider } from './i18n/LanguagesProvider';
@@ -130,6 +132,8 @@ function Screens() {
           <Route path="/languages/:tag" element={<TranslatePage />} />
           <Route path="/engine-provider" element={<EngineProviderPage />} />
           <Route path="/integration-keys" element={<IntegrationKeysPage organizationName={state.user.organizationName} />} />
+          <Route path="/webhooks" element={<WebhooksPage organizationName={state.user.organizationName} />} />
+          <Route path="/webhooks/:id/deliveries" element={<WebhookDeliveriesPage />} />
           <Route path="/security" element={<SecurityPage />} />
           <Route path="/positions" element={<PositionsPage organizationName={state.user.organizationName} role={state.user.role} />} />
           <Route path="/positions/new" element={<PositionFormPage />} />

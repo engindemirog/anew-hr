@@ -23,6 +23,9 @@
   it loses every stored CV and its evidence text for good. Spec 0016 seals the match matrix's quoted passages and
   explanations with a second subkey (info `match-evidence`, bound to tenant, assessment and criterion). Spec
   0018 seals interview question suggestions with a third (info `kit-suggestion`, bound to tenant, answer and suggestion).
+  Spec 0024 seals webhook signing secrets with another (info `webhook-signing-secrets`, bound to tenant and
+  endpoint): losing the key makes every endpoint's secret unreadable — its deliveries fail unsent; delete and add
+  the endpoints again.
 - **Database identities (spec 0012, ADR-0003).** The product uses two PostgreSQL logins:
   - the **application identity** (`ConnectionStrings:AnewHr`, e.g. `anewhr_app`) — the only one the
     serving product connects as. It owns nothing, is no superuser, cannot create roles or databases,
@@ -563,8 +566,10 @@
   given and rendered **as text only**: React escapes them, there is no `dangerouslySetInnerHTML` (an
   ESLint rule refuses it) and no `<Trans>` with markup. The server checks the length (at most 1000)
   and that the placeholders equal those of the English original.
-- **Logs** contain no personal data; candidates appear by business id (`A-NNNN`) only. The audit
-  log (S6) is separate from application logs.
+- **Logs** contain no personal data; candidates, applications and positions appear by internal id (GUID) only —
+  never by name or business id (plan 0024, fix round 1). The framework's file-result line still names a download
+  (`A-NNNN-cv.docx`, `<position id>_<date>.csv`) at Information (B-198). The audit log (S6) is separate from
+  application logs.
 
 ## AuthN / AuthZ
 - **Staff (spec 0002):** e-mail + password; one login per e-mail across the installation.
@@ -750,7 +755,7 @@
   - **No free text or personal data in an entry:** ids, the candidate business id (a `CHECK` against
     `^A-[0-9]{4,10}$`), action, stages, reason and time. The rationale is user content: kept in its own
     row, never logged (requests, commands and views override `ToString`), rendered as a text node. The
-    decision log line names the candidate by business id only.
+    decision log line names the application by internal id only.
   - **Masking (S2):** the pipeline and application views carry the business id and "masked" only;
     moving to *Interview* unmasks nothing. `MaskedViewTests` covers the new views (the history's actor
     is a member of staff, allowed by name).
@@ -787,7 +792,7 @@
     candidate or stage) with `audit_export_details` (rows written and left out, each 0–500, database-checked;
     append-only by trigger) is saved before the file is returned; a failed save sends no file. The answer is
     `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`, an attachment named
-    `<position id>_<UTC date>.csv`; the log line names the position by business id and the two counts only,
+    `<position id>_<UTC date>.csv`; the log line names the position by internal id and the two counts only,
     and the command and its answer override `ToString` (no bytes, no title). **Residuals:** once downloaded
     the file is outside the system's access rules and retention (the dialog says so); the position title is
     exported as written; the export is not rate-limited beyond the API's limits.
@@ -896,6 +901,68 @@
     stray parameters are ignored and authenticate nothing. Production filters `Microsoft.AspNetCore` to Warning,
     so none of these lines is written there. Deferred, not patched with another free-text pattern: a structured
     scrub that drops values not matching their own format is B-181.
+- **Outbound webhooks (spec 0024; integrator reference: `docs/integration-api.md`, Webhooks):** the product calls
+  an address an Administrator gives it, with masked application events.
+  - **Managing endpoints (S5, S7):** Administrators only (`WebhookRulesTests`, AC-8). Adding and enabling need a fresh
+    authenticator code (`FreshCodeCheck`, as integration keys); adding runs under the organization row lock (at most
+    5 endpoints not deleted, a name unique among them, case ignored); disabling and deleting need none and cancel the
+    endpoint's waiting deliveries; deleting destroys the sealed secret. Each change appends an endpoint change
+    record (actor, time, endpoint, kind; no address or secret), append-only by trigger.
+  - **Destinations (SSRF, AC-2):** `https://` only, no user information or fragment, at most 2048 characters.
+    `DestinationPolicy` refuses every non-public IPv4 and IPv6 range (0/8, 10/8, 100.64/10, 127/8, 169.254/16,
+    172.16/12, 192.0.0/24, 192.0.2/24, 192.168/16, 198.18/15, 198.51.100/24, 203.0.113/24, 224/4, 240/4; `::`,
+    `::1`, `100::/64`, `64:ff9b:1::/48` (local-use NAT64, refused whatever it embeds), `2001:db8::/32`,
+    `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`), judges an IPv6 address that embeds an IPv4 one (mapped,
+    compatible, the well-known NAT64 prefix `64:ff9b::/96`) by that IPv4 address, refuses the 6to4 and Teredo
+    prefixes, and refuses `localhost` and `*.localhost` without resolving. A name is resolved (at most 5 s) and refused when
+    **any** of its addresses is. The check runs at adding and enabling (400 `webhooks.address-not-allowed` /
+    `webhooks.host-not-found`) and again **inside the sender's `ConnectCallback` before every connection**, which
+    connects the socket to the very `IPAddress` that passed (no second resolution to race: DNS rebinding,
+    `WebhookAddressRebindingTests`). `UseProxy = false`, `AllowAutoRedirect = false` (a 3xx is a failed attempt);
+    the certificate is validated against the host name by the system's roots — no validation callback exists in the
+    product (architecture test, planted).
+  - **The secret (AC-1, AC-9):** `anhr_whsec_` + 256 random bits in base64url, answered **once** (`no-store`),
+    stored sealed (AES-256-GCM, the `webhook-signing-secrets` subkey, tenant ‖ endpoint as associated data, `w1.` +
+    base64). A secret that does not unseal fails its delivery at once, unsent.
+  - **The message (S2, AC-4):** the body is composed field by field from the event's columns — event id, type,
+    version, time, the position's and candidate's business ids and stage codes; nothing else can enter it (16 KB at
+    most). `Anew-Webhook-Signature: v1=<hex HMAC-SHA256 of timestamp.body>`. The receiver's answer body is never read
+    (`MaxResponseDrainSize = 0`, headers capped at 16 KB).
+  - **Delivery bounds (AC-5, AC-6):** 5 s to connect, 10 s per attempt; retries after 1 min, 5 min, 30 min, 2 h and
+    6 h, then *Failed*; 60 attempts per endpoint per minute across processes; 8 endpoints in parallel per process.
+    Claims carry a 2-minute lease and a token; a stale worker's finish never overwrites a newer claim, and an
+    attempt is sent only while its lease outlasts one more attempt. **Lanes and fairness (plan A-20):** an
+    endpoint is worked by one lane at a time across every process (an endpoint with any unexpired held delivery is
+    claimed by no one else); an organization holds at most 2 lanes at any time, counted across every process (its
+    endpoints busy in the claiming process or held anywhere), with **no exception** — a lone organization also uses
+    at most 2 lanes, so its backlog drains through 2 lanes even when every other lane is idle. Ready endpoints take
+    turns, the least recently served first and every organization's first turn before any second; an endpoint whose
+    last attempt timed out gets 1 delivery per pass. One organization's slow receivers therefore hold at most 2
+    lanes, and an organization arriving later is served in the next pass while lanes are free. A claim left by a
+    stopped process still counts as a lane until its 2-minute lease runs out. An attempt in flight when its
+    endpoint is disabled or deleted is counted on the cancelled delivery. The database refuses to delete an
+    endpoint or a delivery for every identity (trigger); the product marks them instead.
+  - **Secrecy (AC-9):** the sender logs nothing and uses no client factory or logging handler (architecture test);
+    the dispatcher logs ids, outcomes and status codes only; the address's query string is never logged, shown again
+    or answered (the list shows `?…`); every request, answer and view that holds an address, code or secret
+    overrides `ToString`. A Trace-level capture over adding, a refused address, delivered, failed, redirected and
+    refused attempts, disabling, enabling and deleting finds no secret, sealed value, query string or business id
+    in any log line, answer or record (`WebhookSecrecyTests`).
+  - **Development receiver:** `Webhooks:Development:LoopbackReceiverPort` admits exactly `https://localhost:<port>`
+    (the name `localhost` or `localhost.`, any case; never a name under it),
+    honoured only in Development; the product refuses to start with it set in any other environment.
+  - **Residuals:** a send in flight when an endpoint is disabled may still complete (it started before the disable
+    committed); delivery is at least once and unordered (the receiver dedupes by `Anew-Webhook-Id`); the receiver
+    keeps what it receives under its own rules; the timestamp's freshness is the receiver's to check. **Lane bound
+    while a send is cancelled (review round 3 Low-1, B-199):** a delivery cancelled (its endpoint disabled or deleted)
+    while its attempt is on the wire is no longer *Pending*, so it drops out of the held lanes other processes count;
+    the process sending it still counts it as busy. With several processes only, and for at most one attempt (about
+    10 s) per disable or delete, an organization may therefore have one extra send in flight per endpoint disabled or deleted during its attempt (at most 4 instead of 2), or an endpoint
+    re-enabled meanwhile a second lane. One process alone keeps both rules exactly.
+  - **Deployment assumption (review round 3 Info-1, B-205):** lease expiry and the minute budget are judged on each
+    process's own clock (`TimeProvider`), not the database's; several processes need their clocks synchronized (NTP)
+    to well under the 10 s attempt margin, or a process whose clock runs ahead may take over a lease another still
+    holds (at-least-once still holds: same id and body).
 - **Row-level rules:** a Hiring Manager sees only own positions (spec 0008, above); an Employee only own record —
   written in BusinessRules and tested.
 - **Unmask** requires its own permission and is audited (BR-04).
