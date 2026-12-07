@@ -2,6 +2,7 @@ using AnewHr.Domain.Audit;
 using AnewHr.Domain.CandidateEngine;
 using AnewHr.Domain.Engine;
 using AnewHr.Domain.Identity;
+using AnewHr.Domain.Integrations;
 using AnewHr.Domain.Recruiting;
 using AnewHr.IntegrationTests.Candidates;
 using AnewHr.IntegrationTests.Support;
@@ -28,7 +29,8 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
     /// and notes (its evidence table is ordinary: it is deleted with the CV it came from), and spec 0018's runs, suggestions,
     /// decisions, kit questions, removals, scorecards, findings and notes (its suggestion texts table is ordinary, as 0016's evidence),
     /// and spec 0021's export details, and spec 0022's import details, and spec 0023's key change and call records (the
-    /// keys table itself is ordinary: revoking updates it).
+    /// keys table itself is ordinary: revoking updates it), and spec 0024's endpoint change records, events and attempt
+    /// records (its endpoints and delivery queue are ordinary: they are worked).
     /// </summary>
     private static readonly string[] AppendOnlyTables =
     [
@@ -39,6 +41,7 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         "interview_question_runs", "interview_question_suggestions", "interview_question_decisions", "interview_kit_questions",
         "interview_kit_question_removals", "interview_scorecards", "interview_scorecard_findings", "interview_scorecard_notes",
         "audit_export_details", "audit_import_details", "integration_key_change_records", "integration_call_records",
+        "webhook_endpoint_change_records", "webhook_events", "webhook_attempt_records",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -169,6 +172,16 @@ public sealed class AppIdentityRightsTests(PostgresFixture postgres) : IClassFix
         await bed.StoreAsync(
             new IntegrationKeyChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, key.Id, IntegrationKeyChangeKind.Created, Now),
             new IntegrationCallRecord(Guid.CreateVersion7(), admin.TenantId, key.Id, Now, IntegrationList.Positions, null, 0));
+
+        // Spec 0024: one endpoint and one delivery (ordinary tables), the endpoint's registration record, one event and one attempt.
+        var endpoint = new WebhookEndpoint(Guid.CreateVersion7(), admin.TenantId, "Warehouse", "https://hooks.example.test/in", true, true, "w1.c2VhbGVk", admin.Id, Now);
+        var webhookEvent = WebhookEvent.ApplicationCreated(Guid.CreateVersion7(), admin.TenantId, Now, open.BusinessId, candidate.BusinessId, ApplicationStage.Screening);
+        var delivery = new WebhookDelivery(Guid.CreateVersion7(), admin.TenantId, webhookEvent.Id, endpoint.Id, Now);
+        await bed.StoreAsync(endpoint, webhookEvent);
+        await bed.StoreAsync(delivery);
+        await bed.StoreAsync(
+            new WebhookEndpointChangeRecord(Guid.CreateVersion7(), admin.TenantId, admin.Id, endpoint.Id, WebhookEndpointChangeKind.Registered, Now),
+            new WebhookAttemptRecord(Guid.CreateVersion7(), admin.TenantId, delivery.Id, endpoint.Id, Now, WebhookOutcome.Delivered, 200, 10));
     }
 
     [Fact]

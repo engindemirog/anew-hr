@@ -24,6 +24,9 @@ public enum WebhookOutcome
     /// <summary>A <c>3xx</c> answer: no redirect is followed; its code is kept.</summary>
     RedirectNotFollowed,
 
-    /// <summary>The body would exceed 16 KB: nothing was sent.</summary>
+    /// <summary>The body would exceed 16 KB: nothing was sent, and the delivery is <i>Failed</i> at once.</summary>
     BodyTooLarge,
+
+    /// <summary>The stored secret did not open (altered in the database): nothing was sent, and the delivery is <i>Failed</i> at once.</summary>
+    SecretUnreadable,
 }
